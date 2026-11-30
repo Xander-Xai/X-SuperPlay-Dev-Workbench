@@ -8,7 +8,6 @@ import { composeRoute, validateRoute, stageSkillIds, tierObligations, profileObl
 import { validatePlaybooks } from "./playbooks.mjs";
 import { validateGitWorkflow } from "./git-workflow.mjs";
 import { validateDelivery } from "./delivery.mjs";
-import { validateOrchestration } from "./orchestration.mjs";
 import { validateCollaboration } from "./collaboration.mjs";
 import { validateRoutePacks } from "./route-packs.mjs";
 
@@ -306,7 +305,6 @@ export function validateCatalog() {
   errors.push(...validatePlaybooks());
   errors.push(...validateGitWorkflow());
   errors.push(...validateDelivery());
-  errors.push(...validateOrchestration());
   errors.push(...validateCollaboration());
   errors.push(...validateRoutePacks());
   return errors;

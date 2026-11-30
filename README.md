@@ -21,10 +21,20 @@ node tools/xeng.mjs upstream install --task feature --target ../your-project --a
 - 常规功能走 AI Hero：官方 `skills` CLI `1.9.1`，源固定为 `mattpocock/skills@255351f0a1d3a3a1b6fcf87200c1110f5e8c5777`。不使用 `@latest`。官方 Claude 插件会自行升级，不能把它说成已锁定。
 - 新产品、大范围或要求可追溯的工作走 Spec Kit：`specify-cli==1.4.5`，对应 `github/spec-kit` `v1.4.5`。存量工程只能在干净的 Git worktree 上显式启用合并模式。
 - 同一任务只选一个权威主流程；项目中已有其他 Skills 不等于并行启动第二套需求或任务工作流。
-- 部署、安全、性能、事故走专项工具。没有固定版本的专项工具不会被安装。
+- 部署、安全、性能、事故、容器、Web 测试、AI Eval 走专项工具。代表性场景分别复用项目已有的 `docker compose`、Playwright/浏览器测试和 eval 脚本；没有固定版本的专项工具不会被安装。
 - 网站不能本机安装。安装只发生在你显式运行的 CLI。文件存在不是 Agent 已加载，也不是工作流已跑通。
 
-`assemble` 仍只安装本仓候选 Skills，不代替上面的官方安装。
+### 最短可执行教程（初学者）
+
+1. 准备：Node ≥ 20、Git；容器、浏览器测试或 Eval 场景需要项目里已有对应工具。
+2. 选路线：`node tools/xeng.mjs recommend --text "给现有项目加登录功能"`，或直接 `--task feature`。输出只有一个主工作流。
+3. 先预览：`node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent claude-code`。
+4. 确认后安装：`node tools/xeng.mjs upstream install --task feature --target ../your-project --agent claude-code --apply --confirm-reviewed`。只安装选中的那一个上游方案。
+5. 在目标项目里用上游原生命令执行：AI Hero 为 `/to-spec` → `/to-tickets` → `/implement` → `/tdd` → `/code-review`；Spec Kit 为 `/speckit-constitution` → `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` → `/speckit-converge`；`direct` 直接用项目已有测试。
+6. 进度写回原生文件：AI Hero 在 `.scratch/<feature>/spec.md` 与 `issues/`，Spec Kit 在 `specs/<n>-<feature>/tasks.md`。下次会话读取这些文件即可知道已完成、未完成、阻塞与下一步，工作台不另建任务数据库。
+7. 文件缺失或换机：`node tools/xeng.mjs upstream restore --target ../your-project --agent claude-code --apply --confirm-reviewed`。
+
+`assemble` 仍保留为本仓候选 Skills 的 LEGACY 安装器；它不是上游安装器，新任务应优先使用上面的官方安装。
 
 ## 完整开发范式：AI-Native Spec-Driven Harness & Loop Engineering
 
@@ -150,23 +160,11 @@ node tools/xeng.mjs validate-registry
 node tools/xeng.mjs task bug --type=saas --tier=B
 ~~~
 
-## Agent 编排适配（只读注册表）
+## Agent 编排适配（已退役）
 
-外部多 Agent 编排候选（Orca / Herdr / Multica / Tern）以只读注册表形式接入，复用同一 11 阶段、Ticket Harness 契约与证据模型。Provider 只是执行环境，不是第二套生命周期。
+外部多 Agent 编排注册表（Orca / Herdr / Multica / Tern）已于 2026-11-30 退役。它只有只读注册表和 `PLAN_ONLY` 计划，从未有真实 Provider 执行；工作台不管理执行 Runtime。协作模式与人工 Gate 仍以只读方式保留在网站和 `src/collaboration.mjs`。
 
-~~~bash
-node tools/xeng.mjs orchestrator list
-node tools/xeng.mjs orchestrator doctor
-node tools/xeng.mjs orchestrator plan --provider orca --agent omp --ticket ticket.json
-node tools/xeng.mjs orchestrator receipt --file receipt.json --plan plan.json
-~~~
-
-- `plan` 只生成 `PLAN_ONLY / DRY_RUN` 计划；不启动进程、不拼 Shell、不写文件。
-- 外部回执一律 `UNTRUSTED`，不会自动升级为 `VERIFIED`。
-- Orca / Herdr 为 P1 互斥可选；Multica 需许可证审查；Tern 闭测且 Windows/WSL2 标记 `BLOCKED`。
-- 本机未安装任何编排器：真实 Provider 执行状态为 `REAL_PROVIDER_NOT_TESTED`。
-
-上游 pin、许可证与逐项核验见 [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md)。
+Git 历史保留旧实现，可自行恢复；不要重新引入 provider 注册表或第二套生命周期。
 
 `init` 默认不覆盖任何已有文件；冲突时写入 `*.suggested.md` 供人工合并。`audit` 检查 README、Agent 规则、工程 Profile、测试、CI、密钥、env 配对、迁移、回滚与例外有效期。`doctor` 检查坏链接、失效脚本路径、过期当前事实和 env 漂移。`maturity` 复用 audit 的实际检查输出 L0–L6 缺口，不把等级当质量分数，L6 不由静态审计宣称。
 

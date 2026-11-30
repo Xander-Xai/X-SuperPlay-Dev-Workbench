@@ -5,7 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, 
 import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AI_HERO_WORKFLOW_SKILLS, AGENTS, PINS, buildInstallPlan, checkSteps, lockEntries, recommend, restoreSteps, reviewInstall } from "../src/oss-first.mjs";
+import { AI_HERO_LOCKED_SKILLS, AGENTS, PINS, buildInstallPlan, checkSteps, lockEntries, recommend, restoreSteps, reviewInstall, reviewRestore, specifyScript } from "../src/oss-first.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -76,21 +76,25 @@ function hashFiles(dir) {
   return hash.digest("hex");
 }
 
-function checkLockedSkills(target, lock) {
-  const entries = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
-  if (!entries.length || !entries.every(e => e.commit === PINS.aiHero.commit && e.computedHash)) return false;
-  for (const entry of entries) {
-    const agentPath = join(target, AGENTS["claude-code"].skillDir, entry.name);
-    const sharedPath = join(target, ".agents", "skills", entry.name);
-    const base = existsSync(agentPath) ? agentPath : sharedPath;
-    if (!existsSync(join(base, "SKILL.md"))) return false;
-    const actual = hashFiles(base);
-    if (!actual || actual !== entry.computedHash) return false;
+function checkLockedSkills(target, lock, agent = "claude-code") {
+  const mapped = AGENTS[agent];
+  if (!mapped) return false;
+  const hero = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
+  const expected = Object.entries(AI_HERO_LOCKED_SKILLS);
+  if (hero.length !== expected.length) return false;
+  const byName = new Map(hero.map(e => [e.name, e]));
+  for (const [name, hash] of expected) {
+    const entry = byName.get(name);
+    if (!entry || entry.commit !== PINS.aiHero.commit || entry.computedHash !== hash) return false;
+    const dir = join(target, mapped.skillDir, name);
+    if (!existsSync(join(dir, "SKILL.md"))) return false;
+    const actual = hashFiles(dir);
+    if (!actual || actual !== hash) return false;
   }
   return true;
 }
 
-export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", agent = "claude-code") {
+export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", agent = "claude-code", platform = process.platform) {
   const resolved = resolve(target);
   let isSymlink = false;
   let exists = false;
@@ -119,7 +123,7 @@ export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", age
   const worktree = exists && !isSymlink ? detectGitWorktree(resolved) : { isWorktree: false, clean: false, statusCode: null };
   const specKitSettings = exists && !isSymlink ? readJson(join(resolved, ".specify", "integration.json")) : null;
   const specKitPresent = !!(specKitSettings && Array.isArray(specKitSettings.installed_integrations) && specKitSettings.installed_integrations.length);
-  const lockIntegrityStatus = lock && !lock.invalid && checkLockedSkills(resolved, lock) ? "PASS" : (lock ? "FAIL" : "MISSING");
+  const lockIntegrityStatus = lock && !lock.invalid && checkLockedSkills(resolved, lock, agent) ? "PASS" : (lock ? "FAIL" : "MISSING");
   return {
     exists: exists && !isSymlink,
     isSymlink,
@@ -128,7 +132,7 @@ export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", age
     specKitPresent,
     specKitAnyIntegration: specKitPresent,
     specKitInstallSettings: specKitSettings,
-    specKitComplete: exists && !isSymlink && specKitIntegrationOk(resolved, agent),
+    specKitComplete: exists && !isSymlink && specKitIntegrationOk(resolved, agent, platform),
     isGitWorktree: worktree.isWorktree,
     cleanWorktree: worktree.isWorktree && worktree.clean,
     hasAiHeroLock: hero.length > 0,
@@ -178,12 +182,10 @@ export function defaultRunner(step, target, platform = process.platform) {
 }
 
 function detectGitWorktree(target) {
-  const common = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: target, encoding: "utf8" });
   const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: target, encoding: "utf8" });
   const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8" });
-  const gitDir = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: target, encoding: "utf8" });
   return {
-    isWorktree: common.status === 0 && inside.status === 0 && gitDir.status === 0 && resolve(target, gitDir.stdout.trim()) !== resolve(target, common.stdout.trim()),
+    isWorktree: inside.status === 0 && inside.stdout.trim() === "true",
     clean: status.status === 0 && !status.stdout.trim(),
     statusCode: status.status
   };
@@ -198,13 +200,29 @@ function detectPlugin(runner) {
   return "NOT_RUN";
 }
 
-export function specKitIntegrationOk(target, agent = "claude-code") {
+export function specKitIntegrationOk(target, agent = "claude-code", platform = process.platform) {
   const mapped = AGENTS[agent];
   if (!mapped) return false;
+  let integration;
+  try {
+    integration = JSON.parse(readFileSync(join(target, ".specify", "integration.json"), "utf8"));
+  } catch {
+    return false;
+  }
   const integrationName = mapped.specKit;
+  if (integration.version !== "1.4.5" ||
+      !Array.isArray(integration.installed_integrations) ||
+      !integration.installed_integrations.includes(integrationName)) return false;
+  const installedScript = integration.integration_settings?.[integrationName]?.script;
+  let hostScript = null;
+  try { hostScript = specifyScript(platform); } catch { /* unknown host: trust the installed script type */ }
+  if (installedScript !== "ps" && installedScript !== "sh") return false;
+  if (hostScript && hostScript !== installedScript) return false;
+  const scriptDir = installedScript === "ps" ? "powershell" : "bash";
+  const templateScript = "resolve-template." + (installedScript === "ps" ? "ps1" : "sh");
   const required = [
     ".specify/integration.json",
-    ".specify/scripts/powershell/resolve-template.ps1",
+    `.specify/scripts/${scriptDir}/${templateScript}`,
     ".specify/templates/spec-template.md",
     ".specify/templates/plan-template.md",
     ".specify/templates/tasks-template.md",
@@ -216,20 +234,24 @@ export function specKitIntegrationOk(target, agent = "claude-code") {
     `${mapped.skillDir}/speckit-implement/SKILL.md`,
     `${mapped.skillDir}/speckit-converge/SKILL.md`
   ];
-  if (!required.every(rel => existsSync(join(target, rel)))) return false;
-  try {
-    const integration = JSON.parse(readFileSync(join(target, ".specify", "integration.json"), "utf8"));
-    return integration.version === "1.4.5" && Array.isArray(integration.installed_integrations) && integration.installed_integrations.includes(integrationName);
-  } catch {
-    return false;
-  }
+  return required.every(rel => existsSync(join(target, rel)));
 }
 
-function lockIntegrity(lock) {
-  const entries = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
-  if (!entries.length) return "MISSING";
-  if (!entries.every(e => e.commit === PINS.aiHero.commit && e.computedHash)) return "MISMATCH";
-  return "PASS";
+// After `specify init --force` the worktree is deliberately dirty. Accept that
+// diff only when every changed path belongs to the integration it writes.
+export function specKitDiff(target, agent) {
+  const mapped = AGENTS[agent];
+  if (!mapped) return { ok: false, unexpected: ["unsupported agent " + agent] };
+  const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8" });
+  if (status.status !== 0) return { ok: false, unexpected: ["git status exited " + status.status] };
+  const allowed = [".specify", mapped.skillDir];
+  const unexpected = [];
+  for (const line of status.stdout.split("\n")) {
+    if (!line.trim()) continue;
+    const path = line.slice(3).trim().replace(/^"|"$/g, "");
+    if (!allowed.some(prefix => path === prefix || path.startsWith(prefix + "/"))) unexpected.push(path);
+  }
+  return { ok: unexpected.length === 0, unexpected };
 }
 
 export function applyPlan(plan, options = {}) {
@@ -245,10 +267,10 @@ export function applyPlan(plan, options = {}) {
   if (options.global) {
     return { status: "BLOCKED", runtime: "NOT_RUN", note: "global install is not offered; the Claude plugin auto-updates and is not a lock", wrote: false };
   }
-  const pluginCheck = plan.workflow === "ai-hero" && !options.pluginCheck
+  const pluginCheck = plan.workflow === "ai-hero" && plan.agent === "claude-code" && !options.pluginCheck
     ? detectPlugin(runner)
     : (options.pluginCheck || "NOT_RUN");
-  const snapshot = options.snapshot || snapshotTarget(target, options.root || ROOT, pluginCheck);
+  const snapshot = options.snapshot || snapshotTarget(target, options.root || ROOT, pluginCheck, plan.agent, platform);
   if (snapshot.lockInvalid) return { status: "BLOCKED", runtime: "NOT_RUN", note: "skills-lock.json is unreadable; refusing to overwrite it", wrote: false };
   const review = reviewInstall(plan, snapshot, options);
   if (!review.ok) return { status: review.status, runtime: "NOT_RUN", note: review.note, wrote: false };
@@ -280,21 +302,23 @@ export function applyPlan(plan, options = {}) {
     if (checked.status !== 0) {
       return finish(target, options, { status: "FAILED", note: "skills check failed; not marking FILES_VERIFIED", runs });
     }
-    if (lockIntegrity(readLock(target)) !== "PASS") {
-      return finish(target, options, { status: "FAILED", note: "skills check passed but the lock is missing the pinned commit or computedHash", runs });
+    if (!checkLockedSkills(target, readLock(target), plan.agent)) {
+      return finish(target, options, { status: "FAILED", note: "skills check passed but the lock does not match the pinned commit and full component hash set", runs });
     }
-    return finish(target, options, { status: "FILES_VERIFIED", note: "official skills check passed and every locked skill has the pinned commit and computedHash. AGENT_LOADED is NOT_RUN.", runs });
+    return finish(target, options, { status: "FILES_VERIFIED", note: "official skills check passed and all " + Object.keys(AI_HERO_LOCKED_SKILLS).length + " pinned skills match their official content hash for " + plan.agent + ". AGENT_LOADED is NOT_RUN.", runs });
   }
   if (plan.workflow === "spec-kit") {
-    const specKit = specKitIntegrationOk(target, plan.agent);
+    const specKit = specKitIntegrationOk(target, plan.agent, platform);
     if (!specKit) {
-      return finish(target, options, { status: "FAILED", note: "specify exited 0 but the selected Agent integration, templates, scripts, or workflow file is missing", runs });
+      return finish(target, options, { status: "FAILED", note: "specify exited 0 but the selected Agent integration, platform script type, templates, scripts, or workflow file is missing", runs });
     }
-    const worktreeState = detectGitWorktree(target);
-    if (plan.existingWorktree && (!worktreeState.isWorktree || !worktreeState.clean)) {
-      return finish(target, options, { status: "FAILED", note: "Spec Kit existing-project merge was requested but target is not a clean Git worktree; review and revert manually", runs });
+    if (plan.existingWorktree) {
+      const diff = specKitDiff(target, plan.agent);
+      if (!diff.ok) {
+        return finish(target, options, { status: "FAILED", note: "Spec Kit init changed files outside the expected .specify/ and " + AGENTS[plan.agent].skillDir + "/ set: " + diff.unexpected.join(", "), runs });
+      }
     }
-    return finish(target, options, { status: "FILES_VERIFIED", note: "Spec Kit 1.4.5 integration files exist for " + plan.agent + ". The native workflow was not invoked by the installer.", runs });
+    return finish(target, options, { status: "FILES_VERIFIED", note: "Spec Kit 1.4.5 integration files exist for " + plan.agent + " and the existing-worktree diff stayed inside .specify/ and " + AGENTS[plan.agent].skillDir + "/. The native workflow was not invoked by the installer.", runs });
   }
   return finish(target, options, { status: "FAILED", note: "unexpected workflow after execution", runs });
 }
@@ -469,10 +493,14 @@ function restore(argv, log) {
     doNotInstall: ["kubernetes"],
     limits: ["restore uses --frozen-lockfile and does not advance commits", "restore refuses the workbench, symlinks, existing managed files, and unmanaged skill directories"]
   };
-  const review = reviewInstall(plan, snap, { confirmNoPlugin: true });
-  if (!review.ok || !review.runSteps.length) {
-    printResult({ status: review.ok ? "BLOCKED" : review.status, note: review.note }, argv.includes("--json"), log);
+  const review = reviewRestore(plan, snap, { confirmNoPlugin: true });
+  if (!review.ok) {
+    printResult({ status: review.status, note: review.note }, argv.includes("--json"), log);
     return 2;
+  }
+  if (!review.runSteps.length) {
+    printResult({ status: review.status, note: review.note, agentLoaded: "NOT_RUN" }, argv.includes("--json"), log);
+    return 0;
   }
   if (!argv.includes("--apply")) {
     printResult(plan, argv.includes("--json"), log);
@@ -492,8 +520,8 @@ function restore(argv, log) {
       return 2;
     }
   }
-  const status = checkLockedSkills(target, readLock(target)) ? "FILES_VERIFIED" : "FAILED";
-  printResult({ status, note: status === "FILES_VERIFIED" ? "restore lock hashes and all locked skill files verified. AGENT_LOADED is NOT_RUN." : "restore exited 0 but lock hashes do not match installed files", runs, agentLoaded: "NOT_RUN" }, argv.includes("--json"), log);
+  const status = checkLockedSkills(target, readLock(target), agent) ? "FILES_VERIFIED" : "FAILED";
+  printResult({ status, note: status === "FILES_VERIFIED" ? "restore completed and all " + Object.keys(AI_HERO_LOCKED_SKILLS).length + " pinned skills match the official content hash for " + agent + ". AGENT_LOADED is NOT_RUN." : "restore exited 0 but lock hashes do not match installed files", runs, agentLoaded: "NOT_RUN" }, argv.includes("--json"), log);
   return status === "FILES_VERIFIED" ? 0 : 2;
 }
 

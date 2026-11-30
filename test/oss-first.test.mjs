@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  recommend, buildInstallPlan, reviewInstall, installSteps, AI_HERO_WORKFLOW_SKILLS, PINS
+  recommend, buildInstallPlan, reviewInstall, installSteps, restoreSteps, reviewRestore,
+  AI_HERO_LOCKED_SKILLS, AI_HERO_WORKFLOW_SKILLS, PINS
 } from "../src/oss-first.mjs";
-import { applyPlan, officialCommand, snapshotTarget, specKitIntegrationOk } from "../tools/oss-install.mjs";
+import { applyPlan, officialCommand, snapshotTarget, specKitIntegrationOk, specKitDiff } from "../tools/oss-install.mjs";
 
 test("Windows resolves npm to the official entry point without shell", () => {
   const npx = officialCommand(["npx", "--yes", "skills@1.9.1", "check"], "win32");
@@ -217,6 +219,93 @@ test("existing unmanaged skill files block install", () => {
     });
     assert.equal(result.status, "BLOCKED");
     assert.match(result.note, /local-notes/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("restore accepts the pinned lock with missing files and refuses another commit", () => {
+  const plan = { workflow: "ai-hero", steps: restoreSteps("claude-code") };
+  const base = {
+    exists: true, isSymlink: false, insideWorkbench: false, lockInvalid: false,
+    hasAiHeroLock: true, aiHeroCommitMatches: true, lockIntegrity: "FAIL", unmanagedSkillDirs: []
+  };
+  const missing = reviewRestore(plan, base);
+  assert.equal(missing.ok, true);
+  assert.equal(missing.runSteps.length, 1);
+  assert.match(missing.runSteps[0].argv.join(" "), /--frozen-lockfile/);
+  const already = reviewRestore(plan, { ...base, lockIntegrity: "PASS" });
+  assert.equal(already.ok, true);
+  assert.equal(already.runSteps.length, 0);
+  const otherCommit = reviewRestore(plan, { ...base, aiHeroCommitMatches: false });
+  assert.equal(otherCommit.ok, false);
+});
+
+test("the full pinned skill set is required, not just the lock's own entries", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oss-subset-"));
+  try {
+    const first = Object.keys(AI_HERO_LOCKED_SKILLS)[0];
+    const lock = { version: 2, skills: { [first]: { source: "mattpocock/skills", commit: PINS.aiHero.commit, computedHash: AI_HERO_LOCKED_SKILLS[first] } } };
+    writeFileSync(join(dir, "skills-lock.json"), JSON.stringify(lock));
+    mkdirSync(join(dir, ".claude", "skills", first), { recursive: true });
+    writeFileSync(join(dir, ".claude", "skills", first, "SKILL.md"), "# x\n");
+    const snap = snapshotTarget(dir, "D:/not-the-target", "ABSENT", "claude-code");
+    assert.equal(snap.lockIntegrity, "FAIL");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("codex verification does not accept Claude-only skill files", (t) => {
+  if (!existsSync(join(HERO_FIXTURE, "skills-lock.json"))) {
+    t.skip("local AI Hero fixture not present");
+    return;
+  }
+  assert.equal(snapshotTarget(HERO_FIXTURE, "D:/Projects/X-SuperPlay-Dev-Workbench", "ABSENT", "claude-code").lockIntegrity, "PASS");
+  assert.equal(snapshotTarget(HERO_FIXTURE, "D:/Projects/X-SuperPlay-Dev-Workbench", "ABSENT", "codex").lockIntegrity, "FAIL");
+});
+
+test("Spec Kit verification matches the host script type", (t) => {
+  if (!existsSync(join(SPECKIT_FIXTURE, ".specify", "integration.json"))) {
+    t.skip("local Spec Kit fixture not present");
+    return;
+  }
+  assert.equal(specKitIntegrationOk(SPECKIT_FIXTURE, "claude-code", "win32"), true);
+  assert.equal(specKitIntegrationOk(SPECKIT_FIXTURE, "claude-code", "linux"), false);
+});
+
+test("representative specialist routes reuse existing tools and install nothing", () => {
+  for (const [task, id] of [["container", "docker-compose"], ["web-test", "playwright"], ["eval", "project-eval"]]) {
+    const result = recommend({ task });
+    assert.equal(result.workflow, "specialist");
+    assert.equal(result.specialist.id, id);
+    assert.equal(result.specialist.status, "CANDIDATE");
+    const plan = buildInstallPlan(result, { agent: "claude-code", platform: "linux" });
+    assert.equal(plan.steps.length, 0);
+    assert.equal(plan.network, "NONE");
+  }
+});
+
+test("Spec Kit existing-project check accepts a clean repo and flags an unexpected diff", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oss-git-"));
+  try {
+    const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    assert.equal(git("init", "-q").status, 0);
+    git("config", "user.email", "test@example.invalid");
+    git("config", "user.name", "Test");
+    writeFileSync(join(dir, "README.md"), "# x\n");
+    git("add", "README.md");
+    assert.equal(git("commit", "-qm", "init").status, 0);
+    const snap = snapshotTarget(dir, "D:/not-the-target", "ABSENT", "claude-code");
+    assert.equal(snap.isGitWorktree, true);
+    assert.equal(snap.cleanWorktree, true);
+    mkdirSync(join(dir, ".specify"), { recursive: true });
+    writeFileSync(join(dir, ".specify", "feature.json"), "{}\n");
+    assert.equal(specKitDiff(dir, "claude-code").ok, true);
+    writeFileSync(join(dir, "outside.txt"), "x\n");
+    const diff = specKitDiff(dir, "claude-code");
+    assert.equal(diff.ok, false);
+    assert.deepEqual(diff.unexpected, ["outside.txt"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

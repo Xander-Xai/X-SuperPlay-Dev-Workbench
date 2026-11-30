@@ -59,12 +59,60 @@ export const AI_HERO_WORKFLOW_SKILLS = Object.freeze([
   "wayfinder"
 ]);
 
+// The official non-plugin install selects every skill in the pinned repo, and
+// the official lock records the content hash of each one. Verification must
+// cover that whole set, not whatever subset a lock file happens to contain.
+export const AI_HERO_LOCKED_SKILLS = Object.freeze({
+  "ask-matt": "7ff2383b40fe9d8f3e753d267d964fb2b44d120a948fd2a57c3b26ddfc318370",
+  "chief-of-staff": "a429ec90dfd59d2fc00d1d6ebae34a315068856b5b4b64a9e2f6a1c9c86e7e0f",
+  "claude-handoff": "e903af941877ac195671a1eff550ba42266f5f5a4028ebeae4cd1fec82b88dd4",
+  "code-review": "ce86b40a3d1648a0018b712f0c70704e6c2316b2a9b9e915ab116916a31273dc",
+  "codebase-design": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
+  "diagnosing-bugs": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
+  "domain-modeling": "7d4453f798d7785c945972abe0871493caf884fa3ee82725cc71e783de6176ea",
+  "git-guardrails-claude-code": "7aa92e9d469c6cd0b24ed8accb2e4be681c44c1524d71604c06b4055b7b56482",
+  "grill-me": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+  "grill-with-docs": "02e258f41d210f9b2e7cce9faf62b3c59e8fcebe5d2736369c3cd07d471324f8",
+  "grilling": "485451958784497cd4c4dbea13cb5bbb579da58fac0d0e45f3bcb310fab68ac7",
+  "handoff": "f60a2c3688379b7a306b3a7b8dd4120eab39da44c74fa2cb62d6424935f04aa7",
+  "implement": "560465496ad0669329993bfdd0604e5c93b5c2446309a76f486040010b063908",
+  "implement-spec": "c3474ef320861d793e8b30d41fbdd2cb0ceaa1081bb5c81b7f26c455eb776573",
+  "improve-codebase-architecture": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23",
+  "loop-me": "5dac8f9919f3e1a528a4f1f00db07c81c3e6092e706376d81c697d16422ab163",
+  "migrate-to-shoehorn": "a63549df6d5b5c6595029f8c504ccf31a12f01312f03db70da4b45cb10ba5ca8",
+  "pr": "a66195583d0f9323004cdd4da169f93449071f29023671f3e31a916e740f6861",
+  "prototype": "1e3ba2202a5b77b8aa50bc4447432331d6e42590e53ec0935689662cfed199ca",
+  "research": "7662666af51f8b1672ed7d88360d4b82656da21bb7b11c49e956eeb3036b85d5",
+  "retro": "e260aefb7b75b3548a3ee9883afbf8808e521f2e86feec92399617894f83b7c2",
+  "scaffold-exercises": "019bbcc250992c776244aa1c818aed4015364f65bb9d1dbfd3bef9bae196b065",
+  "setup-matt-pocock-skills": "9659e7025d4cf1c0a0b40ddff32ed4b8debb87a4b20d7a52ff89c506a638df69",
+  "setup-pre-commit": "98523a8db5977c41a095834df8697123bb845ff6ddbb9500733b161f11441a37",
+  "setup-ts-deep-modules": "8a3136caaea8fa439521917a624496769eba40cf8c59f62b4113a0dc916288a3",
+  "software-factory": "2b1ea5b8cd7d5c122f1503c71326a231791908d4f0aa107f1cec57bb6255e118",
+  "tdd": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
+  "teach": "31bb3eed09dd2787e290e933def99fbf7d65044a29119c224af47c01404ab228",
+  "to-questionnaire": "0bcb2b31a45a3d176daa07c16d6532ee7819b802de081090c3fa856702767b13",
+  "to-spec": "eb934b5eda9523c7853a2741544bd4721ee1bea471f5a04f8397827f67bdbdda",
+  "to-tickets": "47fd8213fdeb06518742443d9acee53deeded22572a88d8528dfca523234503b",
+  "triage": "4342a07c9ebe0696713ec93a883c46e56503a587a34d824fabab5ca61e3bdfbb",
+  "wait-what": "70c9bf9f5a84b6849760f9492f569d5aa12307a0310323fde5f583144730c26c",
+  "wayfinder": "bd82983c105881f6cb0c15e5d029c0d5fca756939b69eebe94e49003069a276f",
+  "wizard": "806f7f7461824054ffaf3344e1e56e5e8a42344e22bdf8d22c6a8117eb9b1c38",
+  "writing-beats": "5af3ce4383f995c76a4780b3d3029af8e9c69aa1a44d57a6c8bc13a820836b8a",
+  "writing-for-agents": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+  "writing-fragments": "00d286876c139f3f764e5021923f632c785dba1eb2fd7afdd9f44854a12772d2",
+  "writing-shape": "7e06f4ca8a96c83b5b9a540c0279e998ba449e74586c77d44f9b8183c1bd8ef8"
+});
+
 const SPECIALIST_TOOLS = Object.freeze({
   security: Object.freeze({ id: "gitleaks", status: "CANDIDATE", note: "Not pinned. Do not install a monitoring cluster or a second requirements workflow." }),
   performance: Object.freeze({ id: "k6", status: "CANDIDATE", note: "Use the project's existing load tool when it has one. k6 is not installed by this command." }),
   incident: Object.freeze({ id: "project-logs", status: "CANDIDATE", note: "Use the project's existing logs. Do not install a monitoring cluster." }),
   release: Object.freeze({ id: "project-ci", status: "CANDIDATE", note: "Reuse existing CI. A local process check is not a production release." }),
-  migration: Object.freeze({ id: "project-migration", status: "CANDIDATE", note: "Reuse the project's migration tool." })
+  migration: Object.freeze({ id: "project-migration", status: "CANDIDATE", note: "Reuse the project's migration tool." }),
+  container: Object.freeze({ id: "docker-compose", status: "CANDIDATE", note: "Reuse the project's existing docker compose file and runtime. Nothing is installed." }),
+  "web-test": Object.freeze({ id: "playwright", status: "CANDIDATE", note: "Reuse the project's existing browser/e2e runner (for example Playwright). Nothing is installed." }),
+  eval: Object.freeze({ id: "project-eval", status: "CANDIDATE", note: "Reuse the project's existing eval script and dataset. Nothing is installed." })
 });
 
 const TEXT_RULES = Object.freeze([
@@ -73,6 +121,9 @@ const TEXT_RULES = Object.freeze([
   { task: "security", re: /安全扫描|gitleaks|漏洞/i },
   { task: "performance", re: /性能|压测|\bk6\b/i },
   { task: "incident", re: /事故|incident|故障/i },
+  { task: "container", re: /docker|compose|容器/i },
+  { task: "web-test", re: /web\s*测试|浏览器测试|playwright|\be2e\b|端到端/i },
+  { task: "eval", re: /\beval\b|评测|评估集/i },
   { task: "release", re: /部署|发布|deploy|release/i },
   { task: "migration", re: /迁移|migration/i },
   { task: "dependency-update", re: /依赖升级|dependency update|renovate/i },
@@ -85,7 +136,7 @@ const TEXT_RULES = Object.freeze([
 const TASKS = new Set([
   "idea", "feature", "bug", "refactor", "architecture", "investigation",
   "performance", "security", "documentation", "migration", "dependency-update",
-  "release", "incident"
+  "release", "incident", "container", "web-test", "eval"
 ]);
 
 function contextOf(input) {
@@ -137,7 +188,7 @@ function commonDoNotInstall(workflow) {
 function choose(task, input) {
   const large = input.scope === "large";
   const traced = input.traceability === true || input.newProduct === true || large;
-  if (["security", "performance", "incident", "release"].includes(task)) return "specialist";
+  if (["security", "performance", "incident", "release", "container", "web-test", "eval"].includes(task)) return "specialist";
   if (task === "migration") return traced ? "spec-kit" : "specialist";
   if (task === "documentation" || task === "dependency-update") return large && task === "dependency-update" ? "ai-hero" : "direct";
   if (task === "bug") {
@@ -362,10 +413,10 @@ export function reviewInstall(plan, snapshot, options = {}) {
     }
     return { ok: true, status: "CANDIDATE", runSteps: plan.steps, note: "ready to init" };
   }
-  if (snapshot.pluginCheck === "PRESENT") {
+  if (plan.agent === "claude-code" && snapshot.pluginCheck === "PRESENT") {
     return refuse("BLOCKED", "official Claude plugin mattpocock-skills is already installed; refusing a second copy");
   }
-  if (snapshot.pluginCheck !== "ABSENT" && !options.confirmNoPlugin) {
+  if (plan.agent === "claude-code" && snapshot.pluginCheck !== "ABSENT" && !options.confirmNoPlugin) {
     return refuse("BLOCKED", "could not confirm the official Claude plugin is absent; pass --confirm-no-plugin only after checking");
   }
   if (snapshot.unmanagedSkillDirs && snapshot.unmanagedSkillDirs.length) {
@@ -381,4 +432,27 @@ export function reviewInstall(plan, snapshot, options = {}) {
 
 function refuse(status, note) {
   return { ok: false, status, runSteps: [], note };
+}
+
+// Restoring is the inverse of installing: the lock must exist and match the
+// pin, while the installed files are expected to be missing. The normal
+// install review cannot express that, so recovery has its own boundary.
+export function reviewRestore(plan, snapshot, options = {}) {
+  assertPinned(plan);
+  if (plan.workflow !== "ai-hero") return refuse("BLOCKED", "restore only applies to the pinned AI Hero lock");
+  if (snapshot.insideWorkbench && !options.allowWorkbench) {
+    return refuse("BLOCKED", "target is inside the Workbench repository; restore into a project directory");
+  }
+  if (snapshot.isSymlink) return refuse("BLOCKED", "target is a symlink");
+  if (!snapshot.exists) return refuse("BLOCKED", "target directory does not exist");
+  if (snapshot.lockInvalid) return refuse("BLOCKED", "skills-lock.json is unreadable; fix or remove it before restoring");
+  if (!snapshot.hasAiHeroLock) return refuse("BLOCKED", "no pinned skills-lock.json to restore");
+  if (!snapshot.aiHeroCommitMatches) return refuse("BLOCKED", "lock commit does not match the Workbench pin; refusing to restore a different revision");
+  if (snapshot.unmanagedSkillDirs && snapshot.unmanagedSkillDirs.length) {
+    return refuse("BLOCKED", "target already has skill directories that are not in skills-lock.json: " + snapshot.unmanagedSkillDirs.join(", "));
+  }
+  if (snapshot.lockIntegrity === "PASS") {
+    return { ok: true, status: "FILES_VERIFIED", runSteps: [], note: "every locked skill already matches the pinned hash; nothing to restore" };
+  }
+  return { ok: true, status: "CANDIDATE", runSteps: plan.steps, note: "lock matches the pin and files are missing or changed; ready to restore with --frozen-lockfile" };
 }

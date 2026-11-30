@@ -82,6 +82,8 @@
 ## v0.2.3 Agent 编排适配（2026-10-31；已合入 PR #32）
 
 > 目标：让同一套交付契约可选择不同 Agent 执行环境，不新增第二套生命周期。`[x]` 表示已实现并通过 CI `verify` 与本地 `npm run verify`（merge commit `1f9ebf0`）。
+>
+> 2026-11-30：本层已退役（`src/orchestration.mjs`、`xeng orchestrator`、`docs/ORCHESTRATION.md`）。它从未有真实 Provider 执行，工作台不再管理执行 Runtime。以下保留为历史记录。
 
 - [x] `src/orchestration.mjs`：Orca / Herdr / Multica / Tern 只读能力注册表与 OMP / Claude Code / Codex / OpenCode 运行时清单。
 - [x] 上游核验：固定 commit、许可证、平台与 OMP 支持，逐项标记 `VERIFIED_UPSTREAM / UNVERIFIED / BLOCKED`。
