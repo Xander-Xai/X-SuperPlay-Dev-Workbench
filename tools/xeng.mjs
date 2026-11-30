@@ -14,6 +14,10 @@ import { composeRoute, tierObligations, stageSkillIds } from "../src/routing.mjs
 import { ROUTE_PACKS, ROUTE_PACK_IDS, ROUTE_PACK_STATUS, routePackFor, stageSkillsFor } from "../src/route-packs.mjs";
 import { validateCatalog } from "../src/engine.mjs";
 import { PLAYBOOKS, playbookById, playbookMarkdown } from "../src/playbooks.mjs";
+import {
+  CAPABILITIES, TOOLING, TOOL_REJECTIONS, LANGUAGES, FITNESS_FUNCTIONS, CHANGE_CLASSES,
+  BROWNFIELD_SOP, BROWNFIELD_STATUS, BROWNFIELD_BOUNDARY, toolingFor, fitnessFor, normalizeLanguage
+} from "../src/brownfield.mjs";
 import { maturityReport, MATURITY_LEVELS } from "../src/maturity.mjs";
 import { GIT_WORKFLOW } from "../src/git-workflow.mjs";
 import {
@@ -686,8 +690,61 @@ function cmdAudit(argv) {
   return ["PASS", "NOT_APPLICABLE"].includes(worst) ? 0 : (worst === "FAIL" ? 2 : 1);
 }
 
-// ---------------------------------------------------------------- maturity
+// ---------------------------------------------------------------- brownfield
+//
+// Read-only navigation over the brownfield capability/tooling catalogue. It does
+// not read a target repository, install a tool, or execute anything. The selected
+// upstream workflow (from `recommend`) stays authoritative.
 
+function cmdBrownfield(argv) {
+  const json = argv.includes("--json");
+  let language = null;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--json") continue;
+    if (argv[i] === "--lang" || argv[i] === "--language") {
+      const value = argv[++i];
+      if (!value || value.startsWith("--")) throw new Error("Missing value for --lang");
+      const normalized = normalizeLanguage(value);
+      if (!normalized) throw new Error("Unknown language: " + value + " (known: " + LANGUAGES.map(l => l.id).join(", ") + ")");
+      language = normalized;
+      continue;
+    }
+    throw new Error("Unknown option: " + argv[i]);
+  }
+  const tools = language ? toolingFor(language) : TOOLING;
+  const fitness = language ? fitnessFor(language) : FITNESS_FUNCTIONS;
+  const data = {
+    status: BROWNFIELD_STATUS,
+    boundary: BROWNFIELD_BOUNDARY,
+    language,
+    capabilities: CAPABILITIES.map(c => ({ id: c.id, name: c.name, nameZh: c.nameZh, tasks: c.tasks, upstreamSkills: c.upstreamSkills })),
+    changeClasses: CHANGE_CLASSES,
+    tools,
+    rejections: TOOL_REJECTIONS,
+    fitnessFunctions: fitness,
+    sop: BROWNFIELD_SOP
+  };
+  if (json) { console.log(JSON.stringify(data, null, 2)); return 0; }
+  console.log("Brownfield navigation · " + BROWNFIELD_STATUS + (language ? " · language=" + language : ""));
+  console.log("> " + BROWNFIELD_BOUNDARY);
+  console.log("\nCapabilities (" + CAPABILITIES.length + "):");
+  for (const c of CAPABILITIES) console.log("  " + c.id.padEnd(24) + c.nameZh + " · upstream: " + c.upstreamSkills.join(", "));
+  console.log("\nChange classes (declare the class before coding):");
+  for (const c of CHANGE_CLASSES) console.log("  " + c.id.padEnd(24) + c.name);
+  console.log("\nTools" + (language ? " (" + language + ")" : "") + ":");
+  for (const t of tools) console.log("  " + t.id.padEnd(26) + t.adoption.padEnd(10) + t.lang.padEnd(11) + t.license + " · " + t.role);
+  console.log("\nRejected approaches:");
+  for (const r of TOOL_REJECTIONS) console.log("  - " + r.pattern);
+  console.log("\nFitness functions" + (language ? " (" + language + ")" : "") + ":");
+  for (const f of fitness) console.log("  " + f.lang.padEnd(11) + f.tool.padEnd(22) + f.rule);
+  console.log("\nSOP (mapped onto the 11 canonical stages):");
+  for (const s of BROWNFIELD_SOP) console.log("  " + s.id + " " + s.title.padEnd(14) + s.mapsTo.join(", "));
+  console.log("\nUse: xeng recommend --task refactor --scope small --risk low  |  xeng playbook brownfield");
+  console.log("This command installs nothing and does not scan a target repository.");
+  return 0;
+}
+
+// ---------------------------------------------------------------- maturity
 function cmdMaturity(argv) {
   const json = argv.includes("--json");
   const repoArg = argv.find(a => !a.startsWith("--")) ?? ".";
@@ -1209,6 +1266,7 @@ function usage() {
     "  xeng doctor [path]",
     "  xeng maturity [path] [--json]",
     "  xeng playbook [id] [--json]",
+    "  xeng brownfield [--lang python|javascript|java|go|csharp|rust] [--json]",
     "  xeng method [overview|sources|pilot|design|skills|activities|matrix|A01..A18] [--json] [--template]",
     "  xeng validate-registry",
     "  xeng selftest",
@@ -1239,6 +1297,7 @@ export function main(argv = process.argv.slice(2)) {
     case "doctor": return cmdDoctor(rest);
     case "maturity": return cmdMaturity(rest);
     case "playbook": return cmdPlaybook(rest);
+    case "brownfield": return cmdBrownfield(rest);
     case "method": return cmdMethod(rest);
     case "validate-registry": return cmdValidateRegistry(rest);
     case "selftest": return cmdSelftest(rest);

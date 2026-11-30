@@ -14,7 +14,8 @@ node tools/xeng.mjs <command> [options]
 | `audit [path]` | 只读工程检查 | `--json` |
 | `doctor [path]` | 链接/命令/漂移检查 | — |
 | `maturity [path]` | L0–L6 缺口诊断 | `--json` |
-| `playbook [id]` | 三份工程手册 | `--json` |
+| `playbook [id]` | 四份操作手册（含 `brownfield`） | `--json` |
+| `brownfield` | 只读存量工程导航：能力分类、变更类型、工具矩阵、fitness functions、8 步 SOP | `--lang python\|javascript\|java\|go\|csharp\|rust`、`--json`；不读目标、不安装、不执行 |
 | `method [...]` | 方法视图 | `overview\|sources\|pilot\|design\|skills\|activities\|matrix\|A01..A18`、`--json`、`--template` |
 | `validate-registry` | 校验 catalog（能力映射只作导航） | — |
 | `selftest` | 运行完整测试套件 | — |
@@ -24,7 +25,7 @@ node tools/xeng.mjs <command> [options]
 | `delivery` | 交付状态、Loop、Ticket 契约、crosswalk、AI Overlay | `--json` |
 | `skills-matrix` | 只读能力映射与外部 Skill 关系 | `--json` |
 | `version` | 打印版本 | — |
-| `recommend` | 选择一个主工作流，不安装 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--workflow`（固定选型；与规则一致时为 `pinned`，不一致时为 override）、`--text`、`--traceability`、`--new-product`、`--json` |
+| `recommend` | 选择一个主工作流，不安装；存量工程任务附带 `brownfield` 能力导航 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--language`（辅助工具筛选）、`--workflow`（固定选型；与规则一致时为 `pinned`，不一致时为 override）、`--text`、`--traceability`、`--new-product`、`--json` |
 | `upstream plan` | 打印固定版本安装计划，不联网 | `--task`、`--scope`、`--risk`、`--workflow`、`--target`、`--agent claude-code\|codex`、`--json` |
 | `upstream install` | 调用官方安装器 | 同 `plan`，另加 `--apply --confirm-reviewed`；Spec Kit 存量项目仅在干净 Git worktree 下显式加 `--existing-worktree`，插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
 | `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed`；本地修改过的 Skill 需显式 `--confirm-overwrite-modified` |
@@ -48,6 +49,9 @@ node tools/xeng.mjs upstream install --task feature --target ../my-app --agent c
 node tools/xeng.mjs status --target ../my-app --json
 node tools/xeng.mjs task bug --type saas --json
 node tools/xeng.mjs route-pack mini-program --json
+node tools/xeng.mjs recommend --task refactor --scope small --risk low --language python
+node tools/xeng.mjs brownfield --lang python --json
+node tools/xeng.mjs playbook brownfield
 ```
 
 ## 2. 原生进度与入口

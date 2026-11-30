@@ -456,6 +456,145 @@ export const PLAYBOOKS = Object.freeze([
       "回退模型/提示词/工作流配置，保留旧 checkpoint 与 trace。",
       "业务侧幂等台账核对后处理重复请求，不以重放掩盖副作用。"
     ]
+  },
+  {
+    id: "brownfield",
+    name: "存量工程治理手册（Brownfield）",
+    profile: "brownfield",
+    taskOriented: true,
+    appliesWhen: "接管陌生项目、审计既有架构、治理技术债、局部重构、遗留系统现代化、架构迁移与架构防退化。技术栈无关；项目本地规则优先。",
+    status: PLAYBOOK_STATUS,
+    authority: "本手册是任务型操作建议，覆盖存量工程场景；11 阶段生命周期、所选上游主工作流、Profile 义务与项目本地规则仍是权威。本手册不新增 Gate、不新增生命周期、不新增 Profile。",
+    principles: [
+      "先只读审计，再决定是否重构；不存在收益时允许 NO_CHANGE_RECOMMENDED。",
+      "风险与范围不等同：小范围但涉及权限、事务、持久化或安全门禁的改动仍是高风险。",
+      "纯行为保持型重构、Bug Fix、安全行为纠正、功能变更、数据迁移与仓库整理必须分开声明。",
+      "一个任务只用一个权威主工作流；重构发现的独立缺陷另立任务。",
+      "用行为基线与影响范围选择验证，而不是用文件数、代码行数或复杂度分数。"
+    ],
+    acceptanceExamples: [
+      "AC1 陌生仓库只读接管：能回答入口、关键流程、模块依赖、数据来源与 owner，并列出 UNKNOWN。",
+      "AC2 架构审计：主架构自洽时输出 NO_CHANGE_RECOMMENDED，不因文件多而建议重写。",
+      "AC3 局部重构：公共接口与可观察行为不变，characterization/contract 测试前后等价。",
+      "AC4 安全纠正：从放行改为拒绝，有独立负例与 fail-closed 证明，不被伪装成纯重构。",
+      "AC5 重大迁移：具备扩展/迁移/收缩、双向兼容、回滚与迁移回执。",
+      "AC6 架构防退化：只保护真实存在且已接受的约束；历史违规有基线，新增违规失败。"
+    ],
+    negativeCases: [
+      "把行为变化或安全纠正伪装成“纯重构”，导致回归归因失败。",
+      "只按代码行数/文件数/复杂度分数认定架构缺陷并建议重写。",
+      "在未授权时安装 codemod/lint/架构工具，或在只读阶段运行未知脚本。",
+      "自动执行批量代码转换而未先预览差异、未跑回归。",
+      "为“目录整齐”引入 Clean Architecture / DDD 或大规模目录搬迁。",
+      "并行启动第二套需求/任务工作流，或覆盖其他 Agent 的并行工作树。"
+    ],
+    stopConditions: [
+      "主架构自洽或收益不足：输出 NO_CHANGE_RECOMMENDED 并停止。",
+      "无法建立行为基线或无法复现当前失败：停止声明“已修复”，列出缺失依赖。",
+      "发现越权、密钥或数据泄露：立即停止调参，止血并通知 owner。",
+      "需要安装外部工具、执行批量转换、push/PR/部署或删除数据：停止并请求明确授权。",
+      "完成批准范围后停止，不自动开启下一轮全仓审计。"
+    ],
+    antiClaims: [
+      "目录搬迁 ≠ 架构改善；代码变短 ≠ 业务收益。",
+      "静态检查通过 ≠ 行为等价；CI 绿 ≠ 消费者验收。",
+      "文件存在 ≠ 已安装生效；安装完成 ≠ 工作流已验证。",
+      "单次重构成功 ≠ 方法论成熟；不得据此宣称普遍适用。"
+    ],
+    triage: [
+      { task: "陌生接管", firstMove: "只读还原入口/流程/依赖/数据；记录 base SHA 与 UNKNOWN，不改代码。", evidence: "一页 Call-chain Map + owner + CI/日志链接" },
+      { task: "架构审计", firstMove: "先判断是否真的需要迁移；按收益/风险排序候选，明确“不做”的观察。", evidence: "带 file:line 的证据 + 候选表 + 决策" },
+      { task: "局部重构", firstMove: "先补 characterization/contract 测试固定行为，再取最小 diff。", evidence: "前后等价测试 + 调用者回归" },
+      { task: "技术债", firstMove: "按真实痛点与维护成本选最多三个问题；其余登记。", evidence: "决策表 + 剩余债务 + 回滚" },
+      { task: "迁移/现代化", firstMove: "判断是否需要迁移；需要时才用兼容层/双跑/Strangler Fig。", evidence: "兼容与升降级验证 + 回滚回执" },
+      { task: "防退化", firstMove: "只固化已接受的约束；先登记现有违规基线。", evidence: "CI 中的 fitness function + 新增违规失败" }
+    ],
+    phases: [
+      {
+        id: "B1",
+        title: "目标与范围确认",
+        question: "业务目标、治理动机、目标模块、非目标、风险、预算与验收标准是什么？",
+        minimal: "写清业务目标与当前痛点；列出目标/非目标模块；记录风险、预算与验收标准。需求不明确时才质询，已有证据不重复质询。",
+        exitEvidence: ["业务目标与痛点", "目标与非目标模块", "风险/预算/验收标准", "是否需要质询的结论"]
+      },
+      {
+        id: "B2",
+        title: "现状还原",
+        question: "系统真实的入口、流程、模块、依赖、数据流与现有证据是什么？",
+        minimal: "读 README/AGENTS/ADR/CI；标注技术栈与运行入口；还原模块职责、调用链、数据流与副作用边界；记录 Git 状态、开放 PR 与并行 Agent 任务；优先复用已有测试与真实部署证据。",
+        exitEvidence: ["入口与关键业务流程", "模块职责与依赖/调用链", "数据/状态/外部接口", "Git 与并行任务状态", "现有测试与真实证据"]
+      },
+      {
+        id: "B3",
+        title: "架构与技术债诊断",
+        question: "哪些问题是真实、可证明且值得治理的？",
+        minimal: "按真实痛点选择维度；用 Git 热点、调用链、真实场景与测试难度排序。代码行数、文件数、复杂度分数只作线索。",
+        exitEvidence: ["带 file:line/基准 SHA 的证据", "影响模块与业务场景", "真实维护成本", "明确排除的“无需处理”项"]
+      },
+      {
+        id: "B4",
+        title: "候选方案与治理决策",
+        question: "保留、清理、重构、修复、迁移还是延期？最小有效变更是什么？",
+        minimal: "每项给出唯一标识、证据、风险、维护成本、可选方案、最小变更、实施成本、回归风险、收益、验证方式与决策；默认最多三个优先任务；无足够收益时输出 NO_CHANGE_RECOMMENDED。",
+        exitEvidence: ["决策表（含保留/延期）", "最多三个优先任务", "NO_CHANGE 的合法性已记录", "依赖关系"]
+      },
+      {
+        id: "B5",
+        title: "行为基线保护",
+        question: "改动前的可观察行为与已知失败是什么？",
+        minimal: "记录 base SHA、工作树/环境、公共接口、可观察行为、核心不变量、已知失败、现有测试基线与依赖版本；无测试的旧代码先补 characterization / contract 测试；不改原测试掩盖回归。",
+        exitEvidence: ["base SHA 与环境", "接口与不变量清单", "已知失败基线", "行为保护测试"]
+      },
+      {
+        id: "B6",
+        title: "渐进式实施",
+        question: "能否用一个可独立验证、可回滚的小步解决一类问题？",
+        minimal: "一任务解决一类问题；优先复用已有实现；在可测试接口后改善内部结构；TDD 或先建行为保护；机械变更优先成熟 codemod/LSP，先预览再授权；大迁移才用兼容层/双跑/Feature Flag/Strangler Fig；禁止把目录搬迁当架构改善。",
+        exitEvidence: ["小步 commit", "行为保护/新测试", "codemod 预览差异", "回滚点"]
+      },
+      {
+        id: "B7",
+        title: "按影响范围验证",
+        question: "这次变更实际影响了哪些行为，应该验证到什么程度？",
+        minimal: "按影响选择：文档→链接/一致性；局部纯逻辑→单测+调用者回归；公共 API/跨模块→契约+集成；数据库/状态/并发/持久化→真实依赖+故障场景；权限/安全/支付/副作用→独立负例+安全门禁；模型行为变更→相关 Eval。复用项目验证规则，不降低必需门禁。",
+        exitEvidence: ["命令/环境/结果", "负例与故障验证", "未运行项标 NOT_RUN", "不把结构指标当业务收益"]
+      },
+      {
+        id: "B8",
+        title: "交付与停止",
+        question: "哪些已完成、哪些有意变化、哪些仍未验证，何时停止？",
+        minimal: "输出变更前后对比、已解决问题、保留的架构决策、受影响/有意行为变化、测试命令与 SHA、PR/CI 状态、回滚方案、未验证事项、剩余技术债与停止原因；完成批准范围后停止。",
+        exitEvidence: ["对比与剩余债务", "准确 SHA 与 CI/PR 状态", "回滚方案", "未验证项清单", "停止原因"]
+      }
+    ],
+    failureDiagnosis: [
+      { symptom: "审计结论被质疑", order: ["基准 SHA 与范围", "证据是否可复现", "是否混淆线索与结论", "是否遗漏已完成的治理"], stopRule: "主架构自洽时坚持 NO_CHANGE，不为“更全面”扩大范围。" },
+      { symptom: "重构引入回归", order: ["行为基线是否建立", "是否混入行为变化/安全纠正", "影响范围验证是否匹配", "是否改测试掩盖回归"], stopRule: "不能证明行为等价时，回退并拆分任务。" },
+      { symptom: "迁移无法回滚", order: ["是否扩展/迁移/收缩", "兼容窗口", "数据降级脚本", "双跑/Feature Flag"], stopRule: "没有回滚方案时停止实施。" },
+      { symptom: "架构规则噪音大", order: ["约束是否真实且被接受", "是否有历史违规基线", "是否只禁止新增违规", "是否掩盖安全问题"], stopRule: "不因加规则而制造大量无价值测试。" }
+    ],
+    definitionOfDone: [
+      "目标/非目标、风险与验收标准可追踪；基准 SHA 与环境明确。",
+      "行为保持型重构有前后等价证据；安全纠正有独立负例。",
+      "验证范围与影响匹配；未运行项保持 NOT_RUN / UNKNOWN。",
+      "交付包含对比、剩余技术债、回滚方案与明确停止原因。",
+      "没有把目录搬迁、代码变短或测试数量增加当作业务收益。"
+    ],
+    handoff: [
+      "给下一个会话：治理目标、所选主工作流、base SHA、已批准范围、已完成/未完成、阻塞项、下一项最小任务与停止条件。",
+      "优先从项目已有 Git、审计报告与上游原生 Spec/Tickets/Tasks 读取，不建立第二套任务数据库。",
+      "写入范围、外部副作用、push/PR/部署必须由人单独批准。"
+    ],
+    rollback: [
+      "回退到治理前 base SHA 或上一可验证提交。",
+      "迁移按已验证降级脚本回退；无降级时从备份恢复。",
+      "停用新 fitness function 或回退规则到带基线的版本，不在掩盖安全问题的前提下静默放宽。"
+    ],
+    exercises: [
+      "隔离实验 1：对一个真实小型仓库做只读审计，产出 NO_CHANGE 或最多三个候选。",
+      "隔离实验 2：为一个无测试模块补 characterization 测试，再做行为保持型重构。",
+      "隔离实验 3：为一个已接受的依赖约束加 fitness function，先用基线登记历史违规。"
+    ]
   }
 ]);
 
@@ -542,11 +681,14 @@ export function playbookMarkdown(playbook) {
 
 export function validatePlaybooks() {
   const errors = [];
-  if (PLAYBOOKS.length !== 3) errors.push("expected 3 engineering playbooks");
+  if (PLAYBOOKS.length !== 4) errors.push("expected 4 engineering playbooks");
   if (new Set(PLAYBOOK_IDS).size !== PLAYBOOKS.length) errors.push("duplicate playbook ids");
   for (const p of PLAYBOOKS) {
     for (const key of ["id", "name", "profile", "appliesWhen", "authority", "status"])
       if (typeof p[key] !== "string" || !p[key].trim()) errors.push(p.id + " missing " + key);
+    if (p.taskOriented === true) {
+      if (p.profile !== "brownfield") errors.push(p.id + " task-oriented playbook must bind to the brownfield navigation id, not a Profile");
+    } else if (!p.profile) errors.push(p.id + " missing profile binding");
     if (!p.principles?.length) errors.push(p.id + " has no principles");
     if (!p.triage?.length) errors.push(p.id + " has no triage");
     if (!p.phases?.length) errors.push(p.id + " has no phases");

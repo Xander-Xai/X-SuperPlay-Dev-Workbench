@@ -165,10 +165,11 @@ test("capability map is navigation only and carries no installer metadata",()=>{
   }
 });
 
-test("three engineering playbooks exist and bind to real profiles",()=>{
-  assert.deepEqual(PLAYBOOKS.map(p=>p.id),["ai-application","rag","agent"]);
+test("engineering playbooks exist and bind to real profiles or the brownfield navigation",()=>{
+  assert.deepEqual(PLAYBOOKS.map(p=>p.id),["ai-application","rag","agent","brownfield"]);
   for(const p of PLAYBOOKS){
-    assert.ok(PROFILES.some(x=>x.id===p.profile),p.id);
+    if(p.taskOriented===true)assert.equal(p.profile,"brownfield",p.id);
+    else assert.ok(PROFILES.some(x=>x.id===p.profile),p.id);
     assert.equal(p.status,"ADVISORY_PLAYBOOK_NOT_VERIFIED");
     assert.ok(p.phases.length>=5);
     assert.ok(p.triage.length>=3);
@@ -183,6 +184,7 @@ test("three engineering playbooks exist and bind to real profiles",()=>{
   assert.match(playbookMarkdown(PLAYBOOKS.find(p=>p.id==="ai-application")),/汇报句式/);
   assert.match(playbookMarkdown(PLAYBOOKS.find(p=>p.id==="rag")),/Rerank 决策/);
   assert.match(playbookMarkdown(PLAYBOOKS.find(p=>p.id==="agent")),/状态契约/);
+  assert.match(playbookMarkdown(PLAYBOOKS.find(p=>p.id==="brownfield")),/NO_CHANGE_RECOMMENDED/);
 });
 
 test("git workflow covers base SHA, worktrees, PR evidence and agent operating notes",()=>{

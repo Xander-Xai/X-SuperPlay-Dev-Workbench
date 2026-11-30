@@ -1,5 +1,6 @@
 // Open Source First selection and install plans. No filesystem, no network.
 // Execution state is never promoted here; callers record receipts separately.
+import { brownfieldGuidance, BROWNFIELD_TASKS } from "./brownfield.mjs";
 
 export const OBSERVED_AT = "2026-11-30";
 
@@ -153,6 +154,7 @@ function contextOf(input) {
     type: input.type ?? null,
     scope: input.scope ?? null,
     risk: input.risk ?? null,
+    language: input.language ?? null,
     traceability: input.traceability === true,
     newProduct: input.newProduct === true,
     text: typeof input.text === "string" ? input.text : null
@@ -204,7 +206,13 @@ function choose(task, input) {
     return "direct";
   }
   if (task === "investigation") return input.scope === "small" ? "direct" : "ai-hero";
-  if (task === "refactor") return traced ? "spec-kit" : "ai-hero";
+  // Small, bounded, behavior-clear refactors stay direct; high risk never
+  // downgrades just because the diff is small.
+  if (task === "refactor") {
+    if (traced) return "spec-kit";
+    if (input.scope === "small" && input.risk !== "high") return "direct";
+    return "ai-hero";
+  }
   if (task === "architecture" || task === "feature" || task === "idea") return traced ? "spec-kit" : "ai-hero";
   return null;
 }
@@ -259,6 +267,7 @@ export function upstreamInstallCommand(recommendation, agent = "claude-code") {
   if (recommendation.task) parts.push("--task", recommendation.task);
   if (context.scope) parts.push("--scope", context.scope);
   if (context.risk) parts.push("--risk", context.risk);
+  if (context.language) parts.push("--language", context.language);
   parts.push("--workflow", recommendation.workflow);
   parts.push("--target", "<dir>", "--agent", agent, "--apply", "--confirm-reviewed");
   return parts.join(" ");
@@ -266,6 +275,17 @@ export function upstreamInstallCommand(recommendation, agent = "claude-code") {
 
 function finish(workflow, reason, input) {
   const specialist = workflow === "specialist" ? (SPECIALIST_TOOLS[input.task] ?? { id: "unspecified", status: "CANDIDATE", note: "No pinned specialist installer." }) : null;
+  const context = input.context ?? {};
+  const brownfield = BROWNFIELD_TASKS.includes(input.task)
+    ? brownfieldGuidance({
+        task: input.task,
+        scope: context.scope ?? null,
+        risk: context.risk ?? null,
+        traceability: context.traceability === true,
+        language: input.language ?? context.language ?? null,
+        workflow
+      })
+    : null;
   return {
     workflow,
     status: "CANDIDATE",
@@ -276,6 +296,7 @@ function finish(workflow, reason, input) {
     context: input.context,
     ignoredForSelection: ["type", "tier", "personal-vs-enterprise"],
     specialist,
+    brownfield,
     alternatives: alternativesFor(workflow),
     doNotInstall: commonDoNotInstall(workflow)
   };
