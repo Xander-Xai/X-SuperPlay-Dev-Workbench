@@ -1,5 +1,7 @@
 # X-SuperPlay Dev Workbench
 
+**关联学习执行仓（2026-11-13）**：[X-SuperPlay-FullStack-Learning-OS](https://github.com/Xander-Xai/X-SuperPlay-FullStack-Learning-OS) 已将前后端/Java/Spring/数据/部署等整理成 [V4.0 知识Roadmap](https://github.com/Xander-Xai/X-SuperPlay-FullStack-Learning-OS/blob/main/ROADMAP.md) 与 [按需学习入口](https://github.com/Xander-Xai/X-SuperPlay-FullStack-Learning-OS/blob/main/docs/learning/DEMAND-ROUTER.md)（W坐标是覆盖索引，不要求按周顺序执行；学习者能力仍 `NOT_RUN`）。本仓继续是**11 阶段工程生命周期、Skills/Profiles 和交付验收**的权威来源；知识地图不是本仓新的生命周期，也不意味着运行时已接入、部署或真实项目交付。
+
 **AI-Native 软件交付工作台。** 从一个真实项目出发，选择项目类型、项目状态与任务类型，得到唯一主工作流、十一阶段导航、原生进度读取和必要的工程专项，而不是再建一套研发框架。
 
 本仓库是这套工程运行时的**当前所有者**：生命周期、任务路由、Profiles、Skills、xeng CLI 与证据模型都在这里维护。历史 Engineering OS 已标记为 superseded 并退役，其 GitHub 仓库由所有者决定处置；它只作为来源记录，不再是运行时依赖。
