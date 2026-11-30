@@ -5,7 +5,7 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, 
 import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AI_HERO_LOCKED_SKILLS, AGENTS, PINS, buildInstallPlan, checkSteps, lockEntries, recommend, restoreSteps, reviewInstall, reviewRestore, specifyScript } from "../src/oss-first.mjs";
+import { AI_HERO_LOCKED_SKILLS, AGENTS, PINS, buildInstallPlan, checkSteps, lockEntries, recommend, restoreSteps, reviewInstall, reviewRestore, sameVersion, specifyScript } from "../src/oss-first.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -94,6 +94,32 @@ function checkLockedSkills(target, lock, agent = "claude-code") {
   return true;
 }
 
+// Distinguish "not installed yet" from "present but locally changed". Restore
+// may rehydrate missing files, but must not silently overwrite edits.
+function inspectLockedSkills(target, lock, agent = "claude-code") {
+  const mapped = AGENTS[agent];
+  if (!mapped) return { states: null, modified: [], missing: [] };
+  const hero = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
+  const byName = new Map(hero.map(e => [e.name, e]));
+  const states = [];
+  for (const [name, hash] of Object.entries(AI_HERO_LOCKED_SKILLS)) {
+    const entry = byName.get(name);
+    const dir = join(target, mapped.skillDir, name);
+    if (!existsSync(dir)) {
+      states.push({ name, state: "missing" });
+      continue;
+    }
+    const actual = hashFiles(dir);
+    const ok = entry && entry.commit === PINS.aiHero.commit && entry.computedHash === hash && actual === hash;
+    states.push({ name, state: ok ? "verified" : "modified" });
+  }
+  return {
+    states,
+    modified: states.filter(s => s.state === "modified").map(s => s.name),
+    missing: states.filter(s => s.state === "missing").map(s => s.name)
+  };
+}
+
 export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", agent = "claude-code", platform = process.platform) {
   const resolved = resolve(target);
   let isSymlink = false;
@@ -124,6 +150,7 @@ export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", age
   const specKitSettings = exists && !isSymlink ? readJson(join(resolved, ".specify", "integration.json")) : null;
   const specKitPresent = !!(specKitSettings && Array.isArray(specKitSettings.installed_integrations) && specKitSettings.installed_integrations.length);
   const lockIntegrityStatus = lock && !lock.invalid && checkLockedSkills(resolved, lock, agent) ? "PASS" : (lock ? "FAIL" : "MISSING");
+  const skillInspection = lock && !lock.invalid ? inspectLockedSkills(resolved, lock, agent) : { states: null, modified: [], missing: [] };
   return {
     exists: exists && !isSymlink,
     isSymlink,
@@ -139,6 +166,9 @@ export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", age
     aiHeroCommitMatches: hero.length > 0 && hero.every(e => e.commit === PINS.aiHero.commit),
     pinnedSkillsPresent: lockIntegrityStatus === "PASS",
     lockIntegrity: lockIntegrityStatus,
+    aiHeroSkillStates: skillInspection.states,
+    modifiedSkills: skillInspection.modified,
+    missingSkills: skillInspection.missing,
     unmanagedSkillDirs,
     pluginCheck,
     lockInvalid: !!(lock && lock.invalid)
@@ -210,7 +240,7 @@ export function specKitIntegrationOk(target, agent = "claude-code", platform = p
     return false;
   }
   const integrationName = mapped.specKit;
-  if (integration.version !== "1.4.5" ||
+  if (!sameVersion(integration.version, PINS.specKit.tag) ||
       !Array.isArray(integration.installed_integrations) ||
       !integration.installed_integrations.includes(integrationName)) return false;
   const installedScript = integration.integration_settings?.[integrationName]?.script;
@@ -397,7 +427,7 @@ export function runUpstreamCli(argv, io = {}) {
     log([
       "xeng upstream plan --task <id> --target <dir> --agent claude-code|codex [--json]",
       "xeng upstream install --task <id> --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-no-plugin] [--existing-worktree] [--json]",
-      "xeng upstream restore --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--json]",
+      "xeng upstream restore --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-overwrite-modified] [--json]",
       "xeng upstream doctor --target <dir> [--json]",
       "plan and doctor do not use the network. install and restore call the pinned official installer only with --apply --confirm-reviewed."
     ].join("\n"));
@@ -491,9 +521,9 @@ function restore(argv, log) {
     authoritativeWorkflow: "ai-hero",
     steps: restoreSteps(agent),
     doNotInstall: ["kubernetes"],
-    limits: ["restore uses --frozen-lockfile and does not advance commits", "restore refuses the workbench, symlinks, existing managed files, and unmanaged skill directories"]
+    limits: ["restore uses --frozen-lockfile and does not advance commits", "restore refuses the workbench, symlinks, unmanaged skill directories, and locally modified skill files unless --confirm-overwrite-modified is given"]
   };
-  const review = reviewRestore(plan, snap, { confirmNoPlugin: true });
+  const review = reviewRestore(plan, snap, { confirmNoPlugin: true, confirmOverwriteModified: argv.includes("--confirm-overwrite-modified") });
   if (!review.ok) {
     printResult({ status: review.status, note: review.note }, argv.includes("--json"), log);
     return 2;

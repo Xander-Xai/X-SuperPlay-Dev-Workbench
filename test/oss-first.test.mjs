@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  recommend, buildInstallPlan, reviewInstall, installSteps, restoreSteps, reviewRestore,
+  recommend, buildInstallPlan, reviewInstall, installSteps, restoreSteps, reviewRestore, sameVersion,
   AI_HERO_LOCKED_SKILLS, AI_HERO_WORKFLOW_SKILLS, PINS
 } from "../src/oss-first.mjs";
 import { applyPlan, officialCommand, snapshotTarget, specKitIntegrationOk, specKitDiff } from "../tools/oss-install.mjs";
@@ -283,6 +283,58 @@ test("representative specialist routes reuse existing tools and install nothing"
     const plan = buildInstallPlan(result, { agent: "claude-code", platform: "linux" });
     assert.equal(plan.steps.length, 0);
     assert.equal(plan.network, "NONE");
+  }
+});
+
+test("Spec Kit duplicate install compares the official fields and version format", () => {
+  const spec = buildInstallPlan(recommend({ task: "feature", scope: "large" }), { agent: "claude-code", platform: "linux" });
+  const snap = {
+    exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitAnyIntegration: true,
+    specKitInstallSettings: { version: "1.4.5", integration: "claude", installed_integrations: ["claude"] },
+    pluginCheck: "NOT_RUN"
+  };
+  const already = reviewInstall(spec, snap);
+  assert.equal(already.ok, false);
+  assert.match(already.note, /already initialized/);
+  const other = reviewInstall(spec, { ...snap, specKitInstallSettings: { version: "1.4.5", integration: "codex", installed_integrations: ["codex"] } });
+  assert.equal(other.ok, false);
+  assert.match(other.note, /different Spec Kit integration/);
+  assert.equal(sameVersion("1.4.5", "v1.4.5"), true);
+  assert.equal(sameVersion("1.4.4", "v1.4.5"), false);
+});
+
+test("restore refuses to overwrite locally modified skill files unless confirmed", () => {
+  const plan = { workflow: "ai-hero", steps: restoreSteps("claude-code") };
+  const base = {
+    exists: true, isSymlink: false, insideWorkbench: false, lockInvalid: false,
+    hasAiHeroLock: true, aiHeroCommitMatches: true, lockIntegrity: "FAIL",
+    unmanagedSkillDirs: [], modifiedSkills: ["code-review"], missingSkills: ["tdd"]
+  };
+  const blocked = reviewRestore(plan, base);
+  assert.equal(blocked.ok, false);
+  assert.match(blocked.note, /code-review/);
+  assert.match(blocked.note, /confirm-overwrite-modified/);
+  const forced = reviewRestore(plan, base, { confirmOverwriteModified: true });
+  assert.equal(forced.ok, true);
+  assert.equal(forced.runSteps.length, 1);
+});
+
+test("snapshot distinguishes a locally modified skill from a missing one", (t) => {
+  if (!existsSync(join(HERO_FIXTURE, "skills-lock.json"))) {
+    t.skip("local AI Hero fixture not present");
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "oss-modified-"));
+  try {
+    cpSync(join(HERO_FIXTURE, "skills-lock.json"), join(dir, "skills-lock.json"));
+    const name = Object.keys(AI_HERO_LOCKED_SKILLS)[0];
+    cpSync(join(HERO_FIXTURE, ".claude", "skills", name), join(dir, ".claude", "skills", name), { recursive: true });
+    appendFileSync(join(dir, ".claude", "skills", name, "SKILL.md"), "\nlocal edit\n");
+    const snap = snapshotTarget(dir, "D:/not-the-target", "ABSENT", "claude-code");
+    assert.ok(snap.modifiedSkills.includes(name));
+    assert.equal(snap.missingSkills.length, Object.keys(AI_HERO_LOCKED_SKILLS).length - 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

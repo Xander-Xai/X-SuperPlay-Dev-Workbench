@@ -31,6 +31,12 @@ export const PINS = Object.freeze({
 
 export const WORKFLOWS = Object.freeze(["direct", "ai-hero", "spec-kit", "specialist"]);
 
+// The official Spec Kit integration file records "1.4.5" while the pinned tag is
+// "v1.4.5"; compare them without the leading v.
+export function sameVersion(a, b) {
+  return String(a ?? "").replace(/^v/i, "") === String(b ?? "").replace(/^v/i, "");
+}
+
 export const AGENTS = Object.freeze({
   "claude-code": Object.freeze({
     skillsCli: "claude-code",
@@ -400,7 +406,11 @@ export function reviewInstall(plan, snapshot, options = {}) {
   }
   if (plan.workflow === "spec-kit") {
     const installSettings = snapshot.specKitInstallSettings;
-    const installedForTarget = installSettings && installSettings.integration === AGENTS[plan.agent]?.specKit && installSettings.version === PINS.specKit.tag;
+    const integrationName = AGENTS[plan.agent]?.specKit;
+    const integrations = Array.isArray(installSettings?.installed_integrations) ? installSettings.installed_integrations : [];
+    const installedForTarget = installSettings &&
+      (integrations.includes(integrationName) || installSettings.integration === integrationName) &&
+      sameVersion(installSettings.version, PINS.specKit.tag);
     if (installedForTarget) return refuse("BLOCKED", "Spec Kit is already initialized for the selected agent");
     if (snapshot.specKitAnyIntegration && !options.existingWorktree) {
       return refuse("BLOCKED", "a different Spec Kit integration is already present; use a separate worktree for another agent");
@@ -450,6 +460,9 @@ export function reviewRestore(plan, snapshot, options = {}) {
   if (!snapshot.aiHeroCommitMatches) return refuse("BLOCKED", "lock commit does not match the Workbench pin; refusing to restore a different revision");
   if (snapshot.unmanagedSkillDirs && snapshot.unmanagedSkillDirs.length) {
     return refuse("BLOCKED", "target already has skill directories that are not in skills-lock.json: " + snapshot.unmanagedSkillDirs.join(", "));
+  }
+  if (snapshot.modifiedSkills && snapshot.modifiedSkills.length && !options.confirmOverwriteModified) {
+    return refuse("BLOCKED", "restore would overwrite locally modified skill files: " + snapshot.modifiedSkills.join(", ") + "; inspect them first, then pass --confirm-overwrite-modified");
   }
   if (snapshot.lockIntegrity === "PASS") {
     return { ok: true, status: "FILES_VERIFIED", runSteps: [], note: "every locked skill already matches the pinned hash; nothing to restore" };
