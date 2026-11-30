@@ -19,7 +19,7 @@ node tools/xeng.mjs <command> [options]
 | `method [...]` | 方法视图 | `overview\|sources\|pilot\|design\|skills\|activities\|matrix\|A01..A18`、`--json`、`--template` |
 | `validate-registry` | 校验 catalog（能力映射只作导航） | — |
 | `selftest` | 运行完整测试套件 | — |
-| `task <task-id>` | 某任务类型的阶段路线 | `--tier=`、`--mode=`、`--type=`、`--json`（含 `routePack`） |
+| `task <task-id>` | 某任务类型的阶段路线 | `--tier=`、`--mode=`、`--type=`、`--impact=unknown\|docs\|deterministic\|contract\|state\|security\|model-behavior`、`--json`（含 `routePack`） |
 | `route-pack [type]` | 四条路线的开工前检查、11 阶段流程、Gate、负例与能力侧重 | `--json`；无参数列出四条路线 |
 | `matrix` | 8/18/11 矩阵 | `--json` |
 | `delivery` | 交付状态、Loop、Ticket 契约、crosswalk、AI Overlay | `--json` |

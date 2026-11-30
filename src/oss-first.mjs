@@ -206,11 +206,12 @@ function choose(task, input) {
     return "direct";
   }
   if (task === "investigation") return input.scope === "small" ? "direct" : "ai-hero";
-  // Small, bounded, behavior-clear refactors stay direct; high risk never
-  // downgrades just because the diff is small.
+  // Small, bounded, behavior-clear refactors stay direct only when risk is
+  // explicitly low. Medium/unknown/high risk goes to AI Hero; a small diff never
+  // lowers verification.
   if (task === "refactor") {
     if (traced) return "spec-kit";
-    if (input.scope === "small" && input.risk !== "high") return "direct";
+    if (input.scope === "small" && input.risk === "low") return "direct";
     return "ai-hero";
   }
   if (task === "architecture" || task === "feature" || task === "idea") return traced ? "spec-kit" : "ai-hero";
@@ -227,7 +228,11 @@ export function recommend(input = {}) {
     if (task && TASKS.has(task) && choose(task, input) === input.workflow) {
       return finish(input.workflow, "pinned: " + reasonFor(input.workflow, task, input), { ...input, task, context, override: false, confidence: "pinned" });
     }
-    return finish(input.workflow, "user override", { ...input, task, context, override: true, confidence: "override" });
+    const ruleWorkflow = task && TASKS.has(task) ? choose(task, input) : null;
+    const why = ruleWorkflow
+      ? "user override: requested " + input.workflow + " for " + task + "; rules would select " + ruleWorkflow
+      : "user override: requested " + input.workflow + " for " + (task ?? "an unspecified task");
+    return finish(input.workflow, why, { ...input, task, context, override: true, confidence: "override" });
   }
   let task = input.task ?? null;
   let confidence = "explicit";

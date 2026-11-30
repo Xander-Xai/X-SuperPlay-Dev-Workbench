@@ -88,6 +88,17 @@ const AI_PROFILES = ["ai-application", "rag", "agent"];
 const ENTERPRISE_PROFILES = ["saas", "enterprise", "backend"];
 const DEVICE_PROFILES = ["mini-program", "mobile", "android", "ios", "flutter", "react-native"];
 
+// Change-impact scope decides which verification obligations apply. Only
+// documentation and deterministic non-model changes may demote the AI eval gate
+// to recommended; unknown impact keeps it required (fail-safe).
+export const IMPACT_SCOPES = Object.freeze([
+  "unknown", "docs", "deterministic", "contract", "state", "security", "model-behavior"
+]);
+
+export function normalizeImpact(value) {
+  return IMPACT_SCOPES.includes(value) ? value : "unknown";
+}
+
 function addKinds(set, kinds) {
   for (const kind of kinds) if (EVIDENCE_KINDS.includes(kind)) set.add(kind);
 }
@@ -98,6 +109,7 @@ export function evidencePlanFor(route) {
   const task = route.task?.id ?? route.task;
   const tier = route.tier?.id ?? route.tier;
   const mode = route.mode ?? "new";
+  const impact = normalizeImpact(route.impact);
   const profiles = new Set(route.profiles ?? []);
   const stages = route.stages ?? [];
   if (!stages.length) return { stages: {}, context: "UNKNOWN" };
@@ -130,7 +142,19 @@ export function evidencePlanFor(route) {
       }
     }
 
-    if (stage.id === "verification" && isAI) { required.add("eval"); rationale.eval = "profile:ai"; }
+    if (stage.id === "verification" && isAI) {
+      // Documentation/format and deterministic non-model refactors do not require
+      // a model-behaviour eval. Any model-input/tool/state/retrieval/generation
+      // change and any unknown impact keep it required.
+      const noModelImpact = impact === "docs" || impact === "deterministic";
+      if (noModelImpact) {
+        recommended.add("eval");
+        rationale.eval = "profile:ai;impact:" + impact + " (recommended, not required)";
+      } else {
+        required.add("eval");
+        rationale.eval = "profile:ai;impact:" + impact;
+      }
+    }
     if (stage.id === "verification" && isEnterprise) {
       required.add("integration-probe"); rationale["integration-probe"] = "profile:enterprise";
     }
@@ -218,6 +242,7 @@ export function composeRoute(input = {}) {
   const type = Object.hasOwn(TYPES, input.type) ? input.type : "mini-program";
   const tierId = Object.hasOwn(TIERS, input.tier) ? input.tier : "B";
   const mode = input.mode === "existing" ? "existing" : "new";
+  const impact = normalizeImpact(input.impact);
   const task = routeForTask(input.task ?? "feature");
   const stack = input.stack ?? DEFAULT_STACK[type] ?? null;
   const { profiles, warnings } = resolveProfiles({ type, stack, addons: input.addons ?? [] });
@@ -268,12 +293,12 @@ export function composeRoute(input = {}) {
   });
 
   const evidence = uniq([...task.evidence, ...stages.flatMap(s => s.evidence)]);
-  const plan = evidencePlanFor({ task: task.id, type, tier: tierId, mode, profiles, stages });
+  const plan = evidencePlanFor({ task: task.id, type, tier: tierId, mode, profiles, stages, impact });
   const plannedStages = plan.stageList ?? stages;
 
   return {
     task: { id: task.id, name: task.name, notes: task.notes, stages: task.stages },
-    type, tier: { id: tierId, ...tier }, mode, stack,
+    type, tier: { id: tierId, ...tier }, mode, impact, stack,
     profiles, profileObligations: profileObligations(profiles),
     routeSop: ROUTE_SOPS[type],
     routePack: routePackFor(type),

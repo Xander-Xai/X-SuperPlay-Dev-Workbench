@@ -985,7 +985,8 @@ function cmdTask(argv) {
   const tier = (argv.find(a => a.startsWith("--tier=")) ?? "--tier=B").slice(7);
   const mode = (argv.find(a => a.startsWith("--mode=")) ?? "--mode=new").slice(7);
   const type = (argv.find(a => a.startsWith("--type=")) ?? "--type=mini-program").slice(7);
-  const route = composeRoute({ type, task: taskId, tier, mode });
+  const impact = (argv.find(a => a.startsWith("--impact=")) ?? "--impact=unknown").slice(9);
+  const route = composeRoute({ type, task: taskId, tier, mode, impact });
   if (json) {
     console.log(JSON.stringify({
       status: route.status,
@@ -993,6 +994,7 @@ function cmdTask(argv) {
       type: { id: route.type, name: TYPES[route.type].name },
       tier: route.tier,
       mode: route.mode,
+      impact: route.impact,
       stack: route.stack,
       profiles: route.profiles,
       stages: route.stages,
@@ -1005,7 +1007,7 @@ function cmdTask(argv) {
     }, null, 2));
     return 0;
   }
-  console.log("task=" + route.task.id + " (" + route.task.name + ") tier=" + route.tier.id + " mode=" + route.mode);
+  console.log("task=" + route.task.id + " (" + route.task.name + ") tier=" + route.tier.id + " mode=" + route.mode + " impact=" + route.impact);
   for (const s of route.stages) console.log(String(s.index).padStart(2, "0") + " " + s.id.padEnd(16) + s.role.padEnd(9) + s.focus);
   console.log("skipped: " + (route.skipped.map(s => s.id).join(", ") || "none"));
   console.log("evidence: " + route.evidence.join(", "));
@@ -1270,7 +1272,7 @@ function usage() {
     "  xeng method [overview|sources|pilot|design|skills|activities|matrix|A01..A18] [--json] [--template]",
     "  xeng validate-registry",
     "  xeng selftest",
-    "  xeng task <task-id> [--tier=A] [--mode=new] [--type=saas] [--json]",
+    "  xeng task <task-id> [--tier=A] [--mode=new] [--type=saas] [--impact=unknown|docs|deterministic|contract|state|security|model-behavior] [--json]",
     "  xeng route-pack [saas|enterprise|mini-program|app] [--json]",
     "  xeng matrix [--json]",
     "  xeng delivery [--json]",

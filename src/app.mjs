@@ -351,16 +351,6 @@ function renderOss() {
     root.append(newElement("p", "", "专项方案：" + result.specialist.id + " · " + result.specialist.status));
     root.append(newElement("p", "install-disclaimer", SPECIALIST_HINT[result.specialist.id] || result.specialist.note));
   }
-  if (result.brownfield) {
-    const b = result.brownfield;
-    root.append(newElement("p", "inspector-eyebrow", "BROWNFIELD · " + b.capability.id + " · " + b.capability.nameZh));
-    root.append(newElement("p", "", "能力：" + b.capability.when));
-    root.append(newElement("p", "", "上游 Skills：" + b.capability.upstreamSkills.join(", ")));
-    root.append(newElement("p", "", "原生入口：" + b.nativeEntry));
-    if (b.helperTools?.length) root.append(newElement("p", "", "按技术栈的辅助工具：" + b.helperTools.map(t => t.id).join(", ")));
-    if (b.riskNote) root.append(newElement("p", "install-disclaimer", "风险：" + b.riskNote));
-    root.append(newElement("p", "", "停止条件：" + b.stopConditions.join("；")));
-  }
   root.append(newElement("p", "", "完整方案：" + (result.workflow === "ai-hero"
     ? "安装固定 commit 的全部 39 个 Skill（AI Hero）"
     : result.workflow === "spec-kit"
@@ -370,13 +360,29 @@ function renderOss() {
         : "不安装通用框架；只使用已有专项工具")));
   root.append(newElement("p", "", "需要安装：" + (result.workflow === "direct" || result.workflow === "specialist" ? "无" : "所选上游方案（CLI --apply 时）")));
   root.append(newElement("p", "", "明确不安装：" + result.doNotInstall.join(", ")));
-  root.append(newElement("p", "", "如何执行：" + detail.native));
-  root.append(newElement("p", "", "首次 setup：" + detail.setup));
-  root.append(newElement("p", "", "需求未确认：" + detail.unconfirmed));
-  root.append(newElement("p", "", "需求已确认：" + detail.confirmed));
-  root.append(newElement("p", "", "进度与配置：" + detail.tracker));
-  root.append(newElement("p", "", "恢复：" + detail.recovery));
-  root.append(newElement("p", "", "下一步：" + detail.next));
+  if (result.brownfield) {
+    const b = result.brownfield;
+    root.append(newElement("p", "inspector-eyebrow", "BROWNFIELD · " + b.capability.id + " · " + b.capability.nameZh));
+    root.append(newElement("p", "", "能力：" + b.capability.when));
+    root.append(newElement("p", "", "上游 Skills：" + b.capability.upstreamSkills.join(", ")));
+    root.append(newElement("p", "", "唯一执行路线：" + b.nativeEntry));
+    if (b.readOnlyBoundary) root.append(newElement("p", "install-disclaimer", "只读边界：" + b.readOnlyBoundary));
+    root.append(newElement("p", "", "安装说明：" + b.installationNote));
+    if (b.helperTools?.length) root.append(newElement("p", "", "按技术栈的辅助工具：" + b.helperTools.map(t => t.id).join(", ")));
+    if (b.riskNote) root.append(newElement("p", "install-disclaimer", "风险：" + b.riskNote));
+    root.append(newElement("p", "", "停止条件：" + b.stopConditions.join("；")));
+    root.append(newElement("p", "", "首次 setup：" + detail.setup));
+    root.append(newElement("p", "", "进度与配置：" + detail.tracker));
+    root.append(newElement("p", "", "恢复：" + detail.recovery));
+  } else {
+    root.append(newElement("p", "", "如何执行：" + detail.native));
+    root.append(newElement("p", "", "首次 setup：" + detail.setup));
+    root.append(newElement("p", "", "需求未确认：" + detail.unconfirmed));
+    root.append(newElement("p", "", "需求已确认：" + detail.confirmed));
+    root.append(newElement("p", "", "进度与配置：" + detail.tracker));
+    root.append(newElement("p", "", "恢复：" + detail.recovery));
+    root.append(newElement("p", "", "下一步：" + detail.next));
+  }
   root.append(newElement("p", "install-disclaimer", "网站只展示规则，不安装、不联网；验证状态仍为 NOT_RUN。"));
   one("#oss-command").textContent = upstreamInstallCommand(result, one("#project-agent").value || "claude-code");
 }

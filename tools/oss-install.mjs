@@ -414,6 +414,8 @@ function printResult(result, json, log) {
       log("brownfield: " + b.capability.id + " · " + b.capability.nameZh);
       log("upstream skills: " + b.capability.upstreamSkills.join(", "));
       log("native entry: " + b.nativeEntry);
+      if (b.readOnlyBoundary) log("read-only boundary: " + b.readOnlyBoundary);
+      if (b.installationNote) log("install: " + b.installationNote);
       if (b.helperTools?.length) log("helper tools: " + b.helperTools.map(t => t.id).join(", "));
       if (b.riskNote) log("risk: " + b.riskNote);
       log("stop: " + b.stopConditions.join(" | "));

@@ -65,7 +65,9 @@
 已实现（P0）：
 
 - `src/brownfield.mjs`：10 个能力分类、6 类变更、工具矩阵、fitness functions、8 步 SOP（映射 11 阶段）、`capabilityFor` / `brownfieldGuidance`。
-- `src/oss-first.mjs`：`refactor` 细分（small+低风险→direct，其余→ai-hero，可追溯/大范围→spec-kit）；推荐结果附带 brownfield 导航；高风险不因范围小而降级。
+- `src/oss-first.mjs`：`refactor` 细分（small + 显式 `low` → direct；small 的 medium/unknown/high → ai-hero；可追溯/大范围 → spec-kit）；推荐结果附带 brownfield 导航；显式覆盖会在 reason 中说明规则原本的选择。
+- `src/brownfield.mjs`：原生入口按任务/能力/主工作流生成唯一路线（architecture→improve-codebase-architecture，refactor→codebase-design，bug→diagnosing-bugs，direct 不安装，spec-kit 不并行 AI Hero），并标注只读边界与“复用已安装、不重复安装”。
+- `src/routing.mjs`：AI Profile 的 Eval 义务按 `impact` 区分；`unknown`（默认）以及 contract/state/security/model-behavior 仍 required，仅 docs/deterministic 降为 recommended；非 AI 安全门禁不受影响。
 - `src/playbooks.mjs`：新增任务型 `brownfield` 手册（`taskOriented`，不绑定真实 Profile）。
 - `tools/xeng.mjs`：只读 `xeng brownfield [--lang] [--json]`；`recommend` 文本输出附带能力、上游 Skills、停止条件。
 - Web：推荐面板显示 brownfield 能力；工作流浏览器新增「存量工程」页；Playbook 新增「存量工程」页；新增技术栈选择。

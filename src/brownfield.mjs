@@ -565,13 +565,38 @@ export const BROWNFIELD_TASKS = Object.freeze([
   "refactor", "architecture", "investigation", "migration", "bug", "documentation", "dependency-update"
 ]);
 
-export function nativeEntryFor(workflow) {
-  if (workflow === "ai-hero") return "安装后在目标项目调用 /improve-codebase-architecture（只读审计）或 /codebase-design（设计），再按需 /grill-with-docs、/tdd、/code-review；先只读，再最小 diff。";
-  if (workflow === "spec-kit") return "在目标项目走 /speckit-specify → /speckit-plan → /speckit-tasks → /speckit-implement → /speckit-converge；迁移需兼容、回滚与验证。";
-  if (workflow === "direct") return "不安装框架；用项目已有测试与工具，先补 characterization / contract 测试，再取最小 diff。";
+// The one authoritative route for one task. It is task/capability aware, so the
+// Web panel and the CLI print the same decision instead of a generic feature
+// route plus a brownfield route side by side.
+export function nativeEntryFor({ workflow, task, capability } = {}) {
+  if (workflow === "direct") return "不安装任何 Skill；用项目已有测试与工具，先补 characterization / contract 测试，再取最小 diff。复用项目已有工具，不重复安装。";
   if (workflow === "specialist") return "使用项目已有的专项工具；本工作台不安装、不执行。";
-  return "先由 recommend 选出唯一主工作流；不要并行启动第二套需求/任务工作流。";
+  if (workflow === "spec-kit") {
+    return "在目标项目走 /speckit-specify → /speckit-plan → /speckit-tasks → /speckit-implement → /speckit-converge；不要并行启动 AI Hero 的 /to-spec、/to-tickets、/implement 需求与任务体系。迁移需兼容、回滚与验证。复用已安装的 Skills，不重复安装。";
+  }
+  if (workflow !== "ai-hero") return "先由 recommend 选出唯一主工作流；不要并行启动第二套需求/任务工作流。";
+  if (task === "architecture" || capability === "architecture-review" || capability === "reverse-engineering") {
+    return "先 /improve-codebase-architecture 做只读审计；用户选定问题后再 /codebase-design（模块设计）或 /to-spec → /to-tickets → /implement。需求未确认时才 /grill-with-docs；审计阶段不自动进入实施。复用已安装的 Skills，不重复安装。";
+  }
+  if (task === "refactor" || capability === "tech-debt" || capability === "refactoring" || capability === "legacy-modernization") {
+    return "复用 /codebase-design 设计 seam、/tdd 建立行为保护、/code-review 审查；范围明确时不重复 /grill-with-docs。若升级为跨模块或需可追溯，改由 spec-kit，不在同一任务并行 AI Hero 需求体系。复用已安装的 Skills，不重复安装。";
+  }
+  if (task === "investigation" || capability === "onboarding") {
+    return "先 /improve-codebase-architecture 只读还原现状；需求未确认时才 /grill-with-docs；只读阶段不进入实施。复用已安装的 Skills，不重复安装。";
+  }
+  if (task === "bug" || capability === "characterization-testing") {
+    return "优先 /diagnosing-bugs 先复现与定位根因，再用 /tdd 补回归、/code-review 审查；无法复现时转 investigation。复用已安装的 Skills，不重复安装。";
+  }
+  if (task === "migration") {
+    return "复用 /improve-codebase-architecture 判断是否真的需要迁移；需要时 /to-spec → /to-tickets → /implement-spec，含兼容、回滚与验证。复用已安装的 Skills，不重复安装。";
+  }
+  return "需求未确认时才 /grill-with-docs；确认后 /to-spec → /to-tickets → /implement（内含 /tdd、/code-review）。复用已安装的 Skills，不重复安装。";
 }
+
+const READ_ONLY_CAPABILITIES = new Set(["onboarding", "reverse-engineering", "architecture-review"]);
+
+export const READ_ONLY_BOUNDARY =
+  "只读审计可先执行；/improve-codebase-architecture 的后续质询与领域建模可能修改 ADR、glossary 或领域文档，届时不再是严格只读，需按写入范围确认。";
 
 // Return the full navigation bundle for one task selection. Returns null when the
 // task is not a brownfield capability task.
@@ -597,7 +622,9 @@ export function brownfieldGuidance(input = {}) {
       upstreamSkills: [...capability.upstreamSkills]
     },
     workflow,
-    nativeEntry: nativeEntryFor(workflow),
+    nativeEntry: nativeEntryFor({ workflow, task: input.task ?? null, capability: capability.id }),
+    readOnlyBoundary: READ_ONLY_CAPABILITIES.has(capability.id) ? READ_ONLY_BOUNDARY : null,
+    installationNote: "复用项目与 Agent 中已安装的 Skills 和工具；本导航不安装、不重复安装。",
     helperTools: toolingFor(language),
     fitnessFunctions: fitnessFor(language),
     evidence: [...capability.evidence],

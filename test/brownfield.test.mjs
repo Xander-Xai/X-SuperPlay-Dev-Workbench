@@ -44,14 +44,17 @@ test("capability selection distinguishes scope and traceability", () => {
 });
 
 test("recommend attaches one brownfield capability and never downgrades risk", () => {
-  const small = recommend({ task: "refactor", scope: "small", risk: "low" });
-  assert.equal(small.workflow, "direct");
-  assert.equal(small.brownfield.capability.id, "refactoring");
-  assert.equal(small.brownfield.nativeEntry.includes("项目已有测试"), true);
+  const smallLow = recommend({ task: "refactor", scope: "small", risk: "low" });
+  assert.equal(smallLow.workflow, "direct");
+  assert.equal(smallLow.brownfield.capability.id, "refactoring");
+  assert.match(smallLow.brownfield.nativeEntry, /不安装任何 Skill/);
 
-  const risky = recommend({ task: "refactor", scope: "small", risk: "high" });
-  assert.equal(risky.workflow, "ai-hero");
-  assert.ok(risky.brownfield.riskNote);
+  for (const risk of ["medium", "high", undefined]) {
+    const r = recommend({ task: "refactor", scope: "small", risk });
+    assert.equal(r.workflow, "ai-hero", String(risk));
+    assert.equal(r.brownfield.capability.id, "refactoring");
+  }
+  assert.ok(recommend({ task: "refactor", scope: "small", risk: "high" }).brownfield.riskNote);
 
   const feature = recommend({ task: "refactor", scope: "feature" });
   assert.equal(feature.workflow, "ai-hero");
@@ -64,13 +67,30 @@ test("recommend attaches one brownfield capability and never downgrades risk", (
   const audit = recommend({ task: "architecture" });
   assert.equal(audit.workflow, "ai-hero");
   assert.equal(audit.brownfield.capability.id, "architecture-review");
-  assert.ok(audit.brownfield.capability.upstreamSkills.includes("improve-codebase-architecture"));
+  assert.match(audit.brownfield.nativeEntry, /improve-codebase-architecture/);
+  assert.ok(audit.brownfield.readOnlyBoundary);
+  assert.match(audit.brownfield.nativeEntry, /只读审计/);
+  assert.match(audit.brownfield.installationNote, /不重复安装/);
+
+  const bug = recommend({ task: "bug", risk: "high" });
+  assert.equal(bug.workflow, "ai-hero");
+  assert.match(bug.brownfield.nativeEntry, /diagnosing-bugs/);
 
   const migration = recommend({ task: "migration" });
   assert.equal(migration.workflow, "specialist");
   assert.equal(migration.brownfield.capability.id, "architecture-migration");
 
   assert.equal(recommend({ task: "feature" }).brownfield, null);
+});
+
+test("an explicit workflow override states why it differs from the rules", () => {
+  const pinned = recommend({ task: "refactor", scope: "small", risk: "low", workflow: "direct" });
+  assert.equal(pinned.override, false);
+  assert.equal(pinned.confidence, "pinned");
+  const override = recommend({ task: "refactor", scope: "feature", workflow: "direct" });
+  assert.equal(override.override, true);
+  assert.match(override.reason, /user override/);
+  assert.match(override.reason, /rules would select ai-hero/);
 });
 
 test("guidance carries baseline, change classes and stop conditions", () => {
@@ -134,6 +154,29 @@ test("the brownfield playbook is advisory and mapped to the 11-stage lifecycle",
   assert.match(md, /NO_CHANGE_RECOMMENDED/);
   assert.match(md, /ADVISORY_PLAYBOOK_NOT_VERIFIED/);
 });
+
+test("CLI and library return the same brownfield decision", () => {
+  const cases = [
+    ["--task", "architecture"],
+    ["--task", "refactor", "--scope", "small", "--risk", "low"],
+    ["--task", "bug", "--risk", "high"]
+  ];
+  for (const args of cases) {
+    const lib = recommend(parseArgs(args));
+    const r = cli("recommend", ...args, "--json");
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.equal(out.workflow, lib.workflow, args.join(" "));
+    assert.equal(out.brownfield.nativeEntry, lib.brownfield.nativeEntry, args.join(" "));
+    assert.equal(out.brownfield.readOnlyBoundary, lib.brownfield.readOnlyBoundary, args.join(" "));
+  }
+});
+
+function parseArgs(args) {
+  const input = {};
+  for (let i = 0; i < args.length; i += 2) input[args[i].replace(/^--/, "")] = args[i + 1];
+  return input;
+}
 
 test("CLI brownfield is read-only navigation and filters by language", () => {
   const all = cli("brownfield", "--json");

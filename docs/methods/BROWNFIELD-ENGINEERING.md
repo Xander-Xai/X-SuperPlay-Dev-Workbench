@@ -146,6 +146,8 @@
 
 复用目标项目自身验证规则，禁止降低其必需安全与 CI 门禁。不以代码变短或测试数量增加冒充业务收益。
 
+AI 项目按影响范围区分：`--impact docs|deterministic` 可把 Eval 降为建议，但 `unknown`（默认）、`contract`、`state`、`security`、`model-behavior` 仍要求 Eval；未提供影响范围时保持 required，不擅自取消。Eval 是证据种类，不等于默认全量真实模型评测。
+
 ## 13. 架构防退化（Fitness Functions）
 
 只保护真实存在且已被项目接受的约束。常见可执行规则：
