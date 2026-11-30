@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -8,28 +8,53 @@ import {
 } from "../src/oss-first.mjs";
 import { applyPlan, officialCommand, snapshotTarget, specKitIntegrationOk } from "../tools/oss-install.mjs";
 
-test("Windows resolves npm and uvx to executable entry points without shell", () => {
+test("Windows resolves npm to the official entry point without shell", () => {
   const npx = officialCommand(["npx", "--yes", "skills@1.9.1", "check"], "win32");
   assert.equal(npx.shell, false);
-  assert.ok(npx.file);
-  assert.ok(npx.args.at(-1) === "check");
+  assert.equal(npx.args.at(-1), "check");
+  if (npx.file) {
+    assert.equal(npx.file, process.execPath);
+    assert.ok(npx.args[0].endsWith("npx-cli.js"));
+  } else {
+    assert.match(npx.error, /refusing npx\.cmd/);
+  }
   const uvx = officialCommand(["uvx", "--from", "specify-cli==1.4.5", "specify"], "win32");
   assert.equal(uvx.file, "uvx.exe");
   assert.equal(uvx.shell, false);
 });
 
-test("official skill lock hash must match every installed directory", () => {
-  const target = "D:/Temp/AI-Agents/claude/oss-first-2026-11-30/ai-hero";
-  const snapshot = snapshotTarget(target, "D:/Projects/X-SuperPlay-Dev-Workbench", "ABSENT");
+const HERO_FIXTURE = "D:/Temp/AI-Agents/claude/oss-first-2026-11-30/ai-hero";
+const SPECKIT_FIXTURE = "D:/Temp/AI-Agents/claude/oss-first-2026-11-30/spec-kit";
+
+test("official skill lock hash passes on the real install and fails after tampering", (t) => {
+  if (!existsSync(join(HERO_FIXTURE, "skills-lock.json"))) {
+    t.skip("local AI Hero fixture not present");
+    return;
+  }
+  const snapshot = snapshotTarget(HERO_FIXTURE, "D:/Projects/X-SuperPlay-Dev-Workbench", "ABSENT");
   assert.equal(snapshot.lockIntegrity, "PASS");
   assert.equal(snapshot.pinnedSkillsPresent, true);
   assert.equal(snapshot.unmanagedSkillDirs.length, 0);
+  const dir = mkdtempSync(join(tmpdir(), "oss-tamper-"));
+  try {
+    mkdirSync(join(dir, ".claude", "skills", "demo"), { recursive: true });
+    writeFileSync(join(dir, ".claude", "skills", "demo", "SKILL.md"), "# demo\n");
+    const lock = { version: 2, skills: { demo: { source: "mattpocock/skills", commit: PINS.aiHero.commit, computedHash: "0".repeat(64) } } };
+    writeFileSync(join(dir, "skills-lock.json"), JSON.stringify(lock));
+    const tampered = snapshotTarget(dir, "D:/Projects/X-SuperPlay-Dev-Workbench", "ABSENT");
+    assert.equal(tampered.lockIntegrity, "FAIL");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
-test("Spec Kit only verifies its declared Agent integration", () => {
-  const target = "D:/Temp/AI-Agents/claude/oss-first-2026-11-30/spec-kit";
-  assert.equal(specKitIntegrationOk(target, "claude-code"), true);
-  assert.equal(specKitIntegrationOk(target, "codex"), false);
+test("Spec Kit only verifies its declared Agent integration", (t) => {
+  if (!existsSync(join(SPECKIT_FIXTURE, ".specify", "integration.json"))) {
+    t.skip("local Spec Kit fixture not present");
+    return;
+  }
+  assert.equal(specKitIntegrationOk(SPECKIT_FIXTURE, "claude-code"), true);
+  assert.equal(specKitIntegrationOk(SPECKIT_FIXTURE, "codex"), false);
 });
 
 test("type and tier do not select the workflow", () => {
