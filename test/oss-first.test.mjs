@@ -6,7 +6,31 @@ import { join } from "node:path";
 import {
   recommend, buildInstallPlan, reviewInstall, installSteps, AI_HERO_WORKFLOW_SKILLS, PINS
 } from "../src/oss-first.mjs";
-import { applyPlan } from "../tools/oss-install.mjs";
+import { applyPlan, officialCommand, snapshotTarget, specKitIntegrationOk } from "../tools/oss-install.mjs";
+
+test("Windows resolves npm and uvx to executable entry points without shell", () => {
+  const npx = officialCommand(["npx", "--yes", "skills@1.9.1", "check"], "win32");
+  assert.equal(npx.shell, false);
+  assert.ok(npx.file);
+  assert.ok(npx.args.at(-1) === "check");
+  const uvx = officialCommand(["uvx", "--from", "specify-cli==1.4.5", "specify"], "win32");
+  assert.equal(uvx.file, "uvx.exe");
+  assert.equal(uvx.shell, false);
+});
+
+test("official skill lock hash must match every installed directory", () => {
+  const target = "D:/Temp/AI-Agents/claude/oss-first-2026-11-30/ai-hero";
+  const snapshot = snapshotTarget(target, "D:/Projects/X-SuperPlay-Dev-Workbench", "ABSENT");
+  assert.equal(snapshot.lockIntegrity, "PASS");
+  assert.equal(snapshot.pinnedSkillsPresent, true);
+  assert.equal(snapshot.unmanagedSkillDirs.length, 0);
+});
+
+test("Spec Kit only verifies its declared Agent integration", () => {
+  const target = "D:/Temp/AI-Agents/claude/oss-first-2026-11-30/spec-kit";
+  assert.equal(specKitIntegrationOk(target, "claude-code"), true);
+  assert.equal(specKitIntegrationOk(target, "codex"), false);
+});
 
 test("type and tier do not select the workflow", () => {
   const a = recommend({ task: "feature", type: "enterprise", tier: "A" });
@@ -64,21 +88,37 @@ test("install plan pins official revisions and never uses latest or --force", ()
   assert.deepEqual(spec.steps[0].argv.slice(0, 4), ["uvx", "--from", "specify-cli==1.4.5", "specify"]);
   assert.ok(spec.steps[0].argv.includes("--non-interactive"));
   assert.equal(spec.steps[0].argv.includes("--force"), false);
-  assert.equal(spec.steps[0].argv.includes("codex"), true);
+  const existing = buildInstallPlan(recommend({ task: "feature", newProduct: true }), {
+    agent: "claude-code",
+    platform: "linux",
+    existingWorktree: true
+  });
+  assert.equal(existing.steps[0].argv.includes("--force"), true);
+  assert.equal(existing.existingWorktree, true);
 });
 
 test("review refuses overwrite, duplicate sources, and the workbench tree", () => {
   const spec = buildInstallPlan(recommend({ task: "feature", scope: "large" }), { agent: "claude-code", platform: "linux" });
   const dirty = reviewInstall(spec, { exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitPresent: false, pluginCheck: "ABSENT" });
   assert.equal(dirty.ok, false);
-  assert.match(dirty.note, /non-empty/);
+  assert.match(dirty.note, /existing-worktree/);
+  const notAWorktree = reviewInstall(spec, { exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitPresent: false, pluginCheck: "ABSENT", cleanWorktree: false }, { existingWorktree: true });
+  assert.equal(notAWorktree.ok, true);
+  const allowed = reviewInstall(spec, { exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitPresent: false, pluginCheck: "ABSENT", cleanWorktree: true }, { existingWorktree: true });
+  assert.equal(allowed.ok, true);
   const hero = buildInstallPlan(recommend({ task: "feature" }), { agent: "claude-code", platform: "linux" });
-  const plugin = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: false, empty: true, specKitPresent: false, pluginCheck: "PRESENT", unmanagedSkillDirs: [] });
+  const plugin = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: false, empty: true, specKitPresent: true, pluginCheck: "PRESENT", unmanagedSkillDirs: [] });
   assert.match(plugin.note, /plugin/);
   const home = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: true, empty: true, pluginCheck: "ABSENT", unmanagedSkillDirs: [] });
   assert.match(home.note, /Workbench/);
-  const second = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitPresent: true, pluginCheck: "ABSENT", unmanagedSkillDirs: [] });
-  assert.match(second.note, /second/);
+  const alongside = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitPresent: true, specKitAnyIntegration: true, specKitInstallSettings: { integration: "claude", version: "v1.4.5" }, pluginCheck: "ABSENT", unmanagedSkillDirs: [], hasAiHeroLock: false });
+  assert.equal(alongside.ok, false);
+  assert.match(alongside.note, /authoritative workflow/);
+  const specialist = buildInstallPlan(recommend({ task: "performance" }), { agent: "claude-code", platform: "linux" });
+  const specialistReview = reviewInstall(specialist, { exists: true, isSymlink: false, insideWorkbench: false, empty: true });
+  assert.equal(specialistReview.ok, true);
+  assert.equal(specialistReview.runSteps.length, 0);
+  assert.equal(hero.authoritativeWorkflow, "ai-hero");
 });
 
 test("apply without confirmation does not call the installer", () => {

@@ -29,7 +29,7 @@ node tools/xeng.mjs <command> [options]
 | `version` | 打印版本 | — |
 | `recommend` | 选择一个主工作流，不安装 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--workflow`、`--text`、`--traceability`、`--new-product`、`--json` |
 | `upstream plan` | 打印固定版本安装计划，不联网 | `--task`、`--target`、`--agent claude-code\|codex`、`--json` |
-| `upstream install` | 调用官方安装器 | 同上，另加 `--apply --confirm-reviewed`；插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
+| `upstream install` | 调用官方安装器 | 同上，另加 `--apply --confirm-reviewed`；Spec Kit 存量项目仅在干净 Git worktree 下显式加 `--existing-worktree`，插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
 | `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed` |
 | `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
 

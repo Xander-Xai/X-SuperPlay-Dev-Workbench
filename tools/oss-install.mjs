@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Local official-installer adapter. The public site never imports this file.
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AI_HERO_WORKFLOW_SKILLS, AGENTS, PINS, buildInstallPlan, lockEntries, recommend, restoreSteps, reviewInstall } from "../src/oss-first.mjs";
+import { AI_HERO_WORKFLOW_SKILLS, AGENTS, PINS, buildInstallPlan, checkSteps, lockEntries, recommend, restoreSteps, reviewInstall } from "../src/oss-first.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -12,8 +13,19 @@ function redact(text) {
   return String(text ?? "")
     .replace(/github_pat_[A-Za-z0-9_]+/g, "[REDACTED]")
     .replace(/ghp_[A-Za-z0-9]+/g, "[REDACTED]")
-    .replace(/sk-[A-Za-z0-9]+/g, "[REDACTED]")
+    .replace(/(^|[^A-Za-z0-9])sk-[A-Za-z0-9]{20,}/g, "$1[REDACTED]")
     .slice(0, 8000);
+}
+
+function readJson(file) {
+  try {
+    const stat = lstatSync(file);
+    if (!stat.isFile() || stat.isSymbolicLink()) return null;
+    const value = JSON.parse(readFileSync(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 export function readLock(target) {
@@ -28,7 +40,57 @@ export function readLock(target) {
   }
 }
 
-export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN") {
+function hashFiles(dir) {
+  if (!existsSync(dir)) return null;
+  const files = [];
+  const visit = (current, prefix = "") => {
+    for (const name of readdirSync(current).sort()) {
+      if ([".git", "__pycache__", "__pypackages__"].includes(name)) continue;
+      if (name === "metadata.json") continue;
+      const full = join(current, name);
+      const stat = lstatSync(full);
+      if (stat.isSymbolicLink()) return null;
+      const path = prefix + name;
+      if (stat.isDirectory()) {
+        if (visit(full, path + "/") === null) return null;
+      } else if (stat.isFile()) {
+        let content = readFileSync(full);
+        if (!content.includes(0) && content.includes(Buffer.from("\r\n"))) {
+          content = Buffer.from(content.toString("latin1").replaceAll("\r\n", "\n"), "latin1");
+        }
+        files.push({ path, content });
+      }
+    }
+    return true;
+  };
+  if (visit(dir) === null || files.length === 0) return null;
+  files.sort((a, b) => Buffer.compare(Buffer.from(a.path, "utf8"), Buffer.from(b.path, "utf8")));
+  const hash = createHash("sha256");
+  for (const { path, content } of files) {
+    hash.update(path);
+    hash.update("\0");
+    hash.update(String(content.length));
+    hash.update("\0");
+    hash.update(content);
+  }
+  return hash.digest("hex");
+}
+
+function checkLockedSkills(target, lock) {
+  const entries = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
+  if (!entries.length || !entries.every(e => e.commit === PINS.aiHero.commit && e.computedHash)) return false;
+  for (const entry of entries) {
+    const agentPath = join(target, AGENTS["claude-code"].skillDir, entry.name);
+    const sharedPath = join(target, ".agents", "skills", entry.name);
+    const base = existsSync(agentPath) ? agentPath : sharedPath;
+    if (!existsSync(join(base, "SKILL.md"))) return false;
+    const actual = hashFiles(base);
+    if (!actual || actual !== entry.computedHash) return false;
+  }
+  return true;
+}
+
+export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN", agent = "claude-code") {
   const resolved = resolve(target);
   let isSymlink = false;
   let exists = false;
@@ -47,43 +109,63 @@ export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN") {
   const lock = exists && !isSymlink ? readLock(resolved) : null;
   const entries = lock && !lock.invalid ? lockEntries(lock) : [];
   const hero = entries.filter(e => e.source === PINS.aiHero.repo || e.source.endsWith("mattpocock/skills"));
-  const agentDir = exists && !isSymlink ? join(resolved, ".claude", "skills") : "";
+  const agentDir = exists && !isSymlink && AGENTS[agent] ? join(resolved, AGENTS[agent].skillDir) : "";
   let onDisk = [];
   if (agentDir && existsSync(agentDir)) {
     try { onDisk = readdirSync(agentDir); } catch { onDisk = []; }
   }
   const lockedNames = new Set(entries.map(e => e.name));
   const unmanagedSkillDirs = onDisk.filter(name => !lockedNames.has(name));
-  const pinnedSkillsPresent = AI_HERO_WORKFLOW_SKILLS.every(name => existsSync(join(resolved, ".claude", "skills", name, "SKILL.md")) || existsSync(join(resolved, ".agents", "skills", name, "SKILL.md")));
+  const worktree = exists && !isSymlink ? detectGitWorktree(resolved) : { isWorktree: false, clean: false, statusCode: null };
+  const specKitSettings = exists && !isSymlink ? readJson(join(resolved, ".specify", "integration.json")) : null;
+  const specKitPresent = !!(specKitSettings && Array.isArray(specKitSettings.installed_integrations) && specKitSettings.installed_integrations.length);
+  const lockIntegrityStatus = lock && !lock.invalid && checkLockedSkills(resolved, lock) ? "PASS" : (lock ? "FAIL" : "MISSING");
   return {
     exists: exists && !isSymlink,
     isSymlink,
     insideWorkbench,
     empty,
-    specKitPresent: names.includes(".specify"),
+    specKitPresent,
+    specKitAnyIntegration: specKitPresent,
+    specKitInstallSettings: specKitSettings,
+    specKitComplete: exists && !isSymlink && specKitIntegrationOk(resolved, agent),
+    isGitWorktree: worktree.isWorktree,
+    cleanWorktree: worktree.isWorktree && worktree.clean,
     hasAiHeroLock: hero.length > 0,
     aiHeroCommitMatches: hero.length > 0 && hero.every(e => e.commit === PINS.aiHero.commit),
-    pinnedSkillsPresent,
+    pinnedSkillsPresent: lockIntegrityStatus === "PASS",
+    lockIntegrity: lockIntegrityStatus,
     unmanagedSkillDirs,
     pluginCheck,
     lockInvalid: !!(lock && lock.invalid)
   };
 }
 
-function commandFor(argv, platform) {
+export function officialCommand(argv, platform = process.platform) {
   const [bin, ...args] = argv;
-  if (platform === "win32" && bin === "npx") return { file: "npx.cmd", args, shell: false };
-  if (platform === "win32" && bin === "uvx") return { file: "uvx.exe", args, shell: false };
-  return { file: bin, args, shell: false };
+  if (platform === "win32" && bin === "npx") {
+    const cli = join(dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+    if (!existsSync(cli)) {
+      return { file: null, args, shell: false, error: "official npx-cli.js was not found beside node; refusing npx.cmd" };
+    }
+    return { file: process.execPath, args: [cli, ...args], shell: false, via: cli };
+  }
+  if (platform === "win32" && bin === "uvx") return { file: "uvx.exe", args, shell: false, via: "uvx.exe" };
+  if (platform === "win32" && bin === "claude") {
+    const ps1 = join(process.env.APPDATA || "", "npm", "claude.ps1");
+    if (existsSync(ps1)) return { file: "powershell.exe", args: ["-NoProfile", "-File", ps1, ...args], shell: false, via: ps1 };
+  }
+  return { file: bin, args, shell: false, via: bin };
 }
 
 export function defaultRunner(step, target, platform = process.platform) {
-  const cmd = commandFor(step.argv, platform);
+  const cmd = officialCommand(step.argv, platform);
+  if (!cmd.file) return { status: 127, error: cmd.error, stdout: "", stderr: cmd.error };
   const result = spawnSync(cmd.file, cmd.args, {
     cwd: target,
     encoding: "utf8",
     shell: false,
-    timeout: 180000,
+    timeout: 600000,
     windowsHide: true,
     env: { ...process.env, DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1" }
   });
@@ -92,6 +174,18 @@ export function defaultRunner(step, target, platform = process.platform) {
     error: result.error ? result.error.code || result.error.message : null,
     stdout: redact(result.stdout),
     stderr: redact(result.stderr)
+  };
+}
+
+function detectGitWorktree(target) {
+  const common = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: target, encoding: "utf8" });
+  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: target, encoding: "utf8" });
+  const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8" });
+  const gitDir = spawnSync("git", ["rev-parse", "--git-dir"], { cwd: target, encoding: "utf8" });
+  return {
+    isWorktree: common.status === 0 && inside.status === 0 && gitDir.status === 0 && resolve(target, gitDir.stdout.trim()) !== resolve(target, common.stdout.trim()),
+    clean: status.status === 0 && !status.stdout.trim(),
+    statusCode: status.status
   };
 }
 
@@ -104,14 +198,38 @@ function detectPlugin(runner) {
   return "NOT_RUN";
 }
 
-function skillFilesOk(target) {
-  return AI_HERO_WORKFLOW_SKILLS.every(name =>
-    existsSync(join(target, ".claude", "skills", name, "SKILL.md")) ||
-    existsSync(join(target, ".agents", "skills", name, "SKILL.md")));
+export function specKitIntegrationOk(target, agent = "claude-code") {
+  const mapped = AGENTS[agent];
+  if (!mapped) return false;
+  const integrationName = mapped.specKit;
+  const required = [
+    ".specify/integration.json",
+    ".specify/scripts/powershell/resolve-template.ps1",
+    ".specify/templates/spec-template.md",
+    ".specify/templates/plan-template.md",
+    ".specify/templates/tasks-template.md",
+    ".specify/workflows/speckit/workflow.yml",
+    `${mapped.skillDir}/speckit-constitution/SKILL.md`,
+    `${mapped.skillDir}/speckit-specify/SKILL.md`,
+    `${mapped.skillDir}/speckit-plan/SKILL.md`,
+    `${mapped.skillDir}/speckit-tasks/SKILL.md`,
+    `${mapped.skillDir}/speckit-implement/SKILL.md`,
+    `${mapped.skillDir}/speckit-converge/SKILL.md`
+  ];
+  if (!required.every(rel => existsSync(join(target, rel)))) return false;
+  try {
+    const integration = JSON.parse(readFileSync(join(target, ".specify", "integration.json"), "utf8"));
+    return integration.version === "1.4.5" && Array.isArray(integration.installed_integrations) && integration.installed_integrations.includes(integrationName);
+  } catch {
+    return false;
+  }
 }
 
-function specKitFilesOk(target) {
-  return existsSync(join(target, ".specify")) || readdirSync(target).some(name => name.startsWith(".specify") || name === "specs");
+function lockIntegrity(lock) {
+  const entries = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
+  if (!entries.length) return "MISSING";
+  if (!entries.every(e => e.commit === PINS.aiHero.commit && e.computedHash)) return "MISMATCH";
+  return "PASS";
 }
 
 export function applyPlan(plan, options = {}) {
@@ -139,6 +257,12 @@ export function applyPlan(plan, options = {}) {
   }
   const runs = [];
   for (const step of review.runSteps) {
+    if (plan.workflow === "spec-kit" && plan.existingWorktree) {
+      const worktreeState = detectGitWorktree(target);
+      if (!worktreeState.isWorktree || !worktreeState.clean) {
+        return finish(target, options, { status: "BLOCKED", note: "Spec Kit --force requires a clean Git worktree; no installer invoked", runs: [] });
+      }
+    }
     const run = runner(step, target, platform);
     runs.push({ id: step.id, status: run.status, error: run.error, stdout: run.stdout, stderr: run.stderr });
     if (run.status !== 0) {
@@ -150,20 +274,27 @@ export function applyPlan(plan, options = {}) {
     }
   }
   if (plan.workflow === "ai-hero") {
-    const lock = readLock(target);
-    const hero = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
-    const pinned = hero.length > 0 && hero.every(e => e.commit === PINS.aiHero.commit);
-    const files = skillFilesOk(target);
-    if (!pinned || !files) {
-      return finish(target, options, { status: "FAILED", note: "installer exited 0 but pin or required skill files are missing; not marking success", runs });
+    const check = checkSteps()[0];
+    const checked = runner(check, target, platform);
+    runs.push({ id: check.id, status: checked.status, error: checked.error, stdout: checked.stdout, stderr: checked.stderr });
+    if (checked.status !== 0) {
+      return finish(target, options, { status: "FAILED", note: "skills check failed; not marking FILES_VERIFIED", runs });
     }
-    return finish(target, options, { status: "FILES_VERIFIED", note: "pinned skill files are present. AGENT_LOADED and WORKFLOW_VERIFIED were not checked.", runs });
+    if (lockIntegrity(readLock(target)) !== "PASS") {
+      return finish(target, options, { status: "FAILED", note: "skills check passed but the lock is missing the pinned commit or computedHash", runs });
+    }
+    return finish(target, options, { status: "FILES_VERIFIED", note: "official skills check passed and every locked skill has the pinned commit and computedHash. AGENT_LOADED is NOT_RUN.", runs });
   }
   if (plan.workflow === "spec-kit") {
-    if (!specKitFilesOk(target)) {
-      return finish(target, options, { status: "FAILED", note: "specify exited 0 but .specify was not created", runs });
+    const specKit = specKitIntegrationOk(target, plan.agent);
+    if (!specKit) {
+      return finish(target, options, { status: "FAILED", note: "specify exited 0 but the selected Agent integration, templates, scripts, or workflow file is missing", runs });
     }
-    return finish(target, options, { status: "FILES_VERIFIED", note: "Spec Kit project files exist. Agent integration was not invoked.", runs });
+    const worktreeState = detectGitWorktree(target);
+    if (plan.existingWorktree && (!worktreeState.isWorktree || !worktreeState.clean)) {
+      return finish(target, options, { status: "FAILED", note: "Spec Kit existing-project merge was requested but target is not a clean Git worktree; review and revert manually", runs });
+    }
+    return finish(target, options, { status: "FILES_VERIFIED", note: "Spec Kit 1.4.5 integration files exist for " + plan.agent + ". The native workflow was not invoked by the installer.", runs });
   }
   return finish(target, options, { status: "FAILED", note: "unexpected workflow after execution", runs });
 }
@@ -241,7 +372,7 @@ export function runUpstreamCli(argv, io = {}) {
   if (!sub || sub === "--help") {
     log([
       "xeng upstream plan --task <id> --target <dir> --agent claude-code|codex [--json]",
-      "xeng upstream install --task <id> --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-no-plugin] [--json]",
+      "xeng upstream install --task <id> --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-no-plugin] [--existing-worktree] [--json]",
       "xeng upstream restore --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--json]",
       "xeng upstream doctor --target <dir> [--json]",
       "plan and doctor do not use the network. install and restore call the pinned official installer only with --apply --confirm-reviewed."
@@ -263,9 +394,11 @@ export function runUpstreamCli(argv, io = {}) {
 
 function doctor(argv, log) {
   const target = resolve(flagValue(argv, "--target") || ".");
-  const snap = snapshotTarget(target);
+  const agent = flagValue(argv, "--agent") || "claude-code";
+  if (!AGENTS[agent]) throw new Error("Unsupported agent: " + agent);
+  const snap = snapshotTarget(target, ROOT, "NOT_RUN", agent);
   const out = { kind: "UPSTREAM_DOCTOR", target, snapshot: snap, pluginCheck: "NOT_RUN", wrote: false };
-  printResult({ status: snap.isSymlink || snap.insideWorkbench ? "BLOCKED" : "CANDIDATE", note: "read-only; plugin check was not run", ...out }, argv.includes("--json"), log);
+  printResult({ status: snap.isSymlink || snap.insideWorkbench ? "BLOCKED" : "CANDIDATE", note: "read-only; plugin check was not run", specKitAgent: agent, specKitComplete: snap.specKitComplete, }, argv.includes("--json"), log);
   return snap.isSymlink || snap.insideWorkbench ? 2 : 0;
 }
 
@@ -278,7 +411,8 @@ function plan(argv, log) {
   const built = buildInstallPlan(selection, {
     agent: flagValue(argv, "--agent") || "claude-code",
     target: flagValue(argv, "--target") || ".",
-    platform: process.platform
+    platform: process.platform,
+    existingWorktree: argv.includes("--existing-worktree")
   });
   printResult(built, argv.includes("--json"), log);
   return 0;
@@ -293,7 +427,8 @@ function install(argv, log) {
   const agent = flagValue(argv, "--agent") || "claude-code";
   const target = flagValue(argv, "--target");
   if (!target) throw new Error("install requires --target");
-  const built = buildInstallPlan(selection, { agent, target, platform: process.platform });
+  const built = buildInstallPlan(selection, { agent, target, platform: process.platform, existingWorktree: argv.includes("--existing-worktree") });
+  if (built.existingWorktree && built.workflow !== "spec-kit") throw new Error("--existing-worktree is only valid for Spec Kit");
   const result = applyPlan(built, {
     apply: argv.includes("--apply"),
     confirmReviewed: argv.includes("--confirm-reviewed"),
@@ -309,17 +444,17 @@ function restore(argv, log) {
   const target = resolve(flagValue(argv, "--target") || ".");
   const agent = flagValue(argv, "--agent") || "claude-code";
   if (!AGENTS[agent]) throw new Error("Unsupported agent: " + agent);
-  const snap = snapshotTarget(target);
+  const snap = snapshotTarget(target, ROOT, "NOT_RUN", agent);
+  if (snap.isSymlink || snap.insideWorkbench) {
+    printResult({ status: "BLOCKED", note: snap.isSymlink ? "target is a symlink" : "target is inside the workbench repository" }, argv.includes("--json"), log);
+    return 2;
+  }
   if (!snap.hasAiHeroLock || snap.lockInvalid) {
     printResult({ status: "BLOCKED", note: "no pinned skills-lock.json to restore" }, argv.includes("--json"), log);
     return 2;
   }
   if (!snap.aiHeroCommitMatches) {
     printResult({ status: "BLOCKED", note: "lock commit does not match the Workbench pin; refusing to restore a different revision" }, argv.includes("--json"), log);
-    return 2;
-  }
-  if (snap.pinnedSkillsPresent || snap.unmanagedSkillDirs.length) {
-    printResult({ status: "BLOCKED", note: "skill files already exist; official restore overwrites differing files and Workbench does not recompute computedHash" }, argv.includes("--json"), log);
     return 2;
   }
   const plan = {
@@ -329,10 +464,16 @@ function restore(argv, log) {
     reason: "rehydrate missing skill files from the pinned lock",
     agent,
     target,
+    authoritativeWorkflow: "ai-hero",
     steps: restoreSteps(agent),
     doNotInstall: ["kubernetes"],
-    limits: ["restore uses --frozen-lockfile and does not advance commits"]
+    limits: ["restore uses --frozen-lockfile and does not advance commits", "restore refuses the workbench, symlinks, existing managed files, and unmanaged skill directories"]
   };
+  const review = reviewInstall(plan, snap, { confirmNoPlugin: true });
+  if (!review.ok || !review.runSteps.length) {
+    printResult({ status: review.ok ? "BLOCKED" : review.status, note: review.note }, argv.includes("--json"), log);
+    return 2;
+  }
   if (!argv.includes("--apply")) {
     printResult(plan, argv.includes("--json"), log);
     return 0;
@@ -351,8 +492,8 @@ function restore(argv, log) {
       return 2;
     }
   }
-  const status = skillFilesOk(target) ? "FILES_VERIFIED" : "FAILED";
-  printResult({ status, note: status === "FILES_VERIFIED" ? "restored files match the required skill names. AGENT_LOADED is NOT_RUN." : "restore exited 0 but required skill files are missing", runs, agentLoaded: "NOT_RUN" }, argv.includes("--json"), log);
+  const status = checkLockedSkills(target, readLock(target)) ? "FILES_VERIFIED" : "FAILED";
+  printResult({ status, note: status === "FILES_VERIFIED" ? "restore lock hashes and all locked skill files verified. AGENT_LOADED is NOT_RUN." : "restore exited 0 but lock hashes do not match installed files", runs, agentLoaded: "NOT_RUN" }, argv.includes("--json"), log);
   return status === "FILES_VERIFIED" ? 0 : 2;
 }
 

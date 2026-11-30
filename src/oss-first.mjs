@@ -213,7 +213,7 @@ export function specifyScript(platform = "linux") {
   throw new Error("Unsupported platform for Spec Kit scripts: " + platform);
 }
 
-export function installSteps(workflow, agent, platform = "linux") {
+export function installSteps(workflow, agent, platform = "linux", options = {}) {
   const mapped = AGENTS[agent];
   if (!mapped) throw new Error("Unsupported agent: " + agent);
   if (workflow === "direct" || workflow === "specialist") return [];
@@ -224,9 +224,18 @@ export function installSteps(workflow, agent, platform = "linux") {
   }
   if (workflow === "spec-kit") {
     const argv = ["uvx", "--from", PINS.specKit.package, "specify", "init", "--here", "--integration", mapped.specKit, "--non-interactive", "--script", specifyScript(platform)];
-    return [Object.freeze({ id: "specify-init", cwd: "target", argv: Object.freeze(argv) })];
+    if (options.existingWorktree) argv.push("--force");
+    return [Object.freeze({ id: options.existingWorktree ? "specify-init-existing" : "specify-init", cwd: "target", argv: Object.freeze(argv) })];
   }
   throw new Error("Unknown workflow: " + workflow);
+}
+
+export function checkSteps() {
+  return [Object.freeze({
+    id: "skills-check",
+    cwd: "target",
+    argv: Object.freeze(["npx", "--yes", PINS.skillsCli.npm, "check"])
+  })];
 }
 
 export function restoreSteps(agent) {
@@ -239,11 +248,11 @@ export function restoreSteps(agent) {
   })];
 }
 
-export function assertPinned(plan) {
+function assertPinned(plan) {
   const argv = (plan.steps || []).flatMap(step => step.argv || []);
   const joined = argv.join("\n");
   if (/@latest\b|(^|\n)latest(\n|$)/i.test(joined)) throw new Error("install plan contains an unpinned latest reference");
-  if (argv.includes("--force")) throw new Error("install plan must not pass Spec Kit --force");
+  if (argv.includes("--force") && !plan.existingWorktree) throw new Error("Spec Kit --force requires an explicit existing-worktree plan");
   if (JSON.stringify(plan).includes("@latest")) throw new Error("install plan contains an unpinned latest reference");
   return plan;
 }
@@ -257,7 +266,8 @@ export function buildInstallPlan(recommendation, options = {}) {
   const platform = options.platform ?? "linux";
   const target = options.target ?? ".";
   if (typeof target !== "string" || !target.trim() || target.includes("\0")) throw new Error("invalid target");
-  const steps = installSteps(recommendation.workflow, agent, platform);
+  const existingWorktree = options.existingWorktree === true;
+  const steps = installSteps(recommendation.workflow, agent, platform, { existingWorktree });
   const plan = {
     kind: "UPSTREAM_INSTALL_PLAN",
     status: "CANDIDATE",
@@ -275,7 +285,9 @@ export function buildInstallPlan(recommendation, options = {}) {
     doNotInstall: recommendation.doNotInstall,
     alternatives: recommendation.alternatives,
     specialist: recommendation.specialist,
-    limits: limitsFor(recommendation.workflow, platform),
+    limits: limitsFor(recommendation.workflow, platform, options.existingWorktree === true),
+    existingWorktree: options.existingWorktree === true,
+    authoritativeWorkflow: recommendation.workflow,
     reproducibility: "PINNED",
     pins: {
       skillsCli: PINS.skillsCli.npm,
@@ -289,18 +301,19 @@ export function buildInstallPlan(recommendation, options = {}) {
   return assertPinned(plan);
 }
 
-function limitsFor(workflow, platform) {
+function limitsFor(workflow, platform, existingWorktree = false) {
   const limits = [
     "File presence is not AGENT_LOADED and not WORKFLOW_VERIFIED.",
-    "The public site cannot install anything."
+    "The public site cannot install anything.",
+    "One task has one authoritative workflow. Other installed skills are not a second requirements system."
   ];
   if (workflow === "ai-hero") {
     limits.push("The official Claude plugin auto-updates. This plan uses the skills CLI copy instead, and refuses to install both.");
     limits.push("skills update would move the pinned commit. This command does not run update.");
     if (platform === "win32") limits.push("Windows install passes --copy because agent skill symlinks are not assumed to be available.");
   }
-  if (workflow === "spec-kit") limits.push("specify init --force is never passed. A non-empty target is refused.");
-  if (workflow === "specialist") limits.push("No specialist installer is pinned, so install is refused.");
+  if (workflow === "spec-kit") limits.push(existingWorktree ? "specify init --force is used only for a clean git worktree with explicit review. It is not the default." : "A non-empty target is refused unless --existing-worktree is set on a clean git worktree.");
+  if (workflow === "specialist") limits.push("Use the task's existing specialist tool; no generic framework installer is offered.");
   if (workflow === "direct") limits.push("Direct installs no framework.");
   return limits;
 }
@@ -310,7 +323,8 @@ export function lockEntries(lock) {
   return Object.entries(lock.skills).map(([name, entry]) => ({
     name,
     source: entry && entry.source ? String(entry.source) : "",
-    commit: entry && entry.commit ? String(entry.commit) : null
+    commit: entry && entry.commit ? String(entry.commit) : null,
+    computedHash: entry && entry.computedHash ? String(entry.computedHash) : null
   }));
 }
 
@@ -325,17 +339,27 @@ export function reviewInstall(plan, snapshot, options = {}) {
     return { ok: true, status: "NOT_RUN", runSteps: [], note: "direct workflow installs nothing" };
   }
   if (plan.workflow === "specialist") {
-    return refuse("BLOCKED", "specialist tool is CANDIDATE and has no pinned installer");
+    return { ok: true, status: "CANDIDATE", runSteps: [], note: "specialist tools are selected per task; no generic workflow install is performed" };
   }
-  if (plan.workflow === "ai-hero" && snapshot.specKitPresent) {
-    return refuse("BLOCKED", "Spec Kit is already the requirements source; refusing a second one");
-  }
-  if (plan.workflow === "spec-kit" && snapshot.hasAiHeroLock) {
-    return refuse("BLOCKED", "AI Hero skills are already installed; refusing a second requirements source");
+  if (plan.workflow === "ai-hero" && snapshot.specKitAnyIntegration && !options.allowOtherWorkflow) {
+    const current = snapshot.specKitInstallSettings?.integration;
+    if (current && current === AGENTS[plan.agent]?.specKit) {
+      return refuse("BLOCKED", "Spec Kit is installed; select it as the authoritative workflow for this task or explicitly override");
+    }
   }
   if (plan.workflow === "spec-kit") {
-    if (snapshot.specKitPresent) return refuse("BLOCKED", "Spec Kit is already initialized");
-    if (!snapshot.empty) return refuse("BLOCKED", "Spec Kit init refuses a non-empty target because --force would overwrite");
+    const installSettings = snapshot.specKitInstallSettings;
+    const installedForTarget = installSettings && installSettings.integration === AGENTS[plan.agent]?.specKit && installSettings.version === PINS.specKit.tag;
+    if (installedForTarget) return refuse("BLOCKED", "Spec Kit is already initialized for the selected agent");
+    if (snapshot.specKitAnyIntegration && !options.existingWorktree) {
+      return refuse("BLOCKED", "a different Spec Kit integration is already present; use a separate worktree for another agent");
+    }
+    if (!snapshot.empty) {
+      if (!options.existingWorktree) {
+        return refuse("BLOCKED", "non-empty target needs --existing-worktree on a clean Git worktree; --force is not the default");
+      }
+      return { ok: true, status: "CANDIDATE", runSteps: plan.steps, note: "existing worktree merge requested; installation performs its own clean-worktree check" };
+    }
     return { ok: true, status: "CANDIDATE", runSteps: plan.steps, note: "ready to init" };
   }
   if (snapshot.pluginCheck === "PRESENT") {
@@ -349,8 +373,8 @@ export function reviewInstall(plan, snapshot, options = {}) {
   }
   if (snapshot.hasAiHeroLock) {
     if (!snapshot.aiHeroCommitMatches) return refuse("BLOCKED", "skills-lock.json records a different mattpocock/skills commit; refusing to move it");
-    if (snapshot.pinnedSkillsPresent) return { ok: true, status: "FILES_VERIFIED", runSteps: [], note: "pinned skills already present; not installing again" };
-    return refuse("FAILED", "skills-lock.json matches the pin but required skill files are missing");
+    if (snapshot.lockIntegrity === "PASS") return { ok: true, status: "FILES_VERIFIED", runSteps: [], note: "official skills check and content hashes already pass; not installing again" };
+    return refuse("BLOCKED", "skills-lock.json matches the pin but official integrity check has not passed");
   }
   return { ok: true, status: "CANDIDATE", runSteps: plan.steps, note: "ready to install" };
 }

@@ -19,7 +19,8 @@ node tools/xeng.mjs upstream install --task feature --target ../your-project --a
 
 - 小改动走 `direct`：不安装 Spec Kit，也不安装 AI Hero。用项目里已经存在的测试。
 - 常规功能走 AI Hero：官方 `skills` CLI `1.9.1`，源固定为 `mattpocock/skills@255351f0a1d3a3a1b6fcf87200c1110f5e8c5777`。不使用 `@latest`。官方 Claude 插件会自行升级，不能把它说成已锁定。
-- 新产品、大范围或要求可追溯的工作走 Spec Kit：`specify-cli==1.4.5`，对应 `github/spec-kit` `v1.4.5`。
+- 新产品、大范围或要求可追溯的工作走 Spec Kit：`specify-cli==1.4.5`，对应 `github/spec-kit` `v1.4.5`。存量工程只能在干净的 Git worktree 上显式启用合并模式。
+- 同一任务只选一个权威主流程；项目中已有其他 Skills 不等于并行启动第二套需求或任务工作流。
 - 部署、安全、性能、事故走专项工具。没有固定版本的专项工具不会被安装。
 - 网站不能本机安装。安装只发生在你显式运行的 CLI。文件存在不是 Agent 已加载，也不是工作流已跑通。
 
