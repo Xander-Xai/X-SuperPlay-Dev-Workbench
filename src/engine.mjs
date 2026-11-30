@@ -142,7 +142,7 @@ export function toMarkdown(plan) {
       "- 交付：" + s.deliverable,
       "- Gate：" + s.gate,
       "- 角色：" + s.role + (s.optionalReason ? "（" + s.optionalReason + "）" : ""),
-      "- 相关 Skills：" + (s.skills.map(x => x.id + " [CANDIDATE, 未安装]").join(", ") || "无"),
+      "- 相关能力映射：" + (s.skills.map(x => x.id + " [" + x.status + "]").join(", ") || "无"),
       "- 所需证据：" + s.evidence.join(", "),
       "- 证据状态：NOT_RUN", ""
     );

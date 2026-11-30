@@ -262,7 +262,8 @@ export function composeRoute(input = {}) {
     return {
       id, required, recommended,
       dependencies: byId(SKILLS, id).dependencies ?? [],
-      status: "CANDIDATE", installed: false
+      status: byId(SKILLS, id).status,
+      installed: false
     };
   });
 

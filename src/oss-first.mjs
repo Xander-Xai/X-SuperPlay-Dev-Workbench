@@ -213,7 +213,13 @@ export function recommend(input = {}) {
   const context = contextOf(input);
   if (input.workflow) {
     if (!WORKFLOWS.includes(input.workflow)) return blocked("Unknown workflow: " + input.workflow, { context });
-    return finish(input.workflow, "user override", { ...input, task: input.task ?? null, context, override: true, confidence: "override" });
+    const task = input.task ?? null;
+    // A pinned workflow that the rules would also choose is a confirmation of
+    // the same decision, not a user override. Only a real divergence is an override.
+    if (task && TASKS.has(task) && choose(task, input) === input.workflow) {
+      return finish(input.workflow, "pinned: " + reasonFor(input.workflow, task, input), { ...input, task, context, override: false, confidence: "pinned" });
+    }
+    return finish(input.workflow, "user override", { ...input, task, context, override: true, confidence: "override" });
   }
   let task = input.task ?? null;
   let confidence = "explicit";
@@ -240,6 +246,22 @@ function reasonFor(workflow, task, input) {
     return why + " selects Spec Kit as the only requirements source";
   }
   return task + " selects the AI Hero engineering workflow; type and tier are not selection inputs";
+}
+
+// Serialize the exact selection the site showed into one install command.
+// Carrying task + scope + risk + the resolved workflow means recommend, plan
+// and install re-derive the same workflow instead of guessing from --task alone.
+export function upstreamInstallCommand(recommendation, agent = "claude-code") {
+  if (!recommendation || recommendation.status !== "CANDIDATE") return "";
+  if (recommendation.workflow === "direct" || recommendation.workflow === "specialist") return "";
+  const context = recommendation.context ?? {};
+  const parts = ["node", "tools/xeng.mjs", "upstream", "install"];
+  if (recommendation.task) parts.push("--task", recommendation.task);
+  if (context.scope) parts.push("--scope", context.scope);
+  if (context.risk) parts.push("--risk", context.risk);
+  parts.push("--workflow", recommendation.workflow);
+  parts.push("--target", "<dir>", "--agent", agent, "--apply", "--confirm-reviewed");
+  return parts.join(" ");
 }
 
 function finish(workflow, reason, input) {

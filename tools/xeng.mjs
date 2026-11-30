@@ -1175,12 +1175,13 @@ function cmdStatus(argv) {
   const root = resolve(target);
   if (!existsSync(root) || !isDir(root)) throw new Error("Target does not exist: " + root);
   const git = targetRepoState(root);
+  const clean = git.dirty === null ? null : !git.dirty;
   const workflows = [...aiHeroProgress(root), ...specKitProgress(root)];
-  const out = { kind: "NATIVE_PROGRESS", target: root, git, workflows };
+  const out = { kind: "NATIVE_PROGRESS", target: root, git: { ...git, clean }, workflows };
   if (argv.includes("--json")) { console.log(JSON.stringify(out, null, 2)); return 0; }
   console.log("Native progress: " + root);
   console.log("Git: " + (git.isGitRoot
-    ? "repo · " + (git.clean ? "clean" : "dirty") + " · HEAD " + (git.headSha ?? "UNKNOWN")
+    ? "repo · " + (clean === null ? "unknown" : clean ? "clean" : "dirty") + " · HEAD " + (git.headSha ?? "UNKNOWN")
     : "no repo"));
   if (!workflows.length) {
     console.log("\nNo native AI Hero or Spec Kit project found. Expected .scratch/<feature>/ or specs/<n>-<feature>/.");
@@ -1218,7 +1219,9 @@ function usage() {
     "  xeng skills-matrix [--json]",
     "  xeng version",
     "  xeng recommend --task <id> [--scope small|feature|large] [--risk low|medium|high] [--workflow direct|ai-hero|spec-kit|specialist] [--json]",
-    "  xeng upstream plan|install|restore|doctor [--task <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
+    "  --workflow pins the decision; it is reported as an override only when it differs from the rules.",
+    "  xeng upstream plan|install [--task <id>] [--scope small|feature|large] [--risk low|medium|high] [--workflow <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
+    "  xeng upstream restore --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
     "  xeng status --target <dir> [--json]",
     "",
     "Default commands do not use the network. init never overwrites existing files.",

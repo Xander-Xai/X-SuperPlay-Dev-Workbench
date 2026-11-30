@@ -24,9 +24,9 @@ node tools/xeng.mjs <command> [options]
 | `delivery` | 交付状态、Loop、Ticket 契约、crosswalk、AI Overlay | `--json` |
 | `skills-matrix` | 只读能力映射与外部 Skill 关系 | `--json` |
 | `version` | 打印版本 | — |
-| `recommend` | 选择一个主工作流，不安装 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--workflow`、`--text`、`--traceability`、`--new-product`、`--json` |
-| `upstream plan` | 打印固定版本安装计划，不联网 | `--task`、`--target`、`--agent claude-code\|codex`、`--json` |
-| `upstream install` | 调用官方安装器 | 同上，另加 `--apply --confirm-reviewed`；Spec Kit 存量项目仅在干净 Git worktree 下显式加 `--existing-worktree`，插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
+| `recommend` | 选择一个主工作流，不安装 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--workflow`（固定选型；与规则一致时为 `pinned`，不一致时为 override）、`--text`、`--traceability`、`--new-product`、`--json` |
+| `upstream plan` | 打印固定版本安装计划，不联网 | `--task`、`--scope`、`--risk`、`--workflow`、`--target`、`--agent claude-code\|codex`、`--json` |
+| `upstream install` | 调用官方安装器 | 同 `plan`，另加 `--apply --confirm-reviewed`；Spec Kit 存量项目仅在干净 Git worktree 下显式加 `--existing-worktree`，插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
 | `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed`；本地修改过的 Skill 需显式 `--confirm-overwrite-modified` |
 | `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
 | `status` | 只读原生进度：目标、已完成、未完成、阻塞、下一步 | `--target`、`--json` |
@@ -50,13 +50,24 @@ node tools/xeng.mjs task bug --type saas --json
 node tools/xeng.mjs route-pack mini-program --json
 ```
 
-## 2. `status` 读取什么
+## 2. 原生进度与入口
 
 - AI Hero：`.scratch/<feature>/spec.md` 的 Status，`issues/NN-*.md` 的 Status、复选框、`Blocked by`。
 - Spec Kit：`.specify/feature.json` 指向的 `specs/<n>-<feature>/` 中的 `spec.md`、`tasks.md` 复选框。
-- Git：当前 branch、HEAD 与 dirty 状态。
+- Git：当前 branch、HEAD 与 clean / dirty 状态。
 
-它只读，不写任务数据库，也不把摘要提升为权威来源。输出中的 `next` 是建议，不是自动执行。
+它只读，不写任务数据库，也不把摘要提升为权威来源。输出中的 `next` 是建议，不是自动执行。AI Hero 的 issue 可能配置在 GitHub / GitLab；此时进度看远端 tracker，`xeng status` 只读本地 `.scratch`。
+
+### 原生工作流入口（不属于 xeng）
+
+- AI Hero：`/setup-matt-pocock-skills`（首次；配置 Issue Tracker、triage 标签、domain docs）→ 需求未确认时 `/grill-with-docs`（或 `/grilling`）→ `/to-spec` → `/to-tickets` → `/implement`（内部调用 `/tdd` 与 `/code-review`）。
+- Spec Kit：`/speckit-constitution` → `/speckit-specify` →（`/speckit-clarify`）→ `/speckit-plan` → `/speckit-tasks` →（`/speckit-analyze`、`/speckit-checklist`）→ `/speckit-implement` → `/speckit-converge`。
+- 需求尚未确认与已经确认是两种入口：未确认先质询（AI Hero `/grill-with-docs`，Spec Kit `/speckit-clarify`）；已确认再进入 spec/tickets。`/to-spec` 明确只做综合，不质询。
+
+### 恢复不是同一种机制
+
+- **AI Hero**：有 `skills-lock.json`。`upstream restore` 用官方 `skills install --frozen-lockfile` 把缺失或被改动的 Skill 文件恢复到固定 commit；不升级，默认拒绝覆盖本地修改。
+- **Spec Kit**：没有锁恢复，也没有对应的 `upstream restore`。用 Git 恢复项目，或在空的干净目录重新 `specify init`；不要承诺不存在的恢复能力。
 
 ## 3. 验证层级
 

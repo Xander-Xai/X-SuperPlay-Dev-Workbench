@@ -6,6 +6,17 @@
 
 > 生成 ≠ 已安装 ≠ 已测试 ≠ 已发布 ≠ 已验收。所有导出的证据状态默认 `NOT_RUN`。
 
+## 从哪里开始（不需要先读 11 / 8 / 18）
+
+1. 选一个主工作流：`node tools/xeng.mjs recommend --task feature`（或 `--text "..."`）。输出 `direct / ai-hero / spec-kit / specialist`，这就是这次任务唯一的执行入口。
+2. 先看计划：`node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent claude-code`。确认后再 `upstream install ... --apply --confirm-reviewed`。`direct` 与专项任务不安装通用框架。
+3. 在目标项目用上游原生命令开工：
+   - **AI Hero**：首次先 `/setup-matt-pocock-skills`。需求未确认先 `/grill-with-docs`；确认后 `/to-spec` → `/to-tickets` → `/implement`（内含 `/tdd`、`/code-review`）。
+   - **Spec Kit**：`/speckit-constitution` → `/speckit-specify` →（`/speckit-clarify`）→ `/speckit-plan` → `/speckit-tasks` →（`/speckit-analyze`、`/speckit-checklist`）→ `/speckit-implement` → `/speckit-converge`。
+4. 读进度：`node tools/xeng.mjs status --target ../your-project`。
+
+下面的 11 阶段、8 宏阶段 / 18 活动、路线包和 Playbook 只是可选工程知识导航，不是开始开发的先决条件。
+
 ## Open Source First
 
 新的执行入口不重做软件工程。十一阶段目录仍是兼容导航，不是所选任务的执行控制器。一次任务只选一个主工作流。
@@ -28,11 +39,24 @@ node tools/xeng.mjs upstream install --task feature --target ../your-project --a
 
 1. 准备：Node ≥ 20、Git；容器、浏览器测试或 Eval 场景需要项目里已有对应工具。
 2. 选路线：`node tools/xeng.mjs recommend --text "给现有项目加登录功能"`，或直接 `--task feature`。输出只有一个主工作流。
-3. 先预览：`node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent claude-code`。
+3. 先预览：`node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent claude-code`。网站生成的安装命令会带上同样的 `--task`、已设置的 `--scope` / `--risk` 与最终 `--workflow`，CLI 不会自行改选。
 4. 确认后安装：`node tools/xeng.mjs upstream install --task feature --target ../your-project --agent claude-code --apply --confirm-reviewed`。只安装选中的那一个上游方案。
-5. 在目标项目里用上游原生命令执行：AI Hero 为 `/to-spec` → `/to-tickets` → `/implement` → `/tdd` → `/code-review`；Spec Kit 为 `/speckit-constitution` → `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement` → `/speckit-converge`；`direct` 直接用项目已有测试。
-6. 进度写回原生文件：AI Hero 在 `.scratch/<feature>/spec.md` 与 `issues/`，Spec Kit 在 `specs/<n>-<feature>/tasks.md`。下次会话读取这些文件即可知道已完成、未完成、阻塞与下一步，工作台不另建任务数据库。
-7. 文件缺失或换机：`node tools/xeng.mjs upstream restore --target ../your-project --agent claude-code --apply --confirm-reviewed`。
+
+**AI Hero（常规功能）**
+
+5. 首次在目标项目运行 `/setup-matt-pocock-skills`：选择 Issue Tracker（GitHub / GitLab / 本地 `.scratch`），写入五个 triage 标签（`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`）与 domain docs（`GLOSSARY.md`、`docs/adr/`）。
+6. 需求尚未确认：先 `/grill-with-docs`（或 `/grilling`），一轮轮质询直到达成一致，同时产出 ADR 与 glossary。需求已在会话中确认：直接 `/to-spec`（只综合、不再质询）→ `/to-tickets` → `/implement`。`/implement` 会在约定 seam 调用 `/tdd`，完成后再调用 `/code-review`。
+7. 进度：GitHub / GitLab 看远端 issue；本地 markdown 看 `.scratch/<feature>/spec.md` 与 `issues/NN-*.md`。`xeng status` 只读本地 `.scratch`。
+8. 恢复：AI Hero 用 `skills-lock.json` + 官方 `skills install --frozen-lockfile`，即 `node tools/xeng.mjs upstream restore --target ../your-project --agent claude-code --apply --confirm-reviewed`。它不升级 commit，默认拒绝覆盖本地修改。
+
+**Spec Kit（新产品 / 大范围 / 可追溯）**
+
+9. 首次：`xeng upstream install` 会运行 `specify init`；再 `/speckit-constitution` 固化项目原则。
+10. 需求未定：`/speckit-specify` 先写 spec，再用 `/speckit-clarify` 做最多 5 个针对性澄清。需求已确认：直接 `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`。可选 `/speckit-analyze`、`/speckit-checklist`、`/speckit-converge`。
+11. 进度：`specs/<n>-<feature>/{spec,plan,tasks}.md`；`xeng status` 读取这些文件。
+12. 恢复：Spec Kit 没有锁恢复。用 Git 恢复项目，或在空的干净目录重新 `specify init`；`xeng upstream restore` 只适用于 AI Hero。
+
+AI Hero 的这些入口是用户显式调用的 slash command（`disable-model-invocation: true`），不会被模型自动触发；Spec Kit 的 `/speckit-*` 同样由你显式运行。
 
 `assemble` 与 `skill-kit` 已随内置 Skills 一起退役；新任务使用上面的 `upstream` 安装，或用 `xeng status` 读取原生进度。
 
@@ -113,7 +137,7 @@ node tools/xeng.mjs route-pack saas --json     # 单条路线包
 - **企业 RAG 从零**：业务与数据 SPEC、B1–B7 最小端到端链路、Golden Set 与检索/生成/运行指标、企业加固、失败诊断树、发布与回退。
 - **企业 Agent 从零**：P0–P10 阶段、Tool/State/Authorization Spec、HITL 风险分级、L1–L4 评测证据分层、故障恢复与可观测性。
 
-手册状态固定为 `ADVISORY_PLAYBOOK_NOT_VERIFIED`：不新增 Gate、不自动安装 Skill、不提升任何证据状态。网站「工程 Playbook」、`node tools/xeng.mjs playbook <id>` 与工作区 `<slug>-engineering-playbook.md` 使用同一份数据。示例均为合成/脱敏契约。
+手册状态固定为 `ADVISORY_PLAYBOOK_NOT_VERIFIED`：不新增 Gate、不自动安装 Skill、不提升任何证据状态。网站「工程 Playbook」与 `node tools/xeng.mjs playbook <id>` 使用同一份数据。示例均为合成/脱敏契约。
 
 ## 方法视图：8 宏阶段 / 18 活动 / 商业交付 Gate
 
@@ -225,10 +249,11 @@ npm run probe -- --target ../your-project --type saas --output project-baseline.
 
 | 项 | 状态 |
 |---|---|
-| `npm run check` / `npm test` / `npm run verify` / `npm run build` | Windows 11、Node 24.16.0：`main@7651f35` 通过 `check` / `scan` / `security` / `build`，201 tests（200 passed / 1 skipped）；CI 的 `verify` 在同一提交上绿 |
+| `npm run check` / `npm run verify` / `npm run build` | 本地 Windows 11、Node 24.16.0：`feat/catalog-migration`（PR #48）`check` / `scan` / `security` / `build` 通过，167 passed / 0 failed / 0 skipped；CI 以 PR 头提交的 `verify` 为准 |
 | 学习体系与交付整合 | 学习体系 PR #31 已合并为 `1b5cfc8`；交付整合 PR #30 已合并为 `0a6e49b`；两者均不代表真实项目验收 |
-| 浏览器交互与移动端布局 | 1440px / 390px 无头 Chrome 截图与脚本化交互通过；真机未验证 |
-| Windows 11 Skill 安装 / 更新 / 卸载 / 回滚 | 本地 fixture 通过；三个 Agent 的真实加载未全部验证 |
+| 浏览器交互与移动端布局 | 本轮只做 HTTP 冒烟（index / app / oss-first 200，`tools/check.mjs` 404）；当前 harness 无浏览器截图工具，视觉截图 `NOT_RUN`。旧 1440/390 截图不代表本分支 |
+| 上游安装与文件校验 | AI Hero 39/39、Spec Kit 1.4.5、restore 39/39 已由 `FILES_VERIFIED` 验证；原生调用仍 `NOT_RUN` |
+| 原生工作流入口（`/setup-matt-pocock-skills`、`/to-spec`、`/speckit-*`） | `NOT_RUN`：本次会话未加载已安装 Skill；最短人工步骤见 [docs/AGENT_SKILL_LOAD.md](docs/AGENT_SKILL_LOAD.md) |
 | 真实项目 Dogfood / 真机 / 生产发布 | `BLOCKED`：没有获得授权的真实小程序 / SaaS 项目 |
 | GitHub Pages | 已部署：<https://xander-xai.github.io/X-SuperPlay-Dev-Workbench/>（`main@7651f35`，含 v0.5 路线包；部署不代表真实项目验收） |
 | 工程内容迁移（G-01…G-05、三份 SOP） | PR #19 合并为 `b2e29ae`；main CI run 41179291809 通过；Pages 已部署（run 41179291799）；文件级对账 106/106 |

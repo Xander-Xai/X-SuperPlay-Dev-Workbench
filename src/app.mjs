@@ -6,7 +6,7 @@ import { assemble, xengDryRun, toMarkdown, toManifest, clampStageIndex } from ".
 import { normalizeBaseline } from "./baseline.mjs";
 import { stageHandoff } from "./handoff.mjs";
 import { requiredEvidenceByStage } from "./routing.mjs";
-import { recommend, OSS_TASKS } from "./oss-first.mjs";
+import { recommend, OSS_TASKS, upstreamInstallCommand } from "./oss-first.mjs";
 import { normalizeEvidenceReport, evidenceSummary, emptyEvidenceReport, evidenceDisplayState } from "./evidence.mjs";
 import { PLAYBOOKS, PLAYBOOK_STATUS } from "./playbooks.mjs";
 import { GIT_WORKFLOW } from "./git-workflow.mjs";
@@ -253,24 +253,40 @@ function renderStages(p) {
 
 const WORKFLOW_DETAIL = {
   direct: {
-    native: "使用项目已有测试与命令；不安装框架。",
-    progress: "项目自身的测试报告、Git 提交与 CI。",
-    next: "直接修改并运行现有测试。"
+    native: "直接修改并运行项目已有测试；不安装框架。",
+    setup: "无需 setup。",
+    unconfirmed: "先把问题复现成失败测试，再修。",
+    confirmed: "直接修改并运行现有测试。",
+    tracker: "项目自身的 Git、Issue 与 CI。",
+    recovery: "用 Git 恢复；没有框架锁。",
+    next: "提交小改动并运行现有测试。"
   },
   "ai-hero": {
-    native: "/to-spec → /to-tickets → /implement → /tdd → /code-review",
-    progress: ".scratch/<feature>/spec.md 与 issues/NN-*.md 的 Status 行。",
-    next: "在目标项目运行 xeng status 读取已完成、未完成、阻塞与下一步。"
+    native: "/setup-matt-pocock-skills →（需求未定）/grill-with-docs → /to-spec → /to-tickets → /implement（内含 /tdd、/code-review）",
+    setup: "首次在目标项目运行 /setup-matt-pocock-skills：选择 Issue Tracker（GitHub / GitLab / 本地 .scratch），写入 triage 标签与 domain docs。",
+    unconfirmed: "需求或方案未确认：先 /grill-with-docs（或 /grilling），它持续质询并同时产出 ADR 与 glossary。",
+    confirmed: "需求已在会话中确认：/to-spec 只做综合、不再质询；随后 /to-tickets → /implement。",
+    tracker: "GitHub / GitLab：issue 在远端（gh / glab）；本地 markdown：.scratch/<feature>/spec.md 与 issues/NN-*.md。xeng status 只读本地 .scratch。",
+    recovery: "AI Hero 锁恢复：skills-lock.json + 官方 skills install --frozen-lockfile，即 xeng upstream restore --target <dir> --agent claude-code --apply --confirm-reviewed；不升级 commit，默认拒绝覆盖本地修改。",
+    next: "已安装未配置：先 /setup-matt-pocock-skills；已配置：按 spec 与 tickets 执行。"
   },
   "spec-kit": {
-    native: "/speckit-constitution → /speckit-specify → /speckit-plan → /speckit-tasks → /speckit-implement → /speckit-converge",
-    progress: "specs/<n>-<feature>/{spec,plan,tasks}.md 与 tasks.md 复选框。",
-    next: "在目标项目运行 xeng status 读取原生任务状态。"
+    native: "/speckit-constitution → /speckit-specify →（/speckit-clarify）→ /speckit-plan → /speckit-tasks →（/speckit-analyze、/speckit-checklist）→ /speckit-implement → /speckit-converge",
+    setup: "首次在空目录运行 specify init（xeng upstream install 会调用）；/speckit-constitution 固化项目原则。",
+    unconfirmed: "需求未定：/speckit-specify 先写 spec，再用 /speckit-clarify 做最多 5 个针对性澄清。",
+    confirmed: "需求已确认：直接 /speckit-specify → /speckit-plan → /speckit-tasks → /speckit-implement。",
+    tracker: "specs/<n>-<feature>/{spec,plan,tasks}.md 与 tasks.md 复选框；xeng status 读取这些文件。",
+    recovery: "Spec Kit 没有锁恢复：用 Git 恢复项目，或在空的干净目录重新 specify init。xeng upstream restore 只适用于 AI Hero。",
+    next: "在目标项目运行 /speckit-* 原生命令；用 xeng status 读取任务状态。"
   },
   specialist: {
     native: "复用项目已有专项工具（见下）。",
-    progress: "工具自身报告（容器、测试或评测输出）。",
-    next: "先探测工具是否已安装；缺失时按官方方式按需安装。"
+    setup: "无需 setup；先探测工具是否已安装。",
+    unconfirmed: "先确认专项工具的输入、数据与阈值。",
+    confirmed: "直接用已有工具执行并保留其报告。",
+    tracker: "工具自身报告（容器、测试或评测输出）。",
+    recovery: "由工具自身或 Git 恢复；工作台不提供通用框架锁。",
+    next: "缺失工具时按官方方式按需安装；工作台不安装。"
   }
 };
 
@@ -327,12 +343,14 @@ function renderOss() {
   root.append(newElement("p", "", "需要安装：" + (result.workflow === "direct" || result.workflow === "specialist" ? "无" : "所选上游方案（CLI --apply 时）")));
   root.append(newElement("p", "", "明确不安装：" + result.doNotInstall.join(", ")));
   root.append(newElement("p", "", "如何执行：" + detail.native));
-  root.append(newElement("p", "", "原生文档：" + detail.progress));
+  root.append(newElement("p", "", "首次 setup：" + detail.setup));
+  root.append(newElement("p", "", "需求未确认：" + detail.unconfirmed));
+  root.append(newElement("p", "", "需求已确认：" + detail.confirmed));
+  root.append(newElement("p", "", "进度与配置：" + detail.tracker));
+  root.append(newElement("p", "", "恢复：" + detail.recovery));
   root.append(newElement("p", "", "下一步：" + detail.next));
   root.append(newElement("p", "install-disclaimer", "网站只展示规则，不安装、不联网；验证状态仍为 NOT_RUN。"));
-  one("#oss-command").textContent = result.workflow === "direct" || result.workflow === "specialist"
-    ? ""
-    : "node tools/xeng.mjs upstream install --task " + result.task + " --target <dir> --agent " + (one("#project-agent").value || "claude-code") + " --apply --confirm-reviewed";
+  one("#oss-command").textContent = upstreamInstallCommand(result, one("#project-agent").value || "claude-code");
 }
 
 function renderOutput(p) {

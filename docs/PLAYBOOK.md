@@ -63,7 +63,7 @@ Ticket 3：真机弱网/失败恢复 → 审核预检查 → 在获授权时提�
 
 1. `node tools/xeng.mjs init <target> --profile <profile-a,profile-b> --dry-run` 预览工程基线。
 2. `node tools/project-probe.mjs` 只读探测已有项目。
-3. `node tools/skill-kit.mjs plan` 预览 Skill 安装。
-4. 人工审查后 `--apply --confirm-reviewed`。
+3. `node tools/xeng.mjs recommend --task <id>` 选定唯一主工作流（`direct` / `ai-hero` / `spec-kit` / `specialist`）。
+4. `node tools/xeng.mjs upstream plan ...` 预览；人工审查后再 `upstream install ... --apply --confirm-reviewed`。`direct` 与专项任务不安装通用框架。
 5. `node tools/xeng.mjs audit` / `doctor` 检查工程事实与漂移。
 6. 真实执行、记录证据、再谈“完成”。

@@ -429,8 +429,8 @@ export function runUpstreamCli(argv, io = {}) {
   const [sub, ...rest] = argv;
   if (!sub || sub === "--help") {
     log([
-      "xeng upstream plan --task <id> --target <dir> --agent claude-code|codex [--json]",
-      "xeng upstream install --task <id> --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-no-plugin] [--existing-worktree] [--json]",
+      "xeng upstream plan --task <id> [--scope small|feature|large] [--risk low|medium|high] [--workflow <id>] --target <dir> --agent claude-code|codex [--json]",
+      "xeng upstream install --task <id> [--scope small|feature|large] [--risk low|medium|high] [--workflow <id>] --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-no-plugin] [--existing-worktree] [--json]",
       "xeng upstream restore --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-overwrite-modified] [--json]",
       "xeng upstream doctor --target <dir> [--json]",
       "plan and doctor do not use the network. install and restore call the pinned official installer only with --apply --confirm-reviewed."

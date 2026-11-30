@@ -46,3 +46,23 @@ test("status reads native AI Hero and Spec Kit progress without a task database"
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("status reports a clean git worktree as clean and a changed one as dirty", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-status-git-"));
+  try {
+    const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    assert.equal(git("init", "-q").status, 0);
+    git("config", "user.email", "test@example.invalid");
+    git("config", "user.name", "Test");
+    writeFileSync(join(dir, "README.md"), "# x\n");
+    git("add", "README.md");
+    assert.equal(git("commit", "-qm", "init").status, 0);
+    const read = () => JSON.parse(spawnSync(process.execPath, ["tools/xeng.mjs", "status", "--target", dir, "--json"], { cwd: ROOT, encoding: "utf8" }).stdout);
+    assert.equal(read().git.isGitRoot, true);
+    assert.equal(read().git.clean, true);
+    writeFileSync(join(dir, "README.md"), "# changed\n");
+    assert.equal(read().git.clean, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

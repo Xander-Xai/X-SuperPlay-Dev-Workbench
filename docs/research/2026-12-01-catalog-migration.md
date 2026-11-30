@@ -90,20 +90,57 @@ docker compose down -v
 | 原生开发 | `xeng status` + `test/status.test.mjs` |
 | 进度读取 | 对 AI Hero fixture 输出 done 2 / pending 0 / next |
 | 新会话恢复 | 独立进程再次运行 `status`，结果一致 |
-| 测试 | `npm test` 164/164 |
+| 测试 | `npm test` 164/164（当时）；收尾后 167/167 |
 | 交付 | `npm run build` 通过；Docker Compose 专项单独跑通 |
+
+## 最终收尾（2026-12-01）
+
+### 1. 选型命令统一
+
+问题：网站用 `task / text / scope / risk` 得出推荐，但生成的安装命令只带 `--task`；CLI 重新选择时可能从 Spec Kit 落到 AI Hero。
+
+修复：
+
+- `src/oss-first.mjs` 新增 `upstreamInstallCommand(recommendation, agent)`，网站显示与复制按钮共用同一函数。
+- 命令携带 `--task`、`--scope`、`--risk` 与最终 `--workflow`；`direct` / `specialist` 返回空命令。
+- `recommend({ workflow })` 与规则结果一致时返回 `confidence: "pinned"`、`override: false`；只有真正不一致才是 `user override`。
+
+实测（无网络，`upstream plan`）：
+
+| 场景 | 网站 / `recommend` | 生成命令 | CLI 重新推导与 plan |
+|---|---|---|---|
+| 大型 feature | `spec-kit` | `--task feature --scope large --workflow spec-kit ...` | `spec-kit` · `specify-init` |
+| 常规 feature | `ai-hero` | `--task feature --workflow ai-hero ...` | `ai-hero` · `skills-add` |
+| 简单 bug | `direct` | 无安装命令 | 不安装框架 |
+| 专项 container | `specialist` | 无安装命令 | 不安装通用框架 |
+
+### 2. 初学者指南修正
+
+- README 顶部新增《从哪里开始》：先选主工作流，再安装，再用上游原生命令；11/8/18 只作可选导航。
+- AI Hero：首次 `/setup-matt-pocock-skills` 配置 Issue Tracker、五个 triage 标签与 domain docs；需求未确认先 `/grill-with-docs`，已确认再 `/to-spec` → `/to-tickets` → `/implement`。
+- Spec Kit 1.4.5：补全 `/speckit-clarify`、`/speckit-analyze`、`/speckit-checklist` 等原生入口。
+- 明确 AI Hero 的锁恢复（`skills-lock.json` + `--frozen-lockfile`）与 Spec Kit 的项目恢复（Git 或重新 `specify init`）不是同一种机制；不为 Spec Kit 承诺锁恢复。
+- 网站启动器新增 `native-start` 面板；把“候选 Skills”改为“能力映射”，并说明网站不安装、CLI 仅在确认后安装。
+- 修正 `xeng status` 的 Git 干净状态显示（此前恒显示 dirty）。
+
+### 3. 真实验收
+
+- 已在 CLI 层验证选型、生成命令与 `upstream plan` 一致（上表）。
+- 原生入口 `NATIVE_INVOCATION` / `WORKFLOW_VERIFIED` 仍为 `NOT_RUN`：本次交互会话的工作目录没有加载 fixture 内的 AI Hero / Spec Kit Skill，无法在会话内原生调用 `/to-spec` 或 `/speckit-*`。没有启动嵌套 Agent、没有绕过权限。
+- 最短人工步骤见 [docs/AGENT_SKILL_LOAD.md](../AGENT_SKILL_LOAD.md)。
 
 ## 验证
 
-- `npm run check`：PASS（11 stages / 13 tasks / 17 profiles / capability map）。
-- `npm run verify`：PASS，164 passed。
+- `npm run check`：PASS（11 stages / 13 tasks / 17 profiles / capability map / `native-start` DOM id）。
+- `npm run verify`：PASS，167 passed / 0 failed / 0 skipped（新增：选型命令回推、pin 语义、Git 干净状态）。
 - `npm run build`：PASS。
 - `xeng doctor .`：no drift findings。
-- 网站：dev server 返回 200，新选型面板 id 全部存在；本轮 harness 无浏览器截图工具，未做视觉截图。
+- 网站 HTTP 冒烟：index 200、`src/app.mjs` 200、`src/oss-first.mjs` 200、`tools/check.mjs` 404，`native-start` 面板存在。
+- 网站视觉截图：`NOT_RUN`，当前 harness 没有浏览器截图工具；未用代码阅读代替截图结论。
 
 ## 未执行 / 边界
 
-- 原生 Skill 调用与完整 `WORKFLOW_VERIFIED`：`NOT_RUN`（会话未加载 fixture 内 Skill）。
+- 原生 Skill 调用与完整 `WORKFLOW_VERIFIED`：`NOT_RUN`（会话未加载 fixture 内 Skill）。未启动嵌套 Agent、未绕过权限；最短人工步骤见 [docs/AGENT_SKILL_LOAD.md](../AGENT_SKILL_LOAD.md)。
 - Codex、WSL2、生产部署：`NOT_RUN`。
 - Playwright 与 AI Eval：只完成选型与官方安装导航，未在真实项目执行。
 - 网站视觉验收：只做 HTTP 与 DOM id 冒烟，没有截图。

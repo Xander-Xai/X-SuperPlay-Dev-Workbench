@@ -6,6 +6,8 @@
 - `SKILLS` 从“内置候选 Skill”改为只读能力映射；移除 14 个 Skill 的固定数量断言。
 - 网站移除 Skills 能力库与项目工作区视图，加入与 CLI 同一规则的 Open Source First 选型面板。
 - 新增 `xeng status`：只读 AI Hero / Spec Kit 原生进度，不建任务数据库。
+- 收尾：网站与 CLI 共用 `upstreamInstallCommand`，命令携带 `--task/--scope/--risk/--workflow`，选型不再漂移；修正 AI Hero setup/质询/Issue Tracker 与 Spec Kit 原生入口的初学者指南；修正 `status` 的 Git 干净状态；原生调用仍为 `NOT_RUN`。
+- 完成上述收尾后停止架构重构，仓库转入真实使用驱动的维护阶段；不再新增工具、治理层、文档体系、安装器或 Agent Runtime。
 - 旧内容见 Git 历史；不建立 archive 目录。
 
 ## v0.1 已实现（历史）

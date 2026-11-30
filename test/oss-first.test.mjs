@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   recommend, buildInstallPlan, reviewInstall, installSteps, restoreSteps, reviewRestore, sameVersion,
-  AI_HERO_LOCKED_SKILLS, AI_HERO_WORKFLOW_SKILLS, PINS
+  AI_HERO_LOCKED_SKILLS, AI_HERO_WORKFLOW_SKILLS, PINS, upstreamInstallCommand
 } from "../src/oss-first.mjs";
-import { applyPlan, officialCommand, snapshotTarget, specKitIntegrationOk, specKitDiff } from "../tools/oss-install.mjs";
+import { applyPlan, officialCommand, parseSelection, snapshotTarget, specKitIntegrationOk, specKitDiff } from "../tools/oss-install.mjs";
 
 test("Windows resolves npm to the official entry point without shell", () => {
   const npx = officialCommand(["npx", "--yes", "skills@1.9.1", "check"], "win32");
@@ -90,6 +90,46 @@ test("ambiguous text is blocked instead of guessing", () => {
   const result = recommend({ text: "给功能加部署" });
   assert.equal(result.status, "BLOCKED");
   assert.equal(result.workflow, null);
+});
+
+test("the generated install command re-derives the workflow the site showed", () => {
+  const cases = [
+    { input: { task: "feature", scope: "large" }, workflow: "spec-kit" },
+    { input: { task: "feature" }, workflow: "ai-hero" },
+    { input: { task: "bug" }, workflow: "direct" },
+    { input: { task: "container" }, workflow: "specialist" }
+  ];
+  for (const { input, workflow } of cases) {
+    const site = recommend(input);
+    assert.equal(site.workflow, workflow);
+    const command = upstreamInstallCommand(site, "claude-code");
+    if (workflow === "direct" || workflow === "specialist") {
+      assert.equal(command, "");
+      continue;
+    }
+    const argv = command.split(/\s+/);
+    const rederived = recommend(parseSelection(argv));
+    assert.equal(rederived.workflow, site.workflow);
+    assert.equal(rederived.override, site.override);
+    assert.equal(rederived.confidence, site.override ? "override" : "pinned");
+  }
+  const large = upstreamInstallCommand(recommend({ task: "feature", scope: "large" }), "claude-code");
+  assert.match(large, /--scope large/);
+  assert.match(large, /--workflow spec-kit/);
+  const risky = upstreamInstallCommand(recommend({ task: "bug", risk: "high" }), "claude-code");
+  assert.match(risky, /--risk high/);
+  assert.match(risky, /--workflow ai-hero/);
+});
+
+test("a pinned workflow that matches the rules is a confirmation, not an override", () => {
+  const pinned = recommend({ task: "feature", scope: "large", workflow: "spec-kit" });
+  assert.equal(pinned.workflow, "spec-kit");
+  assert.equal(pinned.override, false);
+  assert.equal(pinned.confidence, "pinned");
+  const override = recommend({ task: "feature", workflow: "spec-kit" });
+  assert.equal(override.workflow, "spec-kit");
+  assert.equal(override.override, true);
+  assert.equal(override.confidence, "override");
 });
 
 test("install plan pins official revisions and never uses latest or --force", () => {

@@ -36,6 +36,13 @@ node tools/xeng.mjs upstream restore --target <project> --agent claude-code --ap
 - AI Hero 安装/恢复 39 个 Skill，校验固定 commit 与完整 content hash 集合。
 - 本地修改过的 Skill 目录会被识别为 `modified`；restore 默认拒绝覆盖，需显式 `--confirm-overwrite-modified`。
 - Spec Kit 校验所选 Agent 的 integration、平台脚本类型、模板与 workflow 文件。
+- Spec Kit 没有锁恢复；`upstream restore` 只适用于 AI Hero。Spec Kit 项目用 Git 恢复，或在空的干净目录重新 `specify init`。
+
+## 原生工作流入口
+
+- **AI Hero**：首次 `/setup-matt-pocock-skills` 配置 Issue Tracker（GitHub / GitLab / 本地 `.scratch`）、五个 triage 标签与 domain docs；需求未确认先 `/grill-with-docs`（或 `/grilling`）；确认后 `/to-spec` → `/to-tickets` → `/implement`（内部 `/tdd`、`/code-review`）。
+- **Spec Kit 1.4.5**：`/speckit-constitution` → `/speckit-specify` →（`/speckit-clarify`）→ `/speckit-plan` → `/speckit-tasks` →（`/speckit-analyze`、`/speckit-checklist`）→ `/speckit-implement` → `/speckit-converge`。
+- 这些入口是用户显式调用的 slash command；`disable-model-invocation: true` 的 AI Hero Skill 不会被模型自动触发。
 
 ## 证据位置
 
@@ -44,5 +51,11 @@ node tools/xeng.mjs upstream restore --target <project> --agent claude-code --ap
 ## 边界
 
 - Codex、WSL2 与生产部署在当前环境为 `NOT_RUN`。
-- 原生 Skill 调用与完整 `WORKFLOW_VERIFIED` 在本次记录中为 `NOT_RUN`。
+- 原生 Skill 调用与完整 `WORKFLOW_VERIFIED` 在本次记录中为 `NOT_RUN`：本次会话的工作目录没有加载 fixture 内的 Skill。
 - Agent 版本变化后需重新验证，旧结论不自动延续。
+
+### 最短人工验证步骤（原生入口）
+
+AI Hero：在已安装的项目仓库启动 Claude Code，依次输入 `/setup-matt-pocock-skills`（完成 Issue Tracker、标签与 domain docs 配置）→ 需求未确认时 `/grill-with-docs` → `/to-spec` → `/to-tickets` → `/implement`。观察 issue、`.scratch/<feature>/`（本地 tracker）或 `gh issue list`（GitHub）是否由原生 Skill 产出。
+
+Spec Kit：在已 `specify init` 的项目启动 Claude Code，输入 `/speckit-constitution` → `/speckit-specify <描述>` →（`/speckit-clarify`）→ `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`，观察 `specs/<n>-<feature>/` 是否由原生命令生成。只有这些命令真实执行并留下回执，才可把 `NATIVE_INVOCATION` / `WORKFLOW_VERIFIED` 标为通过。

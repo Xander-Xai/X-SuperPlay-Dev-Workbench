@@ -58,7 +58,7 @@ Workbench runtime (this repository)
 2. 由 task 选择阶段序列；`existing` 模式在最前面补 `intake` 与 `discovery`。
 3. Tier C/D 的 `feature` 任务把 `specification` / `architecture` 标为 `optional`，并记录理由——不静默删除。
 4. 未进入路线的阶段写入 `skipped`，明确说明“不包含”，不视为完成。
-5. Skills 通过依赖闭包解析；所有 Skill 初始 `CANDIDATE / installed=false`，晋级需要真实使用证据。
+5. 能力映射通过依赖闭包解析为阶段候选（`TAXONOMY / installed=false`）；实际安装由选中的上游工作流决定，不在这里晋级。
 6. 每个阶段初始 `state = NOT_RUN`，证据种类来自阶段定义与任务定义。
 7. 4 条产品路线各自带一份 `ROUTE_SOPS`：前置条件、平台不可替代环节、必须覆盖的负例、Gate、失败处理与回退；复用 11 阶段，不建立第二套生命周期。
 
@@ -107,9 +107,9 @@ Tier C/D 只能降低非安全义务；`security` 的 review/test、`release` �
 
 ## 原生进度与共享身份
 
-工作区与 Starter 生成器已于 2026-11-30 退役：Spec、Plan、Tickets 由选中的上游工作流原生生成，工作台不再复制第二套模板。
+工作区与 Starter 生成器已于 2026-12-01 退役：Spec、Plan、Tickets 由选中的上游工作流原生生成，工作台不再复制第二套模板。
 
-`xeng status` 只读原生文件：AI Hero 的 `.scratch/<feature>/spec.md` 与 `issues/*.md`，Spec Kit 的 `specs/<n>-<feature>/tasks.md`，加上 Git HEAD 与 dirty 状态，输出当前目标、已完成、未完成、阻塞与下一步。它不建任务数据库，也不把 Markdown 摘要提升为权威来源。
+`xeng status` 只读原生文件：AI Hero 的 `.scratch/<feature>/spec.md` 与 `issues/*.md`，Spec Kit 的 `specs/<n>-<feature>/tasks.md`，加上 Git HEAD 与 clean / dirty 状态，输出当前目标、已完成、未完成、阻塞与下一步。它不建任务数据库，也不把 Markdown 摘要提升为权威来源。
 
 `identity.mjs` 仍为 Markdown 导出提供同一 `project_id` / `base_sha` 头；所有导出状态为 `DRAFT_NOT_EXECUTED`。
 
@@ -118,22 +118,25 @@ Tier C/D 只能降低非安全义务；`security` 的 review/test、`release` �
 - `index.html` 使用 CSP：`default-src 'self'`、`connect-src 'none'`、`form-action 'none'`。
 - 浏览器模块只导入 `src/` 下的公开文件，不使用 Node API。
 - 无 GitHub Token、无远程脚本、无上传端点、无自动部署。
-- `tools/`、`test/`、`docs/`、`skills/` 不进入 `dist/`；发布产物只有 `index.html`、`styles.css`、`src/`、`.nojekyll`。
+- `tools/`、`test/`、`docs/` 不进入 `dist/`；发布产物只有 `index.html`、`styles.css`、`src/`、`.nojekyll`。
 
 ## 依赖方向
 
 ~~~text
-catalog ──► routing ──► engine ──► workspace ──► playbooks / git-workflow
-   │           │          │           │
-   │           └──────────┴───────────┴──► starter / handoff / install-contract
+catalog ──► routing ──► engine ──► handoff
+   │           │          │
+   │           └──► route-packs
    │
    ├──► baseline（浏览器安全）◄── project-probe（Node，只读）
+   ├──► oss-first（选型与安装计划，浏览器安全）
    ├──► maturity（纯函数，复用 audit checks）
-   ├──► evidence-identity（sha256 身份，纯函数）
-   └──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / Skills 矩阵）
+   ├──► evidence ──► evidence-identity（sha256 身份）
+   ├──► identity（被 handoff 共享）
+   ├──► playbooks / git-workflow / collaboration（由 engine 校验）
+   └──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / 能力映射）
 ~~~
 
-`engine.mjs` 不导入 `workspace.mjs`；`workspace.mjs` 导入 `engine.mjs` 的 `toManifest`，保持单向依赖。`identity.mjs` 只依赖 `catalog.mjs`，被 starter / handoff / workspace 共享。`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
+`engine.mjs` 导入 `baseline`、`routing` 与各校验模块；`handoff.mjs` 导入 `routing` 与 `identity`；`routing.mjs` 导入 `catalog` 与 `route-packs`。`identity.mjs` 只依赖 `catalog.mjs`。`oss-first.mjs` 无 `src/` 依赖，网站与 CLI 共用同一份选型规则。`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
 
 `route-packs.mjs` 只依赖 `catalog.mjs`：它给四条路线补上开工前检查、11 阶段流程、Gate 的阶段归属、负例与 Skill 侧重，并引用 `ROUTE_SOPS` 的 Gate 文本而不复制。`readiness` 是 PREFLIGHT，不构成第十二个阶段；`validateRoutePacks()` 接入 `validateCatalog()`。
 

@@ -66,7 +66,7 @@ node tools/xeng.mjs skills-matrix --json   # 本地/外部 Skills 与验证层
 | `inputs` | 前置条件与输入 |
 | `humanDecisions` | 人类负责的决定 |
 | `agentOperations` | Agent 可执行的操作 |
-| `primarySkill` / `alternateSkills` | 主用 / 替代 Skill（本地 14 个候选） |
+| `primarySkill` / `alternateSkills` | 主用 / 替代能力（能力映射，14 项 `TAXONOMY`；不是已安装 Skill） |
 | `skillNote` | 来源、许可与验证状态 |
 | `tools` | CLI / 工具 / 框架 |
 | `outputs` | 可审查工件 |
@@ -95,13 +95,13 @@ node tools/xeng.mjs skills-matrix --json   # 本地/外部 Skills 与验证层
 
 ## Ticket Harness 契约
 
-`xeng method` / `xeng delivery --json` 暴露字段；`src/starter.mjs` 生成的每张 Ticket 已带：
+`xeng method` / `xeng delivery --json` 暴露字段；契约字段定义在 `src/delivery.mjs`：
 
 `ticket_id, spec_id, base_sha, accepted_AC, blocked_by, allowed_files, allowed_commands, forbidden_actions, negative_tests, iteration_budget, time_budget, external_cost_budget, stop_conditions, rollback, evidence_paths, reviewer`
 
-状态：`CONTRACT_DEFINED_NOT_RUNTIME_ENFORCED`。字段已定义并生成，**工具层强制（文件锁、命令白名单执行）尚未实现**。
+状态：`CONTRACT_DEFINED_NOT_RUNTIME_ENFORCED`。字段已定义；Ticket 由选中的上游工作流原生生成，工作台不再生成模板。**工具层强制（文件锁、命令白名单执行）尚未实现**。
 
-生成器（`src/starter.mjs`）的每张 Ticket 同时保留 camelCase 与 snake_case 契约键；`test/delivery.test.mjs` 断言 16 个 `TICKET_CONTRACT_FIELDS` 全部存在，防止契约与生成器漂移。
+`src/delivery.mjs` 的契约字段同时保留 camelCase 与 snake_case 键；`test/delivery.test.mjs` 断言 16 个 `TICKET_CONTRACT_FIELDS` 全部存在，防止契约漂移。
 
 ## 商业交付 Gate
 
@@ -122,8 +122,9 @@ node tools/xeng.mjs skills-matrix --json   # 本地/外部 Skills 与验证层
 
 ## Skills 选择
 
-- 本地 14 个候选均为 `CANDIDATE`，`UNLICENSED-PROPRIETARY`。
-- 外部 Skills 仅 `USER_EXPLICIT` 触发，不自动安装、不 Vendor。
+- `SKILLS` 是只读能力映射（14 项，`TAXONOMY`），不是已安装或已验证 Skill。
+- 实际执行入口是 `xeng recommend` + `upstream install`：一次任务只选一个固定版本上游工作流（AI Hero / Spec Kit）；专项任务复用项目已有工具。
+- 外部 Skills 仅由用户在 CLI 显式安装；网站不安装、不 Vendor。
 - 许可证未知（`anthropics/skills`、`vercel-labs/agent-skills`）时禁止复制正文。
 - 验证分层：`STATIC_CHECK → INSTALL → AGENT_DISCOVERY → AGENT_INVOCATION → REAL_PROJECT_EFFECT`，不可互相替代。
 

@@ -115,11 +115,10 @@ claim CI/consumer acceptance unless separately authorized and evidenced.
 
 ```bash
 node tools/xeng.mjs method skills   # 阅读本文
-node tools/skill-kit.mjs list       # 仅现有已注册 Skills
-node tools/xeng.mjs validate-registry
-node tools/skill-kit.mjs plan --target ../your-project --agent codex --skills code-review
+node tools/xeng.mjs recommend --task feature
+node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent codex
 # --apply --confirm-reviewed 是独立受控安装动作；不要在未经审查时添加
-node tools/xeng.mjs agent-check --target ../your-project --agent codex
+node tools/xeng.mjs status --target ../your-project
 ```
 
 - **当前可用功能**：选择并固定安装一个上游工作流、原生进度读取与恢复；旧的受管候选 Skills 与 `skill-kit` 已在 2026-11-30 退役。验证层级见 [Agent load](../AGENT_SKILL_LOAD.md)。

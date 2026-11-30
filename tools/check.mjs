@@ -13,6 +13,7 @@ const essential=[
   "oss-text","oss-task","oss-scope","oss-risk","oss-recommend","oss-result","oss-command","copy-oss",
   "baseline-file","baseline-state","workflow-tabs","workflow-body",
   "methodology-entry","methodology-overview","methodology-sources","methodology-design","methodology-skills","methodology-pilot",
+  "native-start",
   "playbook-tabs","playbook-body",
   "evidence-body","build-marker"
 ];
