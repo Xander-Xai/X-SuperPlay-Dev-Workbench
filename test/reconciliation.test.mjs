@@ -57,12 +57,16 @@ test("summary counts match dispositions and no file is partial or dropped",()=>{
   assert.equal((counts.NOT_MIGRATED??0),0);
 });
 
-test("every local implementation and test path exists",()=>{
+test("every non-retired local implementation and test path exists",()=>{
   const data=load();
+  const retired=data.retired_implementation_paths??[];
+  const isRetired=path=>retired.some(r=>path===r||path.startsWith(r));
   for(const e of data.entries){
     for(const key of ["implementation","test"]){
-      for(const path of localPaths(e[key]))
+      for(const path of localPaths(e[key])){
+        if(isRetired(path))continue;
         assert.ok(existsSync(resolve(ROOT,path)),e.source_path+" -> "+key+" missing "+path);
+      }
     }
   }
 });

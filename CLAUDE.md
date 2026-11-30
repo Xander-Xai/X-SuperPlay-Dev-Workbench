@@ -6,12 +6,12 @@ The normative project instructions are in [AGENTS.md](AGENTS.md); this file adds
 
 ## What this repository is
 
-The current owner of the engineering runtime: 11-stage lifecycle, task routing, Profiles, bundled Skills, `xeng` CLI, evidence model and the static Workbench site. The old Engineering OS is historical provenance only and must not become a runtime dependency.
+The current owner of the engineering runtime: 11-stage lifecycle, task routing, Profiles, capability map, `xeng` CLI, evidence model and the static Workbench site. The old Engineering OS is historical provenance only and must not become a runtime dependency.
 
 Two runtimes share one catalog:
 
 - **Browser app** — [index.html](index.html) → [src/app.mjs](src/app.mjs). Static, no network, no filesystem, CSP `default-src 'self'` / `connect-src 'none'`. Everything it imports must be browser-safe.
-- **Node CLI** — [tools/xeng.mjs](tools/xeng.mjs), [tools/skill-kit.mjs](tools/skill-kit.mjs), [tools/project-probe.mjs](tools/project-probe.mjs). Imports `src/`; the reverse never happens.
+- **Node CLI** — [tools/xeng.mjs](tools/xeng.mjs), [tools/project-probe.mjs](tools/project-probe.mjs). Imports `src/`; the reverse never happens.
 
 Prose documentation is Chinese; code, comments, CLI output, test names and commit messages are English.
 
@@ -32,7 +32,7 @@ npm run dev      # http://127.0.0.1:4173 (PORT overrides); refuses tools/, test/
 ~~~bash
 npm run probe -- --target ../your-project --type saas --output project-baseline.json
 npm run xeng -- playbook --json
-npm run skills -- list
+npm run xeng -- status --target ../your-project
 ~~~
 
 Single test file, or a single test inside it:
@@ -52,20 +52,20 @@ Data flows one way:
 
 ~~~text
 catalog (frozen constants)
-  → routing (composeRoute: type × task × mode × tier → stages + skill closure)
+  → routing (composeRoute: type × task × mode × tier → stages + capability map)
   → engine (assemble / validateCatalog / Markdown+Manifest export)
-  → workspace, starter, handoff (generated artifacts, all DRAFT_NOT_EXECUTED)
+  → handoff (per-stage notes, DRAFT_NOT_EXECUTED)
 ~~~
 
-`delivery.mjs` (8/18 view) is a **read-only compatibility layer**; `validateCatalog()` calls `validateDelivery()`, so it is validated even though nothing depends on it. The provider orchestration registry (`orchestration.mjs`) was retired on 2026-11-30. `identity.mjs` is shared by starter/handoff/workspace; `engine.mjs` must not import `workspace.mjs` (the dependency is one-way).
+`delivery.mjs` (8/18 view) is a **read-only compatibility layer**; `validateCatalog()` calls `validateDelivery()`, so it is validated even though nothing depends on it. The provider orchestration registry (`orchestration.mjs`) was retired on 2026-11-30. The bundled skill installer, `install-contract`, and the workspace/starter generators were deleted in the same migration. `identity.mjs` is shared by handoff; `engine.mjs` must not import browser-only modules.
 
 Invariants enforced by code, not convention:
 
-- **Counts are assertions.** 11 stages / 13 tasks / 17 profiles / 14 skills / 4 route types are checked in [src/engine.mjs](src/engine.mjs) and [test/engine.test.mjs](test/engine.test.mjs). Changing the catalog means updating both, plus the counts repeated in README/docs.
+- **Counts are assertions where they are stable.** 11 stages / 13 tasks / 17 profiles / 4 route types are checked in [src/engine.mjs](src/engine.mjs) and [test/engine.test.mjs](test/engine.test.mjs). The capability map has no fixed count; it is navigation only.
 - **Route packs are generated.** Per-route readiness, stage flow, gates, negative cases and skill emphasis live in [src/route-packs.mjs](src/route-packs.mjs). After editing it run `npm run routes:docs`; `npm run check` fails on drift in [docs/routes/](docs/routes/).
 - **The 8 macro stages / 18 activities must map back onto the 11 canonical stages exactly once**, and each activity has exactly one primary Skill. This is `validateDelivery()` inside `validateCatalog()`.
 - **No Agent runtime.** The external provider registry was retired; the workbench selects and installs one upstream workflow and does not manage execution providers.
-- **Default states are the safety contract:** evidence starts `NOT_RUN`, generated artifacts are `DRAFT_NOT_EXECUTED`, Skills are `CANDIDATE`, imported reports are `IMPORTED_NOT_TRUSTED`. `VERIFIED` is terminal and requires command + result + artifact in an executed layer; nothing promotes it automatically — not CI, not a merged PR, not a successful provider plan.
+- **Default states are the safety contract:** evidence starts `NOT_RUN`, generated artifacts are `DRAFT_NOT_EXECUTED`, the capability map is `TAXONOMY`, imported reports are `IMPORTED_NOT_TRUSTED`. `VERIFIED` is terminal and requires command + result + artifact in an executed layer; nothing promotes it automatically — not CI, not a merged PR, not a successful provider plan.
 
 ## Adding browser code
 
@@ -80,12 +80,12 @@ A new module in the browser bundle needs four coordinated edits; missing any one
 
 ## Where to look
 
-- [src/catalog.mjs](src/catalog.mjs) — lifecycle, tasks, profiles, skills, route SOPs, maturity/tier data. The single source of truth.
-- [src/routing.mjs](src/routing.mjs) — type × task × mode × tier → stages, skills and evidence plan.
+- [src/catalog.mjs](src/catalog.mjs) — lifecycle, tasks, profiles, capability map, route SOPs, maturity/tier data. The single source of truth.
+- [src/routing.mjs](src/routing.mjs) — type × task × mode × tier → stages, capability map and evidence plan.
 - [src/engine.mjs](src/engine.mjs) — plan composition, export and catalog validation.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — ownership layers, dependency direction, evidence model, browser security.
 - [docs/METHOD.md](docs/METHOD.md) — the 8/18/11 compatibility view and delivery gates.
-- [docs/ORCHESTRATION.md](docs/ORCHESTRATION.md) — Orca / Herdr / Multica / Tern registry, adapter contract and security limits.
+- [docs/COLLABORATION.md](docs/COLLABORATION.md) — collaboration modes and human gates; the provider registry was retired.
 - [docs/ROADMAP.md](docs/ROADMAP.md) — current status; check it before claiming something is implemented.
 - [docs/learning/START-HERE.md](docs/learning/START-HERE.md) — learning entry (18-activity guide, stage-to-skill matrix, prompts, L1–L6 routes).
 - [docs/methods/](docs/methods/) — canonical local synthesis, pinned upstream sources, product/Agent design, Skill factory, pilot SOP.
@@ -99,5 +99,5 @@ A new module in the browser bundle needs four coordinated edits; missing any one
 - Do not add client-side tokens, remote installers or deployment actions.
 - Project-local rules in a target repository win over the advisory Git/playbook guidance.
 - `main` accepts changes only through PRs whose required `verify` check is green on the head commit; never force-push or bypass the check. Merge Dependabot PRs one at a time.
-- `docs/` and `skills/` are never published — the public artifact is only `index.html`, `styles.css`, `src/`, `.nojekyll`.
+- `docs/` is never published — the public artifact is only `index.html`, `styles.css`, `src/`, `.nojekyll`.
 - Run `npm run verify` and review mobile layout (screenshots at desktop and ~390px, not code-reading) before claiming UI changes are complete.

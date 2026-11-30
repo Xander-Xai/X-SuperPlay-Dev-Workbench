@@ -111,14 +111,14 @@ export const AI_HERO_LOCKED_SKILLS = Object.freeze({
 });
 
 const SPECIALIST_TOOLS = Object.freeze({
-  security: Object.freeze({ id: "gitleaks", status: "CANDIDATE", note: "Not pinned. Do not install a monitoring cluster or a second requirements workflow." }),
-  performance: Object.freeze({ id: "k6", status: "CANDIDATE", note: "Use the project's existing load tool when it has one. k6 is not installed by this command." }),
-  incident: Object.freeze({ id: "project-logs", status: "CANDIDATE", note: "Use the project's existing logs. Do not install a monitoring cluster." }),
-  release: Object.freeze({ id: "project-ci", status: "CANDIDATE", note: "Reuse existing CI. A local process check is not a production release." }),
-  migration: Object.freeze({ id: "project-migration", status: "CANDIDATE", note: "Reuse the project's migration tool." }),
-  container: Object.freeze({ id: "docker-compose", status: "CANDIDATE", note: "Reuse the project's existing docker compose file and runtime. Nothing is installed." }),
-  "web-test": Object.freeze({ id: "playwright", status: "CANDIDATE", note: "Reuse the project's existing browser/e2e runner (for example Playwright). Nothing is installed." }),
-  eval: Object.freeze({ id: "project-eval", status: "CANDIDATE", note: "Reuse the project's existing eval script and dataset. Nothing is installed." })
+  security: Object.freeze({ id: "gitleaks", status: "CANDIDATE", note: "Not pinned. Do not install a monitoring cluster or a second requirements workflow.", install: "Install gitleaks from its official release or package manager; reuse an existing scanner first." }),
+  performance: Object.freeze({ id: "k6", status: "CANDIDATE", note: "Use the project's existing load tool when it has one. k6 is not installed by this command.", install: "Install k6 from the official k6 documentation only when no existing load tool is present." }),
+  incident: Object.freeze({ id: "project-logs", status: "CANDIDATE", note: "Use the project's existing logs. Do not install a monitoring cluster.", install: "No install: use the project's existing logs and runbooks." }),
+  release: Object.freeze({ id: "project-ci", status: "CANDIDATE", note: "Reuse existing CI. A local process check is not a production release.", install: "No install: reuse existing CI." }),
+  migration: Object.freeze({ id: "project-migration", status: "CANDIDATE", note: "Reuse the project's migration tool.", install: "No install: reuse the project's migration tool." }),
+  container: Object.freeze({ id: "docker-compose", status: "CANDIDATE", note: "Reuse the project's existing docker compose file and runtime. Nothing is installed.", install: "If Compose is missing, install Docker Engine or Docker Desktop from the official Docker documentation; the Workbench does not install it." }),
+  "web-test": Object.freeze({ id: "playwright", status: "CANDIDATE", note: "Reuse the project's existing browser/e2e runner (for example Playwright). Nothing is installed.", install: "If no browser runner exists, use the official Playwright setup: npm init playwright@latest." }),
+  eval: Object.freeze({ id: "project-eval", status: "CANDIDATE", note: "Reuse the project's existing eval script and dataset. Nothing is installed.", install: "No install: reuse the project's existing eval framework and dataset." })
 });
 
 const TEXT_RULES = Object.freeze([
@@ -144,6 +144,8 @@ const TASKS = new Set([
   "performance", "security", "documentation", "migration", "dependency-update",
   "release", "incident", "container", "web-test", "eval"
 ]);
+
+export const OSS_TASKS = Object.freeze([...TASKS]);
 
 function contextOf(input) {
   return {
@@ -184,7 +186,7 @@ function blocked(reason, extra = {}) {
 }
 
 function commonDoNotInstall(workflow) {
-  const never = ["kubernetes", "helm", "coolify", "opentofu", "bundled-skill-kit"];
+  const never = ["kubernetes", "helm", "coolify", "opentofu"];
   if (workflow !== "ai-hero") never.push("mattpocock/skills", "claude-plugin:mattpocock-skills");
   if (workflow !== "spec-kit") never.push("specify-cli");
   if (workflow === "ai-hero") never.push("claude-plugin:mattpocock-skills");
@@ -211,7 +213,13 @@ export function recommend(input = {}) {
   const context = contextOf(input);
   if (input.workflow) {
     if (!WORKFLOWS.includes(input.workflow)) return blocked("Unknown workflow: " + input.workflow, { context });
-    return finish(input.workflow, "user override", { ...input, task: input.task ?? null, context, override: true, confidence: "override" });
+    const task = input.task ?? null;
+    // A pinned workflow that the rules would also choose is a confirmation of
+    // the same decision, not a user override. Only a real divergence is an override.
+    if (task && TASKS.has(task) && choose(task, input) === input.workflow) {
+      return finish(input.workflow, "pinned: " + reasonFor(input.workflow, task, input), { ...input, task, context, override: false, confidence: "pinned" });
+    }
+    return finish(input.workflow, "user override", { ...input, task, context, override: true, confidence: "override" });
   }
   let task = input.task ?? null;
   let confidence = "explicit";
@@ -238,6 +246,22 @@ function reasonFor(workflow, task, input) {
     return why + " selects Spec Kit as the only requirements source";
   }
   return task + " selects the AI Hero engineering workflow; type and tier are not selection inputs";
+}
+
+// Serialize the exact selection the site showed into one install command.
+// Carrying task + scope + risk + the resolved workflow means recommend, plan
+// and install re-derive the same workflow instead of guessing from --task alone.
+export function upstreamInstallCommand(recommendation, agent = "claude-code") {
+  if (!recommendation || recommendation.status !== "CANDIDATE") return "";
+  if (recommendation.workflow === "direct" || recommendation.workflow === "specialist") return "";
+  const context = recommendation.context ?? {};
+  const parts = ["node", "tools/xeng.mjs", "upstream", "install"];
+  if (recommendation.task) parts.push("--task", recommendation.task);
+  if (context.scope) parts.push("--scope", context.scope);
+  if (context.risk) parts.push("--risk", context.risk);
+  parts.push("--workflow", recommendation.workflow);
+  parts.push("--target", "<dir>", "--agent", agent, "--apply", "--confirm-reviewed");
+  return parts.join(" ");
 }
 
 function finish(workflow, reason, input) {
@@ -310,7 +334,7 @@ function assertPinned(plan) {
   const joined = argv.join("\n");
   if (/@latest\b|(^|\n)latest(\n|$)/i.test(joined)) throw new Error("install plan contains an unpinned latest reference");
   if (argv.includes("--force") && !plan.existingWorktree) throw new Error("Spec Kit --force requires an explicit existing-worktree plan");
-  if (JSON.stringify(plan).includes("@latest")) throw new Error("install plan contains an unpinned latest reference");
+  if (JSON.stringify({ steps: plan.steps, pins: plan.pins }).includes("@latest")) throw new Error("install plan contains an unpinned latest reference");
   return plan;
 }
 

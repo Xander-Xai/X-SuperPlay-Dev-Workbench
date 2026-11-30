@@ -1,14 +1,12 @@
 import {
-  TYPES, STACKS, AGENTS, ADDONS, SKILLS, STAGES, TASKS, PROFILES, TIERS,
+  TYPES, STACKS, AGENTS, ADDONS, STAGES, TASKS, PROFILES, TIERS,
   EVIDENCE_STATES, EVIDENCE_LAYERS, RUNTIME, ROUTE_SOPS
 } from "./catalog.mjs";
 import { assemble, xengDryRun, toMarkdown, toManifest, clampStageIndex } from "./engine.mjs";
-import { skillKitCommand, skillsForStage, resolveSkillDependencies, discoverSkills } from "./install-contract.mjs";
-import { starterMarkdown } from "./starter.mjs";
 import { normalizeBaseline } from "./baseline.mjs";
 import { stageHandoff } from "./handoff.mjs";
-import { workspaceBundle } from "./workspace.mjs";
 import { requiredEvidenceByStage } from "./routing.mjs";
+import { recommend, OSS_TASKS, upstreamInstallCommand } from "./oss-first.mjs";
 import { normalizeEvidenceReport, evidenceSummary, emptyEvidenceReport, evidenceDisplayState } from "./evidence.mjs";
 import { PLAYBOOKS, PLAYBOOK_STATUS } from "./playbooks.mjs";
 import { GIT_WORKFLOW } from "./git-workflow.mjs";
@@ -32,8 +30,6 @@ let generatedAt = "";
 let toastTimeout;
 let localBaseline = null;
 let evidenceReport = emptyEvidenceReport();
-let activeWorkspaceFile = null;
-let activeSkillId = SKILLS[0]?.id ?? null;
 let activeWorkflowTab = "stages";
 let activePlaybook = PLAYBOOKS[0]?.id ?? "ai-application";
 
@@ -255,12 +251,110 @@ function renderStages(p) {
   ins.append(newElement("div", "inspector-note", "阶段只有在目标项目产生真实测试与验收证据后，才能标为完成。"));
 }
 
+const WORKFLOW_DETAIL = {
+  direct: {
+    native: "直接修改并运行项目已有测试；不安装框架。",
+    setup: "无需 setup。",
+    unconfirmed: "先把问题复现成失败测试，再修。",
+    confirmed: "直接修改并运行现有测试。",
+    tracker: "项目自身的 Git、Issue 与 CI。",
+    recovery: "用 Git 恢复；没有框架锁。",
+    next: "提交小改动并运行现有测试。"
+  },
+  "ai-hero": {
+    native: "/setup-matt-pocock-skills →（需求未定）/grill-with-docs → /to-spec → /to-tickets → /implement（内含 /tdd、/code-review）",
+    setup: "首次在目标项目运行 /setup-matt-pocock-skills：选择 Issue Tracker（GitHub / GitLab / 本地 .scratch），写入 triage 标签与 domain docs。",
+    unconfirmed: "需求或方案未确认：先 /grill-with-docs（或 /grilling），它持续质询并同时产出 ADR 与 glossary。",
+    confirmed: "需求已在会话中确认：/to-spec 只做综合、不再质询；随后 /to-tickets → /implement。",
+    tracker: "GitHub / GitLab：issue 在远端（gh / glab）；本地 markdown：.scratch/<feature>/spec.md 与 issues/NN-*.md。xeng status 只读本地 .scratch。",
+    recovery: "AI Hero 锁恢复：skills-lock.json + 官方 skills install --frozen-lockfile，即 xeng upstream restore --target <dir> --agent claude-code --apply --confirm-reviewed；不升级 commit，默认拒绝覆盖本地修改。",
+    next: "已安装未配置：先 /setup-matt-pocock-skills；已配置：按 spec 与 tickets 执行。"
+  },
+  "spec-kit": {
+    native: "/speckit-constitution → /speckit-specify →（/speckit-clarify）→ /speckit-plan → /speckit-tasks →（/speckit-analyze、/speckit-checklist）→ /speckit-implement → /speckit-converge",
+    setup: "首次在空目录运行 specify init（xeng upstream install 会调用）；/speckit-constitution 固化项目原则。",
+    unconfirmed: "需求未定：/speckit-specify 先写 spec，再用 /speckit-clarify 做最多 5 个针对性澄清。",
+    confirmed: "需求已确认：直接 /speckit-specify → /speckit-plan → /speckit-tasks → /speckit-implement。",
+    tracker: "specs/<n>-<feature>/{spec,plan,tasks}.md 与 tasks.md 复选框；xeng status 读取这些文件。",
+    recovery: "Spec Kit 没有锁恢复：用 Git 恢复项目，或在空的干净目录重新 specify init。xeng upstream restore 只适用于 AI Hero。",
+    next: "在目标项目运行 /speckit-* 原生命令；用 xeng status 读取任务状态。"
+  },
+  specialist: {
+    native: "复用项目已有专项工具（见下）。",
+    setup: "无需 setup；先探测工具是否已安装。",
+    unconfirmed: "先确认专项工具的输入、数据与阈值。",
+    confirmed: "直接用已有工具执行并保留其报告。",
+    tracker: "工具自身报告（容器、测试或评测输出）。",
+    recovery: "由工具自身或 Git 恢复；工作台不提供通用框架锁。",
+    next: "缺失工具时按官方方式按需安装；工作台不安装。"
+  }
+};
+
+const SPECIALIST_HINT = {
+  "docker-compose": "已有 docker compose 时直接使用；缺失时安装 Docker Desktop / Docker Engine（官方）。",
+  playwright: "已有 Playwright 或项目浏览器测试时直接使用；缺失时 npm i -D @playwright/test && npx playwright install。",
+  "project-eval": "已有 eval 脚本与数据集时直接使用；不新建评测引擎。"
+};
+
+function renderOssSelects() {
+  const select = one("#oss-task");
+  select.replaceChildren();
+  const auto = document.createElement("option");
+  auto.value = "";
+  auto.textContent = "按文本推断";
+  select.append(auto);
+  for (const task of OSS_TASKS) {
+    const node = document.createElement("option");
+    node.value = task;
+    node.textContent = task;
+    select.append(node);
+  }
+}
+
+function renderOss() {
+  const input = {
+    task: one("#oss-task").value || undefined,
+    text: one("#oss-text").value.trim() || undefined,
+    scope: one("#oss-scope").value || undefined,
+    risk: one("#oss-risk").value || undefined
+  };
+  const result = recommend(input);
+  const root = one("#oss-result");
+  root.replaceChildren();
+  if (result.status === "BLOCKED") {
+    root.append(newElement("p", "install-disclaimer", "无法唯一确定主工作流：" + result.reason + "。请明确任务类型，或把目标交给 Coding Agent 做需求澄清；不猜测参数。"));
+    one("#oss-command").textContent = "";
+    return;
+  }
+  const detail = WORKFLOW_DETAIL[result.workflow];
+  root.append(newElement("p", "inspector-goal", "推荐：" + result.workflow + " · 置信度 " + result.confidence));
+  root.append(newElement("p", "", "为什么：" + result.reason));
+  if (result.specialist) {
+    root.append(newElement("p", "", "专项方案：" + result.specialist.id + " · " + result.specialist.status));
+    root.append(newElement("p", "install-disclaimer", SPECIALIST_HINT[result.specialist.id] || result.specialist.note));
+  }
+  root.append(newElement("p", "", "完整方案：" + (result.workflow === "ai-hero"
+    ? "安装固定 commit 的全部 39 个 Skill（AI Hero）"
+    : result.workflow === "spec-kit"
+      ? "安装 specify-cli 1.4.5 的所选 Agent integration（Spec Kit）"
+      : result.workflow === "direct"
+        ? "不安装任何框架"
+        : "不安装通用框架；只使用已有专项工具")));
+  root.append(newElement("p", "", "需要安装：" + (result.workflow === "direct" || result.workflow === "specialist" ? "无" : "所选上游方案（CLI --apply 时）")));
+  root.append(newElement("p", "", "明确不安装：" + result.doNotInstall.join(", ")));
+  root.append(newElement("p", "", "如何执行：" + detail.native));
+  root.append(newElement("p", "", "首次 setup：" + detail.setup));
+  root.append(newElement("p", "", "需求未确认：" + detail.unconfirmed));
+  root.append(newElement("p", "", "需求已确认：" + detail.confirmed));
+  root.append(newElement("p", "", "进度与配置：" + detail.tracker));
+  root.append(newElement("p", "", "恢复：" + detail.recovery));
+  root.append(newElement("p", "", "下一步：" + detail.next));
+  root.append(newElement("p", "install-disclaimer", "网站只展示规则，不安装、不联网；验证状态仍为 NOT_RUN。"));
+  one("#oss-command").textContent = upstreamInstallCommand(result, one("#project-agent").value || "claude-code");
+}
+
 function renderOutput(p) {
   one("#init-command").textContent = xengDryRun(p);
-  const stage = p.stages[activeStage] ?? p.stages[0];
-  one("#selected-install-stage").textContent = "当前阶段：" + stage.name;
-  one("#selected-install-skills").textContent = "按需候选：" + skillsForStage(p, stage.id).join(", ");
-  one("#install-command").textContent = skillKitCommand(p, stage.id);
   one("#export-state").textContent = generatedAt
     ? "当前页面展示最新装配预览；上次生成：" + generatedAt
     : "尚未导出。所有结果默认为 NOT_RUN。";
@@ -272,7 +366,6 @@ function render() {
   renderSummary(p);
   renderStages(p);
   renderOutput(p);
-  if (activeView === "workspace") renderWorkspace(p);
 }
 
 // ------------------------------------------------------------ workflow explorer
@@ -545,77 +638,6 @@ function renderPlaybooks() {
   body.append(code);
 }
 
-// ------------------------------------------------------------ skill center
-
-function installCommandFor(skillId, agent) {
-  const ids = resolveSkillDependencies(skillId);
-  return RUNTIME.skillCli + " install --target ../<project> --agent " + agent + " --skills " + ids.join(",");
-}
-
-function renderSkillAgentSelect() {
-  const select = one("#skill-agent");
-  select.replaceChildren();
-  for (const agent of AGENTS) {
-    const node = document.createElement("option");
-    node.value = agent.id;
-    node.textContent = agent.name + " · " + agent.skillsDir;
-    select.append(node);
-  }
-  select.value = "claude-code";
-  select.addEventListener("change", renderSkills);
-}
-
-function renderSkills() {
-  const q = one("#skill-search").value.trim().toLowerCase();
-  const agent = one("#skill-agent").value || "claude-code";
-  const grid = one("#skills-grid");
-  grid.replaceChildren();
-  const items = discoverSkills().filter(s =>
-    [s.id, s.version, s.status, s.dependencies.join(" ")].join(" ").toLowerCase().includes(q));
-  for (const skill of items) {
-    const card = newElement("article", "skill-card" + (skill.id === activeSkillId ? " selected" : ""));
-    const header = newElement("div", "skill-head");
-    header.append(newElement("span", "skill-logo", "◇"), newElement("span", "candidate-label", skill.status));
-    card.append(header, newElement("strong", "skill-name", skill.id), newElement("p", "", skill.description));
-    card.append(newElement("div", "skill-stage", "用于：" + skill.stages.map(x => STAGES.find(s => s.id === x).name).join(" / ")));
-    card.append(newElement("div", "skill-meta", "v" + skill.version + " · 阶段 " + skill.lifecycleStage +
-      " · 依赖：" + (skill.dependencies.join(", ") || "无") + " · " + skill.license));
-    card.append(newElement("div", "skill-meta", "Agents：" + skill.supportedAgents.join(", ") +
-      (skill.prerequisites.length ? " · 前置：" + skill.prerequisites.join(", ") : "")));
-    card.append(newElement("code", "skill-path", skill.bundle + "/SKILL.md（整包复制）"));
-    card.title = "安装方式：" + skill.installMethod + "\n测试：" + skill.tests.join(", ");
-    card.addEventListener("click", () => {
-      activeSkillId = skill.id;
-      one("#skill-install-command").textContent = installCommandFor(skill.id, agent);
-      renderSkills();
-    });
-    grid.append(card);
-  }
-  if (!items.length) grid.append(newElement("p", "muted", "没有匹配结果"));
-  if (activeSkillId) one("#skill-install-command").textContent = installCommandFor(activeSkillId, agent);
-}
-
-// ------------------------------------------------------------ workspace
-
-function renderWorkspace(p) {
-  const bundle = workspaceBundle(p);
-  const names = Object.keys(bundle);
-  if (!activeWorkspaceFile || !bundle[activeWorkspaceFile]) activeWorkspaceFile = names[0];
-  const list = one("#workspace-files");
-  list.replaceChildren();
-  for (const name of names) {
-    const btn = newElement("button", "file-row" + (name === activeWorkspaceFile ? " active" : ""), name);
-    btn.type = "button";
-    btn.addEventListener("click", () => {
-      activeWorkspaceFile = name;
-      renderWorkspace(p);
-    });
-    list.append(btn);
-  }
-  one("#workspace-file-name").textContent = activeWorkspaceFile;
-  one("#workspace-preview").textContent = bundle[activeWorkspaceFile] ?? "";
-}
-
 // ------------------------------------------------------------ evidence
 
 function statePill(state) {
@@ -723,8 +745,8 @@ function renderEvidence() {
 
 // ------------------------------------------------------------ views
 
-const VIEWS = ["launcher", "workflow", "skills", "workspace", "playbooks", "evidence"];
-const LABELS = { launcher: "LAUNCHER", workflow: "WORKFLOW", skills: "SKILLS", workspace: "WORKSPACE", playbooks: "PLAYBOOKS", evidence: "EVIDENCE" };
+const VIEWS = ["launcher", "workflow", "playbooks", "evidence"];
+const LABELS = { launcher: "LAUNCHER", workflow: "WORKFLOW", playbooks: "PLAYBOOKS", evidence: "EVIDENCE" };
 
 function switchView(view) {
   if (!VIEWS.includes(view)) view = "launcher";
@@ -733,8 +755,6 @@ function switchView(view) {
   all(".view").forEach(x => x.classList.toggle("active", x.id === "view-" + view));
   one("#breadcrumb").textContent = LABELS[view];
   if (view === "workflow") renderWorkflow();
-  if (view === "skills") renderSkills();
-  if (view === "workspace") renderWorkspace(plan());
   if (view === "playbooks") renderPlaybooks();
   if (view === "evidence") renderEvidence();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -745,7 +765,7 @@ function init() {
   one("#build-marker").textContent = "RUNTIME " + RUNTIME.version + " · " + commit.slice(0, 10);
   renderSelects();
   renderAddons();
-  renderSkillAgentSelect();
+  renderOssSelects();
 
   all("[data-view]").forEach(btn => btn.addEventListener("click", () => {
     switchView(btn.dataset.view);
@@ -790,22 +810,20 @@ function init() {
     generatedAt = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
     render();
     one(".pipeline-heading").scrollIntoView({ behavior: "smooth", block: "start" });
-    toast("方案已装配。下一步可查看阶段门禁并导出工作区资产。");
+    toast("方案已装配。下一步查看阶段门禁与 Open Source First 选型。");
   });
 
-  one("#download-starter").addEventListener("click", () => {
-    const p = plan();
-    download(p.slug + "-spec-and-tickets-draft.md", starterMarkdown(p), "text/markdown;charset=utf-8");
-    toast("已导出 Spec + 待审批任务卡；尚未执行或验收。");
-  });
   one("#download-json").addEventListener("click", () => exportArtifact("json"));
   one("#download-md").addEventListener("click", () => exportArtifact("md"));
-  one("#copy-install").addEventListener("click", async () => {
+  one("#oss-recommend").addEventListener("click", renderOss);
+  one("#copy-oss").addEventListener("click", async () => {
+    const text = one("#oss-command").textContent;
+    if (!text) { toast("当前选型不需要安装命令。"); return; }
     try {
-      await navigator.clipboard.writeText(one("#install-command").textContent);
-      toast("已复制本地 Skills 安装预览命令。");
+      await navigator.clipboard.writeText(text);
+      toast("已复制上游安装命令。");
     } catch {
-      toast("请手动选择并复制安装预览命令。");
+      toast("浏览器无法复制，请选中命令手动复制。");
     }
   });
   one("#copy-command").addEventListener("click", async () => {
@@ -816,36 +834,6 @@ function init() {
     } catch {
       toast("浏览器无法复制，请选中命令手动复制。");
     }
-  });
-  one("#skill-search").addEventListener("input", renderSkills);
-  one("#skill-install-preview").addEventListener("click", () => {
-    if (activeSkillId) {
-      one("#skill-install-command").textContent = installCommandFor(activeSkillId, one("#skill-agent").value);
-      toast("已生成 dry-run 安装预览命令。");
-    }
-  });
-  one("#copy-skill-install").addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(one("#skill-install-command").textContent);
-      toast("已复制 Skills 安装预览命令。");
-    } catch {
-      toast("请手动复制命令。");
-    }
-  });
-  one("#download-workspace-file").addEventListener("click", () => {
-    const bundle = workspaceBundle(plan());
-    if (!activeWorkspaceFile || !bundle[activeWorkspaceFile]) return;
-    const isJson = activeWorkspaceFile.endsWith(".json");
-    download(activeWorkspaceFile, bundle[activeWorkspaceFile], isJson ? "application/json;charset=utf-8" : "text/markdown;charset=utf-8");
-    toast("已下载工作区草案文件；未执行任何安装或部署。");
-  });
-  one("#download-bundle").addEventListener("click", () => {
-    const p = plan();
-    const bundle = workspaceBundle(p);
-    const name = p.slug + "-bundle.json";
-    if (!bundle[name]) return;
-    download(name, bundle[name], "application/json;charset=utf-8");
-    toast("已导出完整项目资产包（同一 project_id / base_sha）；未执行任何安装或部署。");
   });
   all("#workflow-tabs .tab").forEach(tab => tab.addEventListener("click", () => {
     activeWorkflowTab = tab.dataset.tab;

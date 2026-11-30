@@ -81,14 +81,17 @@ test("Skill factory guide is complete and never impersonates an installed Skill"
 
 test("published-site launcher exposes all methodology tracks without remote execution", () => {
   const html = readFileSync(join(ROOT, "index.html"), "utf8");
-  for (const id of ["methodology-entry", "methodology-overview", "methodology-sources", "methodology-design", "methodology-skills", "methodology-pilot"]) {
+  for (const id of ["native-start", "methodology-entry", "methodology-overview", "methodology-sources", "methodology-design", "methodology-skills", "methodology-pilot"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   for (const doc of docs) {
     assert.ok(html.includes(doc.split("/").pop()), doc);
   }
-  assert.match(html, /第三方 Skills 未安装/);
+  assert.match(html, /网站不安装任何东西/);
+  assert.match(html, /CLI 只在你确认后安装固定版本的上游工作流/);
   assert.match(html, /独立 Harness\/Loop Runner 未实现/);
+  assert.match(html, /\/setup-matt-pocock-skills/);
+  assert.match(html, /Spec Kit 没有锁恢复/);
 });
 
 test("method CLI rejects arbitrary paths, URLs, duplicate selectors and unknown args", () => {

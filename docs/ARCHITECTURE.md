@@ -9,27 +9,23 @@ Workbench 拥有兼容目录、任务导航、Profiles、CLI，以及一个很�
 ~~~text
 Workbench runtime (this repository)
   src/oss-first.mjs      workflow selection + pinned official install plan
-  src/catalog.mjs        compatibility data: 11 stages, 13 tasks, 17 profiles, 14 skills, tiers
-  src/routing.mjs        type x task x mode x tier -> ordered stages + skill closure
+  src/catalog.mjs        compatibility data: 11 stages, 13 tasks, 17 profiles, capability map, tiers
+  src/routing.mjs        type x task x mode x tier -> ordered stages + capability navigation
   src/engine.mjs         plan composition, Markdown/Manifest export, catalog validation
-  src/workspace.mjs      nineteen reviewable project artifacts + bundle
-  src/route-packs.mjs   per-route readiness, stage flow, gates, negative cases and skill emphasis
+  src/route-packs.mjs   per-route readiness, stage flow, gates, negative cases and capability emphasis
   src/playbooks.mjs      AI application / RAG / Agent operating manuals
   src/git-workflow.mjs   advisory project Git guidance + per-agent notes
   src/maturity.mjs       L0-L6 gap diagnostic derived from audit checks
-  src/delivery.mjs       8 macro stages / 18 activities / delivery gates / skills matrix (compatibility view)
-  src/identity.mjs       shared project_id / base_sha header for every artifact
+  src/delivery.mjs       8 macro stages / 18 activities / delivery gates (compatibility view)
+  src/identity.mjs       shared project_id / base_sha header for artifacts
   src/evidence.mjs       state machine + local report import
   src/evidence-identity.mjs  sha256 identities for reports, artifacts and runtime receipts
-  src/starter.mjs        Spec + tracer tickets, including ticket-harness contract fields
   src/handoff.mjs        per-stage Agent handoff and forbidden-action notes
   src/baseline.mjs       browser-safe normalization of the read-only project baseline
-  src/install-contract.mjs  agent destinations + skill dependency closure
   src/app.mjs            browser UI (no network, no filesystem)
         │
-        ├── tools/xeng.mjs          recommend / upstream / init / audit / doctor / assemble / task
+        ├── tools/xeng.mjs          recommend / upstream / status / init / audit / doctor / task
         ├── tools/oss-install.mjs   official installer adapter; network only after --apply --confirm-reviewed
-        ├── tools/skill-kit.mjs     legacy bundled CANDIDATE skills, not the upstream installer
         ├── tools/project-probe.mjs read-only local baseline
         └── tools/build-site.mjs    dist allowlist
         │
@@ -45,11 +41,11 @@ Workbench runtime (this repository)
 | 数据 | 所有者 | 本仓库职责 |
 |---|---|---|
 | 生命周期、任务路由、Profiles、Tiers | Workbench | 定义、验证、版本化 |
-| Skills bundle | Workbench | 维护自包含目录与依赖闭包 |
+| Capability map | Workbench | 只读导航；不安装、不复制正文 |
 | 标准摘要 | Workbench | 以公开、可执行的语言维护 |
 | 历史来源 | 旧 Engineering OS | 仅记录 repository + commit 作为溯源 |
 | 通用治理语义 | AI-Native Work Learning OS | 只引用，不复制正文 |
-| 项目本地决策 | 产品仓库 | 生成草案；不得覆盖项目本地规则 |
+| 项目本地决策 | 产品仓库 | 读取原生 Spec/Tickets/Tasks；不得覆盖项目本地规则 |
 | 真实测试、部署、验收 | 产品仓库 / 平台 | 永不伪造 PASS |
 
 `PROVENANCE`、`OWNER`、`GOVERNANCE`、`RUNTIME` 四个常量在 `src/catalog.mjs` 中显式分离。历史 commit 是溯源信息，不是权限、不是同步状态、也不是运行依赖。
@@ -62,7 +58,7 @@ Workbench runtime (this repository)
 2. 由 task 选择阶段序列；`existing` 模式在最前面补 `intake` 与 `discovery`。
 3. Tier C/D 的 `feature` 任务把 `specification` / `architecture` 标为 `optional`，并记录理由——不静默删除。
 4. 未进入路线的阶段写入 `skipped`，明确说明“不包含”，不视为完成。
-5. Skills 通过依赖闭包解析；所有 Skill 初始 `CANDIDATE / installed=false`，晋级需要真实使用证据。
+5. 能力映射通过依赖闭包解析为阶段候选（`TAXONOMY / installed=false`）；实际安装由选中的上游工作流决定，不在这里晋级。
 6. 每个阶段初始 `state = NOT_RUN`，证据种类来自阶段定义与任务定义。
 7. 4 条产品路线各自带一份 `ROUTE_SOPS`：前置条件、平台不可替代环节、必须覆盖的负例、Gate、失败处理与回退；复用 11 阶段，不建立第二套生命周期。
 
@@ -109,35 +105,38 @@ NOT_RUN ──► IN_PROGRESS ──► VERIFIED
 
 Tier C/D 只能降低非安全义务；`security` 的 review/test、`release` 的 receipt、AI/RAG 的 eval、企业接口探针、设备真机探针保持必需。`existing` 模式不降级任何必需 Gate。缺少项目上下文时，`evidenceSummary()` 返回 `context:"UNKNOWN"`，阶段保持 `NOT_RUN`，不做乐观晋级。
 
-## 工作区资产与共享身份
+## 原生进度与共享身份
 
-`workspaceBundle()` 生成 19 个可审查条目：manifest、ENGINEERING_PROFILE、Intent、Spec/Tickets、ADR、验证计划、发布检查单、Agent 交接、委派计划、路线 SOP、路线包、Review 记录、实施计划、复盘模板、外部需求简报、PR 模板、Git 工作流、工程 Playbook 与完整资产包。Review 记录按 Spec/Standards 双轴给出 Finding 分类（`MAINLINE_BLOCKER / NON_BLOCKING / QUESTION / SUGGESTION`）与 Scope Change 字段，`reviewed_candidate` 默认 `NOT_RECORDED`。除 manifest 与 bundle 自身外，每个 Markdown/YAML 文件都带同一段 `WORKBENCH_PROJECT_IDENTITY`：`project_id`、`project_type`、`task`、`mode`、`tier`、`base_sha`、`runtime`、`current_owner`、`status`。`<slug>-bundle.json` 汇总全部文件内容、字节数与身份，便于整体导出和一致性核对。
+工作区与 Starter 生成器已于 2026-12-01 退役：Spec、Plan、Tickets 由选中的上游工作流原生生成，工作台不再复制第二套模板。
 
-实施计划包含未核实假设、切片、每假设迭代预算、停止条件与回退；复盘模板区分事实、影响、根因、行动项与未验证项；外部需求简报默认 `ENGINEERING_HYPOTHESIS`，不进入已批准 Spec；PR 模板要求 base SHA、命令、结果、跳过项与未验证项；Git 工作流与工程 Playbook 均为建议性文件，项目本地规则优先。
+`xeng status` 只读原生文件：AI Hero 的 `.scratch/<feature>/spec.md` 与 `issues/*.md`，Spec Kit 的 `specs/<n>-<feature>/tasks.md`，加上 Git HEAD 与 clean / dirty 状态，输出当前目标、已完成、未完成、阻塞与下一步。它不建任务数据库，也不把 Markdown 摘要提升为权威来源。
 
-所有产物状态为 `DRAFT_NOT_EXECUTED`；生成资产不等于写入目标仓库、安装 Skill、运行测试或完成验收。
+`identity.mjs` 仍为 Markdown 导出提供同一 `project_id` / `base_sha` 头；所有导出状态为 `DRAFT_NOT_EXECUTED`。
 
 ## 浏览器安全
 
 - `index.html` 使用 CSP：`default-src 'self'`、`connect-src 'none'`、`form-action 'none'`。
 - 浏览器模块只导入 `src/` 下的公开文件，不使用 Node API。
 - 无 GitHub Token、无远程脚本、无上传端点、无自动部署。
-- `tools/`、`test/`、`docs/`、`skills/` 不进入 `dist/`；发布产物只有 `index.html`、`styles.css`、`src/`、`.nojekyll`。
+- `tools/`、`test/`、`docs/` 不进入 `dist/`；发布产物只有 `index.html`、`styles.css`、`src/`、`.nojekyll`。
 
 ## 依赖方向
 
 ~~~text
-catalog ──► routing ──► engine ──► workspace ──► playbooks / git-workflow
-   │           │          │           │
-   │           └──────────┴───────────┴──► starter / handoff / install-contract
+catalog ──► routing ──► engine ──► handoff
+   │           │          │
+   │           └──► route-packs
    │
    ├──► baseline（浏览器安全）◄── project-probe（Node，只读）
+   ├──► oss-first（选型与安装计划，浏览器安全）
    ├──► maturity（纯函数，复用 audit checks）
-   ├──► evidence-identity（sha256 身份，纯函数）
-   └──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / Skills 矩阵）
+   ├──► evidence ──► evidence-identity（sha256 身份）
+   ├──► identity（被 handoff 共享）
+   ├──► playbooks / git-workflow / collaboration（由 engine 校验）
+   └──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / 能力映射）
 ~~~
 
-`engine.mjs` 不导入 `workspace.mjs`；`workspace.mjs` 导入 `engine.mjs` 的 `toManifest`，保持单向依赖。`identity.mjs` 只依赖 `catalog.mjs`，被 starter / handoff / workspace 共享。`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
+`engine.mjs` 导入 `baseline`、`routing` 与各校验模块；`handoff.mjs` 导入 `routing` 与 `identity`；`routing.mjs` 导入 `catalog` 与 `route-packs`。`identity.mjs` 只依赖 `catalog.mjs`。`oss-first.mjs` 无 `src/` 依赖，网站与 CLI 共用同一份选型规则。`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
 
 `route-packs.mjs` 只依赖 `catalog.mjs`：它给四条路线补上开工前检查、11 阶段流程、Gate 的阶段归属、负例与 Skill 侧重，并引用 `ROUTE_SOPS` 的 Gate 文本而不复制。`readiness` 是 PREFLIGHT，不构成第十二个阶段；`validateRoutePacks()` 接入 `validateCatalog()`。
 

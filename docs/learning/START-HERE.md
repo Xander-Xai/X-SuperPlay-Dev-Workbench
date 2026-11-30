@@ -6,6 +6,8 @@
 
 > 本目录是文档，不是运行时能力。它不安装任何第三方 Skill，不启动自动 Loop，不部署网站，也不代表任何真实项目已交付。
 
+**只想开始开发？** 先读 [README 的《从哪里开始》](../../README.md#从哪里开始不需要先读-11--8--18)：选一个主工作流，安装后在目标项目使用上游原生命令（AI Hero 先 `/setup-matt-pocock-skills`，Spec Kit 从 `/speckit-constitution` 开始）。本页下面的 11 阶段、8 宏阶段与 18 活动是可选工程知识导航，不是开工先决条件。
+
 ## 单一导航链
 
 ```text
@@ -47,7 +49,7 @@ README
 ## 这份学习体系不覆盖什么
 
 - 不证明任何真实项目、设备、部署或客户验收。`REAL_PROJECT_DOGFOOD = NOT_RUN / BLOCKED`。
-- 不把本地 14 个候选 Skill 写成已验证。它们全部是 `CANDIDATE`。
+- 不把本地能力映射写成已验证或已安装；`SKILLS` 只是 `TAXONOMY` 导航。
 - 不把外部 Skill 仓库整体等同于“其中每个 Skill 都可用”。
 - 不把文档完成写成运行时实现完成。`RUNTIME_IMPLEMENTATION` 本轮保持不变。
 

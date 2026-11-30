@@ -2,7 +2,7 @@ import {readFile,stat} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {resolve,dirname} from "node:path";
 import {validateCatalog} from "../src/engine.mjs";
-import {PROFILES,TASKS,SKILLS,STAGES} from "../src/catalog.mjs";
+import {PROFILES,TASKS,STAGES} from "../src/catalog.mjs";
 import {renderRouteDocs} from "./render-route-docs.mjs";
 const base=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const failures=validateCatalog();
@@ -10,29 +10,30 @@ const html=await readFile(resolve(base,"index.html"),"utf-8");
 const essential=[
   "route-grid","project-name","project-description","project-agent","project-stack","project-task",
   "addon-list","stage-list","stage-inspector","init-command","download-md","download-json",
-  "skills-grid","skill-search","skill-agent","skill-install-command","download-starter",
+  "oss-text","oss-task","oss-scope","oss-risk","oss-recommend","oss-result","oss-command","copy-oss",
   "baseline-file","baseline-state","workflow-tabs","workflow-body",
-  "workspace-files","workspace-preview","download-workspace-file","download-bundle",
   "methodology-entry","methodology-overview","methodology-sources","methodology-design","methodology-skills","methodology-pilot",
+  "native-start",
   "playbook-tabs","playbook-body",
-  "evidence-body","install-command","copy-install","build-marker"
+  "evidence-body","build-marker"
 ];
 for(const id of essential) if(!html.includes('id="'+id+'"'))failures.push("missing DOM id "+id);
 const required=[
   "styles.css","src/catalog.mjs","src/routing.mjs","src/engine.mjs","src/app.mjs",
-  "src/install-contract.mjs","src/starter.mjs","src/baseline.mjs","src/handoff.mjs",
-  "src/workspace.mjs","src/evidence.mjs","src/identity.mjs","src/evidence-identity.mjs",
+  "src/baseline.mjs","src/handoff.mjs",
+  "src/evidence.mjs","src/identity.mjs","src/evidence-identity.mjs",
   "src/playbooks.mjs","src/git-workflow.mjs","src/maturity.mjs","src/delivery.mjs",
   "src/collaboration.mjs","src/route-packs.mjs","src/oss-first.mjs",
-  "tools/project-probe.mjs","tools/skill-kit.mjs","tools/xeng.mjs","tools/oss-install.mjs","tools/security-gate.mjs",
+  "tools/project-probe.mjs","tools/xeng.mjs","tools/oss-install.mjs","tools/security-gate.mjs",
   "tools/render-route-docs.mjs",
   "README.md","SECURITY.md","docs/ARCHITECTURE.md","docs/MIGRATION.md","docs/AGENT_SKILL_LOAD.md",
   "docs/PLAYBOOKS.md","docs/GIT_WORKFLOW.md","docs/MATURITY.md","docs/METHOD.md",
   "docs/COLLABORATION.md","docs/ROUTE_COMPLIANCE.md",
   "docs/routes/saas.md","docs/routes/enterprise.md","docs/routes/mini-program.md","docs/routes/app.md",
-  "docs/DEPLOYMENT.md","docs/CLI_REFERENCE.md","docs/CATALOG_CHANGES.md","CONTRIBUTING.md",
+  "docs/DEPLOYMENT.md","docs/CLI_REFERENCE.md","CONTRIBUTING.md",
   "docs/research/2026-11-01-skill-and-flow-audit.md",
   "docs/research/2026-11-30-oss-first.md",
+  "docs/research/2026-12-01-catalog-migration.md",
   "docs/research/2026-11-01-ai-native-sdlc-alignment.md",
   "docs/requirements/2026-11-01-v0.4-gap-closure.md",
   "docs/requirements/2026-11-01-v0.5-route-packs.md",
@@ -50,10 +51,6 @@ for(const file of required){
   try{if(!(await stat(resolve(base,file))).isFile())failures.push("missing "+file);}
   catch{failures.push("missing "+file);}
 }
-for(const skill of SKILLS){
-  try{if(!(await stat(resolve(base,skill.bundle,"SKILL.md"))).isFile())failures.push("missing bundle "+skill.id);}
-  catch{failures.push("missing bundle "+skill.id);}
-}
 for(const [file,expected] of Object.entries(renderRouteDocs())){
   try{
     const actual=(await readFile(resolve(base,file),"utf-8")).replace(/\r\n/g,"\n");
@@ -64,4 +61,4 @@ if(/(github_pat_|ghp_[A-Za-z0-9]{20}|sk-[a-zA-Z0-9]{20})/.test(html))failures.pu
 if(/python\s+tools\/xeng\.py/.test(html))failures.push("legacy Python CLI referenced in UI");
 if(/--source\s+\.\.\/X-SuperPlay-AI-Engineering-OS/.test(html))failures.push("legacy private source flag referenced in UI");
 if(failures.length){console.error(failures.join("\n"));process.exitCode=1;}
-else console.log("CHECK PASS: "+STAGES.length+" stages, "+TASKS.length+" tasks, "+PROFILES.length+" profiles, "+SKILLS.length+" candidates, expected UI");
+else console.log("CHECK PASS: "+STAGES.length+" stages, "+TASKS.length+" tasks, "+PROFILES.length+" profiles, capability map, expected UI");

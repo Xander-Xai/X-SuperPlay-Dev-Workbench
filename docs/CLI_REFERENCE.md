@@ -1,6 +1,6 @@
 # CLI 参考
 
-> 状态：`CURRENT`（2026-11-30）。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`assemble` 与 `skill-kit` 是本仓候选 Skill 的 LEGACY dry-run 安装器，不是上游安装器；新任务应使用 `upstream`。外部 Provider 编排注册表已于 2026-11-30 退役。
+> 状态：`CURRENT`（2026-12-01）。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
 
 ## 1. `xeng`
 
@@ -16,21 +16,20 @@ node tools/xeng.mjs <command> [options]
 | `maturity [path]` | L0–L6 缺口诊断 | `--json` |
 | `playbook [id]` | 三份工程手册 | `--json` |
 | `method [...]` | 方法视图 | `overview\|sources\|pilot\|design\|skills\|activities\|matrix\|A01..A18`、`--json`、`--template` |
-| `validate-registry` | 校验 14 个 Skill bundle 与 catalog 一致 | — |
+| `validate-registry` | 校验 catalog（能力映射只作导航） | — |
 | `selftest` | 运行完整测试套件 | — |
 | `task <task-id>` | 某任务类型的阶段路线 | `--tier=`、`--mode=`、`--type=`、`--json`（含 `routePack`） |
-| `route-pack [type]` | 四条路线的开工前检查、11 阶段流程、Gate、负例与 Skill 侧重 | `--json`；无参数列出四条路线 |
+| `route-pack [type]` | 四条路线的开工前检查、11 阶段流程、Gate、负例与能力侧重 | `--json`；无参数列出四条路线 |
 | `matrix` | 8/18/11 矩阵 | `--json` |
 | `delivery` | 交付状态、Loop、Ticket 契约、crosswalk、AI Overlay | `--json` |
-| `skills-matrix` | 本地/外部 Skill 关系矩阵 | `--json` |
-| `assemble` | 为目标项目生成 Skill 安装计划 | `--target`（必填）、`--type`、`--task`、`--tier`、`--mode`、`--agent`（必填）、`--stack`、`--addons`、`--apply --confirm-reviewed` |
-| `agent-check` | 检查 Agent 是否能发现已安装 Skill | `--target`、`--agent` |
+| `skills-matrix` | 只读能力映射与外部 Skill 关系 | `--json` |
 | `version` | 打印版本 | — |
-| `recommend` | 选择一个主工作流，不安装 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--workflow`、`--text`、`--traceability`、`--new-product`、`--json` |
-| `upstream plan` | 打印固定版本安装计划，不联网 | `--task`、`--target`、`--agent claude-code\|codex`、`--json` |
-| `upstream install` | 调用官方安装器 | 同上，另加 `--apply --confirm-reviewed`；Spec Kit 存量项目仅在干净 Git worktree 下显式加 `--existing-worktree`，插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
-| `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed` |
+| `recommend` | 选择一个主工作流，不安装 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--workflow`（固定选型；与规则一致时为 `pinned`，不一致时为 override）、`--text`、`--traceability`、`--new-product`、`--json` |
+| `upstream plan` | 打印固定版本安装计划，不联网 | `--task`、`--scope`、`--risk`、`--workflow`、`--target`、`--agent claude-code\|codex`、`--json` |
+| `upstream install` | 调用官方安装器 | 同 `plan`，另加 `--apply --confirm-reviewed`；Spec Kit 存量项目仅在干净 Git worktree 下显式加 `--existing-worktree`，插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
+| `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed`；本地修改过的 Skill 需显式 `--confirm-overwrite-modified` |
 | `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
+| `status` | 只读原生进度：目标、已完成、未完成、阻塞、下一步 | `--target`、`--json` |
 
 ### 退出码
 
@@ -44,35 +43,43 @@ node tools/xeng.mjs <command> [options]
 
 ```bash
 node tools/xeng.mjs init ../my-app --profile saas,web,backend --tier B --dry-run
+node tools/xeng.mjs recommend --task feature --scope large --json
+node tools/xeng.mjs upstream install --task feature --target ../my-app --agent codex --apply --confirm-reviewed
+node tools/xeng.mjs status --target ../my-app --json
 node tools/xeng.mjs task bug --type saas --json
 node tools/xeng.mjs route-pack mini-program --json
-node tools/xeng.mjs assemble --target ../my-app --type saas --task feature --tier B --agent codex
 ```
 
-## 2. `skill-kit`
+## 2. 原生进度与入口
 
-```bash
-node tools/skill-kit.mjs <command> [options]
-```
+- AI Hero：`.scratch/<feature>/spec.md` 的 Status，`issues/NN-*.md` 的 Status、复选框、`Blocked by`。
+- Spec Kit：`.specify/feature.json` 指向的 `specs/<n>-<feature>/` 中的 `spec.md`、`tasks.md` 复选框。
+- Git：当前 branch、HEAD 与 clean / dirty 状态。
 
-| 命令 | 作用 |
-|---|---|
-| `list` | 列出 14 个 bundle 与状态 |
-| `plan --target <dir> --agent <agent> --skills a,b` | 预览安装 |
-| `install ... [--apply --confirm-reviewed]` | 安装整个 bundle 目录；不覆盖已有文件 |
-| `verify --target <dir> [--agent] [--skills]` | 校验已安装文件 |
-| `update ... [--apply --confirm-reviewed]` | 更新；拒绝覆盖被修改文件 |
-| `uninstall ... [--apply --confirm-reviewed]` | 受控卸载 |
-| `rollback --target <dir> --receipt <path> [--apply --confirm-reviewed]` | 按回执回滚 |
+它只读，不写任务数据库，也不把摘要提升为权威来源。输出中的 `next` 是建议，不是自动执行。AI Hero 的 issue 可能配置在 GitHub / GitLab；此时进度看远端 tracker，`xeng status` 只读本地 `.scratch`。
 
-### 约束
+### 原生工作流入口（不属于 xeng）
 
-- 每个 Skill 以整个目录安装（`SKILL.md` + `references/`）。
-- `--apply` 必须同时给 `--confirm-reviewed`。
-- 每次 `--apply` 在 `.x-superplay/skill-kit-receipts/` 写回执。
-- 安装 ≠ Agent 已发现 ≠ 已调用 ≠ 真实项目有效；四层分别留证。
+- AI Hero：`/setup-matt-pocock-skills`（首次；配置 Issue Tracker、triage 标签、domain docs）→ 需求未确认时 `/grill-with-docs`（或 `/grilling`）→ `/to-spec` → `/to-tickets` → `/implement`（内部调用 `/tdd` 与 `/code-review`）。
+- Spec Kit：`/speckit-constitution` → `/speckit-specify` →（`/speckit-clarify`）→ `/speckit-plan` → `/speckit-tasks` →（`/speckit-analyze`、`/speckit-checklist`）→ `/speckit-implement` → `/speckit-converge`。
+- 需求尚未确认与已经确认是两种入口：未确认先质询（AI Hero `/grill-with-docs`，Spec Kit `/speckit-clarify`）；已确认再进入 spec/tickets。`/to-spec` 明确只做综合，不质询。
 
-## 3. 其他工具
+### 恢复不是同一种机制
+
+- **AI Hero**：有 `skills-lock.json`。`upstream restore` 用官方 `skills install --frozen-lockfile` 把缺失或被改动的 Skill 文件恢复到固定 commit；不升级，默认拒绝覆盖本地修改。
+- **Spec Kit**：没有锁恢复，也没有对应的 `upstream restore`。用 Git 恢复项目，或在空的干净目录重新 `specify init`；不要承诺不存在的恢复能力。
+
+## 3. 验证层级
+
+- `FILES_VERIFIED`：官方安装器退出 0，文件、锁、hash 与所选 Agent 目录匹配。
+- `AGENT_DISCOVERY`：Agent 能读取到已安装 Skill。
+- `DOC_FOLLOWED`：会话按已安装 SKILL.md 程序执行。
+- `NATIVE_INVOCATION`：Skill 工具或 `/speckit-*` 被原生调用。
+- `WORKFLOW_VERIFIED`：完整工作流由原生调用执行并留下回执。
+
+`check-prerequisites` 成功不是 `speckit-converge` 成功；文件存在不是 Agent 已加载。
+
+## 4. 其他工具
 
 | 命令 | 作用 |
 |---|---|

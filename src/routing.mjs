@@ -262,7 +262,8 @@ export function composeRoute(input = {}) {
     return {
       id, required, recommended,
       dependencies: byId(SKILLS, id).dependencies ?? [],
-      status: "CANDIDATE", installed: false
+      status: byId(SKILLS, id).status,
+      installed: false
     };
   });
 
@@ -306,4 +307,16 @@ export function stageSkillIds(stageId) {
   const stage = byId(STAGES, stageId);
   if (!stage) throw new Error("Unknown lifecycle stage: " + stageId);
   return uniq([...stage.requiredSkills, ...stage.recommendedSkills]);
+}
+
+// Read-only navigation: which upstream capability covers a stage. This no
+// longer implies a bundled file or an installer.
+export function skillsForStage(plan, stageId) {
+  if (!plan || !Array.isArray(plan.stages)) throw new TypeError("Invalid plan");
+  const stage = plan.stages.find(s => s.id === stageId);
+  if (!stage) throw new Error("Unknown lifecycle stage: " + stageId);
+  const names = uniq((stage.skills ?? []).map(s => s.id));
+  if (!names.length || !names.every(id => SKILL_IDS.includes(id)))
+    throw new Error("Stage has no approved capability mapping");
+  return names;
 }

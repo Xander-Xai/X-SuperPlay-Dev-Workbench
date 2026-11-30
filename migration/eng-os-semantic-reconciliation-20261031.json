@@ -8,6 +8,19 @@
   "observed_head_note": "Recorded for delta audit only; never a live dependency.",
   "destination_repository": "Xander-Xai/X-SuperPlay-Dev-Workbench",
   "governance_reference": "Xander-Xai/AI-Native-Work-Learning-OS",
+  "retired_implementation_paths": [
+    "src/workspace.mjs",
+    "src/starter.mjs",
+    "src/install-contract.mjs",
+    "tools/skill-kit.mjs",
+    "skills/",
+    "test/workspace.test.mjs",
+    "test/starter.test.mjs",
+    "test/install.test.mjs",
+    "test/assemble.test.mjs"
+  ],
+  "retired_at": "2026-11-30",
+  "retirement_note": "These implementation paths were retired in the catalog migration because a mature upstream workflow now owns that capability. The historical entries remain for provenance; the paths are no longer required to exist.",
   "columns": [
     "source_path",
     "source_sha",

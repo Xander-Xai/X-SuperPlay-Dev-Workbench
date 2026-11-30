@@ -44,8 +44,7 @@ export const RUNTIME = Object.freeze({
   name: "x-superplay-dev-workbench",
   version: "0.5.0",
   buildSha: "UNKNOWN_UNTIL_BUILT",
-  cli: "node tools/xeng.mjs",
-  skillCli: "node tools/skill-kit.mjs"
+  cli: "node tools/xeng.mjs"
 });
 
 // Kept for callers that still read the historical source pin.
@@ -779,38 +778,15 @@ export const TIERS = Object.freeze({
 });
 
 // ---------------------------------------------------------------------------
-// Skills: public, self-contained bundles shipped with this repository.
-// Status can only advance with evidence: CANDIDATE -> LOCALLY_VERIFIED ->
-// REAL_PROJECT_VERIFIED -> REUSABLE. Nothing auto-promotes.
-
-export const SKILL_STATUSES = Object.freeze([
-  "CANDIDATE", "LOCALLY_VERIFIED", "REAL_PROJECT_VERIFIED", "REUSABLE"
-]);
-
-const SKILL_TESTS = Object.freeze([
-  "test/install.test.mjs",
-  "node tools/xeng.mjs validate-registry"
-]);
+// Capability map: read-only navigation from a stage to the upstream capability
+// that covers it. It is not a bundled artifact, a lock, or an installer.
 
 const K = (id, name, description, stages, dependencies = []) => ({
   id, name, description, stages,
-  status: "CANDIDATE", installed: false,
-  version: "0.4.0", bundle: "skills/" + id, selfContained: true,
-  owner: OWNER.repository,
-  source: {
-    kind: "SEMANTIC_REWRITE_FROM_FROZEN_SNAPSHOT",
-    repository: PROVENANCE.repository,
-    commit: PROVENANCE.commit,
-    path: "05-skills/" + id + "/SKILL.md"
-  },
-  license: "UNLICENSED-PROPRIETARY",
-  supportedAgents: ["claude-code", "codex", "opencode"],
+  status: "TAXONOMY",
   lifecycle_stage: stages[0],
   prerequisites: [...dependencies],
-  dependencies,
-  installMethod: "node tools/skill-kit.mjs install --target <project> --agent <agent> --skills <ids> (dry-run by default; --apply --confirm-reviewed writes files)",
-  tests: [...SKILL_TESTS],
-  provenance: { repository: PROVENANCE.repository, commit: PROVENANCE.commit, path: "05-skills/" + id + "/SKILL.md" }
+  dependencies
 });
 
 export const SKILLS = Object.freeze([
@@ -857,24 +833,5 @@ export const SKILLS = Object.freeze([
     "把 plan mode、subagent、worktree、写者审者分离与人工 Gate 装配成可执行委派契约",
     ["planning", "implementation", "review"], ["implementation-plan"])
 ]);
-
-export function skillMetadata(skill) {
-  if (!skill || !SKILL_IDS.includes(skill.id)) throw new Error("Unknown skill");
-  return {
-    id: skill.id,
-    version: skill.version,
-    owner: skill.owner,
-    source: { ...skill.source },
-    license: skill.license,
-    supported_agents: [...skill.supportedAgents],
-    lifecycle_stage: skill.lifecycle_stage,
-    stages: [...skill.stages],
-    prerequisites: [...skill.prerequisites],
-    dependencies: [...skill.dependencies],
-    install_method: skill.installMethod,
-    tests: [...skill.tests],
-    status: skill.status
-  };
-}
 
 export const SKILL_IDS = Object.freeze(SKILLS.map(s => s.id));

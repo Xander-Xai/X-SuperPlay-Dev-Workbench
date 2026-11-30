@@ -7,7 +7,6 @@ import {join} from "node:path";
 import {normalizeBaseline,baselineSummary} from "../src/baseline.mjs";
 import {probeProject} from "../tools/project-probe.mjs";
 import {assemble,toManifest,toMarkdown} from "../src/engine.mjs";
-import {makeStarter} from "../src/starter.mjs";
 function fixture(fn){
   const root=mkdtempSync(join(tmpdir(),"workbench-probe-"));
   try{
@@ -63,8 +62,6 @@ test("import normalization rejects mismatched routes and forged SHA",()=>{
   assert.equal(plan.config.baseline.headSha,"b".repeat(40));
   assert.equal(toManifest(plan).baseline.headSha,"b".repeat(40));
   assert.match(toMarkdown(plan),/现有工程只读基线/);
-  assert.equal(makeStarter(plan).tickets[0].baseSha,"b".repeat(40));
-  assert.equal(makeStarter(plan).tickets[0].evidence,"NOT_RUN");
 });
 test("CLI prints JSON by default, does not create output unless explicitly requested",()=>fixture(root=>{
   const cli=spawnSync(process.execPath,["tools/project-probe.mjs","--target",root,"--type","saas"],{

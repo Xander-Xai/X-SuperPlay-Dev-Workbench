@@ -115,14 +115,13 @@ claim CI/consumer acceptance unless separately authorized and evidenced.
 
 ```bash
 node tools/xeng.mjs method skills   # 阅读本文
-node tools/skill-kit.mjs list       # 仅现有已注册 Skills
-node tools/xeng.mjs validate-registry
-node tools/skill-kit.mjs plan --target ../your-project --agent codex --skills code-review
+node tools/xeng.mjs recommend --task feature
+node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent codex
 # --apply --confirm-reviewed 是独立受控安装动作；不要在未经审查时添加
-node tools/xeng.mjs agent-check --target ../your-project --agent codex
+node tools/xeng.mjs status --target ../your-project
 ```
 
-- **当前可用功能**：14 个受管候选 Skills 的元数据与安装机制、项目级 dry-run 与 SHA 回执；既有 Skill 的具体运行路径参见 [docs/SKILL_KIT](../SKILL_KIT.md) 与 [Agent load](../AGENT_SKILL_LOAD.md)。
+- **当前可用功能**：选择并固定安装一个上游工作流、原生进度读取与恢复；旧的受管候选 Skills 与 `skill-kit` 已在 2026-11-30 退役。验证层级见 [Agent load](../AGENT_SKILL_LOAD.md)。
 - **明确未实现**：Code Expert Skill 自动生成器、从自然语言自动注册 Skill、自动跨项目评测/晋级、第三方 Matt Pocock Skills 直接安装和运行证明。以上需另立设计与安全 Gate；文档无法充当执行回执。
 - **License**：仓库仍为 `UNLICENSED-PROPRIETARY`；示例中 `OWNER_TO_DECIDE` 是待定占位，未获得许可证决定前不得发布该示例为正式可再分发 Skill。
 
