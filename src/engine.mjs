@@ -1,7 +1,7 @@
 import {
   PROVENANCE, OWNER, GOVERNANCE, RUNTIME, TYPES, STACKS, AGENTS, ADDONS,
   SKILLS, STAGES, PROFILES, PROFILE_IDS, TASKS, TASK_IDS, TIERS, DEFAULT_STACK,
-  ROUTE_SOPS, ROUTE_SOP_IDS, SKILL_STATUSES
+  ROUTE_SOPS, ROUTE_SOP_IDS
 } from "./catalog.mjs";
 import { normalizeBaseline, baselineSummary } from "./baseline.mjs";
 import { composeRoute, validateRoute, stageSkillIds, tierObligations, profileObligations } from "./routing.mjs";
@@ -217,10 +217,10 @@ export function toManifest(plan) {
       skipped: plan.skipped,
       requiredEvidence: plan.evidence
     },
-    skills: plan.skills.map(x => ({ id: x.id, status: x.status, installed: false, version: x.version })),
+    skills: plan.skills.map(x => ({ id: x.id, status: x.status })),
     commands: {
       init: xengDryRun(plan),
-      installSkills: "node tools/skill-kit.mjs install --target ../" + slug + " --agent " + config.agent + " --skills <stage-skill-ids>"
+      installWorkflow: "node tools/xeng.mjs upstream install --task " + task.id + " --target ../" + slug + " --agent " + config.agent + " --apply --confirm-reviewed"
     }
   };
 }
@@ -278,28 +278,13 @@ export function validateCatalog() {
   }
   if (TASKS.length !== 13) errors.push("task router must contain 13 task types");
 
-  if (new Set(SKILLS.map(x => x.id)).size !== 14) errors.push("skills must contain 14 unique candidates");
+  if (new Set(SKILLS.map(x => x.id)).size !== SKILLS.length) errors.push("duplicate capability ids");
   for (const skill of SKILLS) {
-    if (!skill.stages.every(x => stageSet.has(x))) errors.push("unknown stage in skill " + skill.id);
-    if (!skill.dependencies.every(d => SKILLS.some(k => k.id === d))) errors.push("unknown dependency in skill " + skill.id);
-    if (skill.selfContained !== true) errors.push("skill " + skill.id + " must be self-contained");
-    if (!SKILL_STATUSES.includes(skill.status)) errors.push("invalid skill status " + skill.id);
-    if (skill.owner !== OWNER.repository) errors.push("skill " + skill.id + " has no current owner");
-    if (!skill.source || skill.source.repository !== PROVENANCE.repository ||
-        skill.source.commit !== PROVENANCE.commit || !skill.source.path)
-      errors.push("skill " + skill.id + " has incomplete source metadata");
-    if (skill.license !== "UNLICENSED-PROPRIETARY") errors.push("skill " + skill.id + " license changed without authorization");
-    if (!Array.isArray(skill.supportedAgents) || !skill.supportedAgents.length ||
-        !skill.supportedAgents.every(a => AGENTS.some(x => x.id === a)))
-      errors.push("skill " + skill.id + " lists an unsupported agent");
-    if (!skill.stages.includes(skill.lifecycle_stage)) errors.push("skill " + skill.id + " lifecycle_stage is not in stages");
+    if (!skill.stages.every(x => stageSet.has(x))) errors.push("unknown stage in capability " + skill.id);
+    if (!skill.dependencies.every(d => SKILLS.some(k => k.id === d))) errors.push("unknown dependency in capability " + skill.id);
+    if (!skill.stages.includes(skill.lifecycle_stage)) errors.push("capability " + skill.id + " lifecycle_stage is not in stages");
     if (!Array.isArray(skill.prerequisites) || !skill.prerequisites.every(d => SKILLS.some(k => k.id === d)))
-      errors.push("skill " + skill.id + " has invalid prerequisites");
-    if (typeof skill.installMethod !== "string" || !skill.installMethod.includes("skill-kit.mjs"))
-      errors.push("skill " + skill.id + " has no installation method");
-    if (!Array.isArray(skill.tests) || !skill.tests.length) errors.push("skill " + skill.id + " has no tests");
-    if (skill.status !== "CANDIDATE" && (!Array.isArray(skill.evidence) || !skill.evidence.length))
-      errors.push("skill " + skill.id + " cannot advance without real use evidence");
+      errors.push("capability " + skill.id + " has invalid prerequisites");
   }
   for (const tier of ["A", "B", "C", "D"]) if (!Object.hasOwn(TIERS, tier)) errors.push("missing tier " + tier);
   errors.push(...validatePlaybooks());

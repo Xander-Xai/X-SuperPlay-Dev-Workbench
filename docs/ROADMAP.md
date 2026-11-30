@@ -1,5 +1,13 @@
 # Roadmap · Evidence over Features
 
+## 2026-12-01 Catalog migration (current)
+
+- 删除 `tools/skill-kit.mjs`、`src/install-contract.mjs`、`src/starter.mjs`、`src/workspace.mjs`、`skills/`，以及 `assemble`/`agent-check` CLI 与对应测试。
+- `SKILLS` 从“内置候选 Skill”改为只读能力映射；移除 14 个 Skill 的固定数量断言。
+- 网站移除 Skills 能力库与项目工作区视图，加入与 CLI 同一规则的 Open Source First 选型面板。
+- 新增 `xeng status`：只读 AI Hero / Spec Kit 原生进度，不建任务数据库。
+- 旧内容见 Git 历史；不建立 archive 目录。
+
 ## v0.1 已实现（历史）
 
 - 四路线 / 四种 APP 技术选择；基础 + AI 扩展 Profiles 组合。

@@ -404,6 +404,10 @@ function printResult(result, json, log) {
     if (result.workflow) log("workflow: " + result.workflow);
     if (result.reason) log(result.reason);
     if (result.note) log(result.note);
+    if (result.specialist) {
+      log("specialist: " + result.specialist.id + " · " + result.specialist.status);
+      if (result.specialist.install) log("install: " + result.specialist.install);
+    }
     if (result.doNotInstall) log("do not install: " + result.doNotInstall.join(", "));
   }
 }

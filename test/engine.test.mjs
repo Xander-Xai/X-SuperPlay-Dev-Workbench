@@ -1,19 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {TYPES,STAGES,SKILLS,TASKS,PROFILES,OWNER,PROVENANCE,SOURCE,GOVERNANCE,ROUTE_SOPS,SKILL_STATUSES,skillMetadata} from "../src/catalog.mjs";
+import {TYPES,STAGES,SKILLS,TASKS,PROFILES,OWNER,PROVENANCE,SOURCE,GOVERNANCE,ROUTE_SOPS} from "../src/catalog.mjs";
 import {slugify,normalizeConfig,assemble,xengDryRun,toMarkdown,toManifest,validateCatalog,clampStageIndex} from "../src/engine.mjs";
 import {PLAYBOOKS,playbookById,playbookMarkdown,validatePlaybooks} from "../src/playbooks.mjs";
 import {GIT_WORKFLOW,validateGitWorkflow} from "../src/git-workflow.mjs";
 import {MATURITY_LEVELS,maturityReport} from "../src/maturity.mjs";
 
-test("catalog contains the preserved routes, stages, tasks, profiles and skills",()=>{
+test("catalog contains the preserved routes, stages, tasks, profiles and capability map",()=>{
   assert.equal(Object.keys(TYPES).length,4);
   assert.equal(STAGES.length,11);
   assert.equal(new Set(STAGES.map(s=>s.id)).size,11);
   assert.equal(TASKS.length,13);
   assert.equal(PROFILES.length,17);
-  assert.equal(SKILLS.length,14);
-  assert.ok(SKILLS.every(x=>x.status==="CANDIDATE" && x.installed===false && x.selfContained===true));
+  assert.equal(new Set(SKILLS.map(x=>x.id)).size,SKILLS.length);
+  assert.ok(SKILLS.every(x=>x.status==="TAXONOMY" && !("bundle" in x) && !("installMethod" in x)));
   assert.deepEqual(validateCatalog(),[]);
 });
 test("profile overlay metadata is explicit and does not change base routes",()=>{
@@ -80,7 +80,7 @@ test("manifest separates ownership and does not claim verification or installati
   assert.equal(m.ownership.historicalProvenance.commit,PROVENANCE.commit);
   assert.equal(m.ownership.historicalProvenance.status,"HISTORICAL_PROVENANCE");
   assert.ok(m.route.stages.every(s=>s.state==="NOT_RUN"));
-  assert.ok(m.skills.every(s=>s.status==="CANDIDATE" && !s.installed));
+  assert.ok(m.skills.every(s=>s.status==="TAXONOMY" && !("installed" in s)));
   assert.equal(m.ownership.historicalProvenance.commit,SOURCE.commit);
 });
 test("Markdown outputs the task route and safety caveats",()=>{
@@ -154,19 +154,14 @@ test("route SOPs carry the 2026 platform and compliance gates",()=>{
   assert.match(text("app"),/Data Safety/);
 });
 
-test("skill metadata is complete and status cannot self-promote",()=>{
-  assert.deepEqual(SKILL_STATUSES,["CANDIDATE","LOCALLY_VERIFIED","REAL_PROJECT_VERIFIED","REUSABLE"]);
+test("capability map is navigation only and carries no installer metadata",()=>{
   for(const skill of SKILLS){
-    const meta=skillMetadata(skill);
-    for(const key of ["id","version","owner","source","license","supported_agents","lifecycle_stage","prerequisites","dependencies","install_method","tests","status"])
-      assert.ok(Object.hasOwn(meta,key),"missing "+key+" for "+skill.id);
-    assert.equal(meta.status,"CANDIDATE");
-    assert.equal(meta.license,"UNLICENSED-PROPRIETARY");
-    assert.deepEqual(meta.supported_agents,["claude-code","codex","opencode"]);
-    assert.ok(meta.lifecycle_stage);
-    assert.ok(meta.install_method.includes("skill-kit.mjs"));
-    assert.ok(meta.tests.length>0);
-    assert.equal(skill.evidence,undefined);
+    for(const key of ["id","name","stages","lifecycle_stage","prerequisites","dependencies","status"])
+      assert.ok(Object.hasOwn(skill,key),"missing "+key+" for "+skill.id);
+    assert.equal(skill.status,"TAXONOMY");
+    assert.ok(skill.lifecycle_stage);
+    for(const forbidden of ["bundle","installMethod","tests","owner","license","supportedAgents"])
+      assert.equal(forbidden in skill,false,skill.id+" still has "+forbidden);
   }
 });
 

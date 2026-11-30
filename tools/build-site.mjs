@@ -13,8 +13,8 @@ function buildCommit(){
 export const FILES=[
   "index.html","styles.css",
   "src/app.mjs","src/catalog.mjs","src/routing.mjs","src/engine.mjs",
-  "src/install-contract.mjs","src/starter.mjs","src/baseline.mjs",
-  "src/handoff.mjs","src/workspace.mjs","src/evidence.mjs","src/identity.mjs","src/evidence-identity.mjs",
+  "src/baseline.mjs","src/oss-first.mjs",
+  "src/handoff.mjs","src/evidence.mjs","src/identity.mjs","src/evidence-identity.mjs",
   "src/playbooks.mjs","src/git-workflow.mjs","src/maturity.mjs","src/delivery.mjs","src/collaboration.mjs",
   "src/route-packs.mjs"
 ];
@@ -22,7 +22,7 @@ export async function build(){
   const html=await readFile(resolve(root,"index.html"),"utf8");
   if(!html.includes('src="./src/app.mjs"'))throw Error("Unexpected runtime entrypoint");
   const js=await readFile(resolve(root,"src/app.mjs"),"utf8");
-  for(const spec of ["./install-contract.mjs","./workspace.mjs","./evidence.mjs"])
+  for(const spec of ["./engine.mjs","./oss-first.mjs","./evidence.mjs"])
     if(!js.includes(spec))throw Error("Missing runtime module: "+spec);
   if(/from\s+["']node:/.test(js))throw Error("Browser entrypoint imports a Node API");
   await rm(output,{recursive:true,force:true});

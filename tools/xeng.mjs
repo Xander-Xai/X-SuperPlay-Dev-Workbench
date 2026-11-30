@@ -7,13 +7,12 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
-  TYPES, PROFILES, PROFILE_IDS, STAGES, STAGE_IDS, TASKS, TASK_IDS, TIERS, SKILLS, SKILL_IDS,
+  TYPES, PROFILES, PROFILE_IDS, STAGES, STAGE_IDS, TASKS, TASK_IDS, TIERS, SKILLS,
   PROVENANCE, OWNER, GOVERNANCE, RUNTIME, ROUTE_SOPS
 } from "../src/catalog.mjs";
 import { composeRoute, tierObligations, stageSkillIds } from "../src/routing.mjs";
 import { ROUTE_PACKS, ROUTE_PACK_IDS, ROUTE_PACK_STATUS, routePackFor, stageSkillsFor } from "../src/route-packs.mjs";
 import { validateCatalog } from "../src/engine.mjs";
-import { resolveSkillDependencies } from "../src/install-contract.mjs";
 import { PLAYBOOKS, playbookById, playbookMarkdown } from "../src/playbooks.mjs";
 import { maturityReport, MATURITY_LEVELS } from "../src/maturity.mjs";
 import { GIT_WORKFLOW } from "../src/git-workflow.mjs";
@@ -24,7 +23,6 @@ import {
   SKILL_RELATION_POLICY, LEARNING_PATH, deliveryMatrix, activityById, learningPathTickets,
   SDLC_CROSSWALK
 } from "../src/delivery.mjs";
-import { run as runSkillKit } from "./skill-kit.mjs";
 import { runRecommendCli, runUpstreamCli } from "./oss-install.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -909,28 +907,9 @@ function cmdDoctor(argv) {
 
 function cmdValidateRegistry() {
   const errors = validateCatalog();
-  const warns = [];
-  for (const skill of SKILLS) {
-    const dir = join(ROOT, skill.bundle);
-    if (!isDir(dir)) { errors.push(skill.id + ": missing bundle directory " + skill.bundle); continue; }
-    const skillFile = join(dir, "SKILL.md");
-    if (!isFile(skillFile)) { errors.push(skill.id + ": missing SKILL.md"); continue; }
-    const text = (readText(skillFile) ?? "").replace(/\r\n/g, "\n");
-    if (!text.startsWith("---\n")) errors.push(skill.id + ": SKILL.md must start with frontmatter");
-    if (!text.includes("\nname: " + skill.id + "\n")) errors.push(skill.id + ": frontmatter name mismatch");
-    if (!/\ndescription:\s*\S/.test(text)) errors.push(skill.id + ": missing description");
-    if (!/^\s*self_contained:\s*true\s*$/m.test(text)) errors.push(skill.id + ": must declare self_contained: true");
-    const statusLine = (text.match(/\n\s*status:\s*(\S+)/) ?? [])[1];
-    if (statusLine !== skill.status) errors.push(skill.id + ": frontmatter status does not match catalog");
-    const licenseLine = (text.match(/\nlicense:\s*(\S+)/) ?? [])[1];
-    if (licenseLine !== skill.license) errors.push(skill.id + ": frontmatter license does not match catalog");
-    if (/\]\(\.\.\//.test(text)) errors.push(skill.id + ": bundle contains cross-directory links");
-    for (const dep of skill.dependencies) if (!SKILL_IDS.includes(dep)) errors.push(skill.id + ": unknown dependency " + dep);
-  }
   for (const e of errors) console.log("ERROR: " + e);
-  for (const w of warns) console.log("WARN: " + w);
-  if (errors.length) { console.log("\nvalidate-registry: FAIL (" + errors.length + " errors, " + warns.length + " warnings)"); return 2; }
-  console.log("validate-registry: PASS (" + warns.length + " warnings)");
+  if (errors.length) { console.log("\nvalidate-registry: FAIL (" + errors.length + " errors)"); return 2; }
+  console.log("validate-registry: PASS (catalog only; capability map is navigation)");
   return 0;
 }
 
@@ -1032,142 +1011,6 @@ function targetRepoState(target) {
   };
 }
 
-function parseAssembleFlags(argv) {
-  const opts = { type: "mini-program", task: "feature", tier: "B", mode: "existing", stack: null, addons: [], apply: false, confirmReviewed: false };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === "--apply") { opts.apply = true; continue; }
-    if (a === "--confirm-reviewed") { opts.confirmReviewed = true; continue; }
-    if (!["--target", "--type", "--task", "--tier", "--mode", "--stack", "--addons", "--agent"].includes(a))
-      throw new Error("Unknown option: " + a);
-    if (!argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error("Missing value for " + a);
-    opts[a.slice(2)] = argv[++i];
-  }
-  if (!opts.target) throw new Error("assemble requires --target");
-  if (!opts.agent) throw new Error("assemble requires --agent claude-code|codex|opencode");
-  if (!Object.hasOwn(TYPES, opts.type)) throw new Error("Unknown project type: " + opts.type);
-  if (!TASK_IDS.includes(opts.task)) throw new Error("Unknown task: " + opts.task);
-  if (!Object.hasOwn(TIERS, opts.tier)) throw new Error("Tier must be A|B|C|D");
-  if (!["new", "existing"].includes(opts.mode)) throw new Error("Mode must be new|existing");
-  opts.addons = opts.addons ? String(opts.addons).split(",").map(x => x.trim()).filter(Boolean) : [];
-  return opts;
-}
-
-function cmdAssemble(argv) {
-  const opts = parseAssembleFlags(argv);
-  const target = resolve(opts.target);
-  if (!existsSync(target) || !isDir(target)) throw new Error("Target must be an existing directory: " + target);
-  if (lstatSync(target).isSymbolicLink()) throw new Error("Target must not be a symlink");
-
-  const route = composeRoute({
-    type: opts.type, task: opts.task, tier: opts.tier, mode: opts.mode,
-    stack: opts.stack ?? undefined, addons: opts.addons
-  });
-  const stageSkills = route.stages.map(s => ({
-    stage: s.id, name: s.name, role: s.role,
-    skills: [...stageSkillIds(s.id)]
-  }));
-  const required = [...new Set(route.stages.flatMap(s => STAGES.find(x => x.id === s.id)?.requiredSkills ?? []))];
-  const requested = [...new Set(stageSkills.flatMap(s => s.skills))];
-  const resolved = resolveSkillDependencies(requested.join(","));
-  const plan = runSkillKit(["plan", "--target", target, "--agent", opts.agent, "--skills", resolved.join(",")], { silent: true });
-  const repo = targetRepoState(target);
-  const warnings = [...route.warnings];
-  if (repo.gitRoot && !repo.isGitRoot) warnings.push("Target is inside a Git repo but is not its root");
-  if (!repo.gitRoot) warnings.push("Target is not a Git repository; base SHA is UNKNOWN");
-  warnings.push("Skills are UNLICENSED-PROPRIETARY; confirm target visibility and distribution rights");
-
-  const out = {
-    status: "ASSEMBLY_DRY_RUN",
-    runtime: RUNTIME.name + " " + RUNTIME.version,
-    target: { path: target, ...repo },
-    project: {
-      name: basename(target), type: opts.type, task: route.task.id, tier: route.tier.id,
-      mode: route.mode, stack: route.stack, profiles: route.profiles
-    },
-    route: {
-      stages: stageSkills,
-      skipped: route.skipped.map(s => s.id),
-      sop: { negativeCase: route.routeSop.negativeCase, platformConstraints: route.routeSop.platformConstraints }
-    },
-    skills: {
-      required, resolved,
-      planStatus: plan.status,
-      license: "UNLICENSED-PROPRIETARY",
-      items: plan.skills.map(s => ({ skill: s.skill, path: s.path, conflicts: s.conflicts, alreadyManaged: s.alreadyManaged }))
-    },
-    agent: {
-      id: opts.agent,
-      filesWillInstallTo: plan.directory,
-      runtimeLoad: "NOT_VERIFIED",
-      probeCommand: opts.agent === "opencode"
-        ? "cd <target> && opencode debug skill"
-        : opts.agent === "codex"
-          ? "cd <target> && codex debug prompt-input"
-          : "cd <target> && claude -p \"/<skill> ...\""
-    },
-    next: [
-      "Review the plan and target visibility.",
-      "Re-run with --apply --confirm-reviewed to install files.",
-      "Run: node tools/xeng.mjs agent-check --target <target> --agent " + opts.agent,
-      "Verify the Agent actually discovers the skill before claiming it loaded."
-    ],
-    warnings
-  };
-
-  if (opts.apply) {
-    if (!opts.confirmReviewed) throw new Error("--apply requires --confirm-reviewed after reviewing target visibility and license");
-    const already = plan.skills.filter(s => s.alreadyManaged);
-    if (already.length && already.length !== plan.skills.length)
-      throw new Error("Partial managed install; resolve with skill-kit update before assembling");
-    if (already.length) {
-      out.status = "ALREADY_MANAGED";
-    } else {
-      const install = runSkillKit([
-        "install", "--target", target, "--agent", opts.agent, "--skills", resolved.join(","),
-        "--apply", "--confirm-reviewed"
-      ], { silent: true });
-      out.status = "ASSEMBLY_INSTALLED_NOT_TESTED";
-      out.receipt = install.receipt;
-      out.skills.installed = install.skills;
-    }
-    out.verification = runSkillKit(["verify", "--target", target, "--agent", opts.agent], { silent: true });
-  }
-  console.log(JSON.stringify(out, null, 2));
-  return 0;
-}
-
-function cmdAgentCheck(argv) {
-  const opts = { agent: null, target: null };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (!["--target", "--agent"].includes(a)) throw new Error("Unknown option: " + a);
-    if (!argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error("Missing value for " + a);
-    opts[a.slice(2)] = argv[++i];
-  }
-  if (!opts.target || !opts.agent) throw new Error("agent-check requires --target and --agent");
-  const target = resolve(opts.target);
-  if (!existsSync(target) || !isDir(target)) throw new Error("Target does not exist: " + target);
-  const verify = runSkillKit(["verify", "--target", target, "--agent", opts.agent], { silent: true });
-  const installed = (verify.skills ?? []).length > 0;
-  const filesOk = verify.status === "VERIFIED_UNCHANGED";
-  const out = {
-    status: !installed ? "NOT_INSTALLED" : filesOk ? "FILES_VERIFIED_RUNTIME_NOT_VERIFIED" : "DRIFT_DETECTED",
-    agent: opts.agent,
-    target,
-    skills: verify.skills ?? [],
-    runtimeLoad: "NOT_VERIFIED",
-    probeCommand: opts.agent === "opencode"
-      ? "cd <target> && opencode debug skill"
-      : opts.agent === "codex"
-        ? "cd <target> && codex debug prompt-input"
-        : "cd <target> && claude -p \"/<skill> ...\"",
-    note: "File hashes do not prove the Agent discovered or executed the skill. Record the probe output separately."
-  };
-  console.log(JSON.stringify(out, null, 2));
-  return installed && filesOk ? 0 : 1;
-}
-
 // ---------------------------------------------------------------- method / matrix / delivery / skills-matrix
 
 function methodTemplate() {
@@ -1232,19 +1075,125 @@ function cmdDelivery(argv) {
 function cmdSkillsMatrix(argv) {
   const json = argv.includes("--json");
   const data = {
-    local: SKILLS.map(s => ({ id: s.id, status: s.status, license: s.license, lifecycle_stage: s.lifecycle_stage })),
+    capabilityMap: SKILLS.map(s => ({ id: s.id, status: s.status, license: s.license, lifecycle_stage: s.lifecycle_stage })),
     external: EXTERNAL_SKILLS,
     verificationLayers: SKILL_VERIFICATION_LAYERS,
     policy: SKILL_RELATION_POLICY,
     learningPath: LEARNING_PATH
   };
   if (json) { console.log(JSON.stringify(data, null, 2)); return 0; }
-  console.log("Local candidate skills (all CANDIDATE, UNLICENSED-PROPRIETARY):");
+  console.log("Capability map (navigation only; no bundled files, no installer):");
   for (const s of SKILLS) console.log("  " + s.id.padEnd(22) + s.status + " · " + s.lifecycle_stage);
   console.log("\nExternal candidates (not vendored; user-explicit trigger only):");
   for (const x of EXTERNAL_SKILLS) console.log("  " + x.id.padEnd(28) + x.version.padEnd(10) + x.license + " · " + x.verification);
   console.log("\nVerification layers are separate: " + SKILL_VERIFICATION_LAYERS.join(" → "));
   console.log("Policy: one primary owner per activity; " + SKILL_RELATION_POLICY.note);
+  return 0;
+}
+
+// ---------------------------------------------------------------- native progress
+
+function readMaybe(file) { try { return readFileSync(file, "utf8"); } catch { return null; } }
+
+function parseNativeMarkdown(text) {
+  const title = (text.match(/^#\s+(.+)$/m) ?? [])[1]?.trim() ?? null;
+  const status = (text.match(/^\*\*Status:\*\*\s*(\S+)/m) ?? text.match(/^Status:\s*(\S+)/m) ?? [])[1] ?? null;
+  const done = [...text.matchAll(/^\s*- \[[xX]\]\s*(.+)$/gm)].map(m => m[1].trim());
+  const pending = [...text.matchAll(/^\s*- \[ \]\s*(.+)$/gm)].map(m => m[1].trim());
+  const blockedBy = (text.match(/^\*\*Blocked by:\*\*\s*(.+)$/m) ?? text.match(/^Blocked by:\s*(.+)$/m) ?? [])[1]?.trim() ?? null;
+  return { title, status, done, pending, blockedBy };
+}
+
+function listDirs(dir) {
+  try { return readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort(); }
+  catch { return []; }
+}
+
+function aiHeroProgress(target) {
+  const root = join(target, ".scratch");
+  return listDirs(root)
+    .filter(name => existsSync(join(root, name, "spec.md")) || existsSync(join(root, name, "issues")))
+    .map(name => {
+      const spec = parseNativeMarkdown(readMaybe(join(root, name, "spec.md")) ?? "");
+      const issuesDir = join(root, name, "issues");
+      const issueFiles = (() => { try { return readdirSync(issuesDir).filter(f => f.endsWith(".md")).sort(); } catch { return []; } })();
+      const issues = issueFiles.map(file => ({ file, ...parseNativeMarkdown(readMaybe(join(issuesDir, file)) ?? "") }));
+      const completed = issues.filter(i => i.status === "done" || (i.pending.length === 0 && i.done.length > 0));
+      const pending = issues.filter(i => !completed.includes(i));
+      const blocked = pending.filter(i => {
+        if (!i.blockedBy || /^none/i.test(i.blockedBy)) return false;
+        const id = (i.blockedBy.match(/^(\d+)/) ?? [])[1];
+        return !(id && completed.some(c => c.file.startsWith(id)));
+      });
+      const next = pending.find(i => !blocked.includes(i)) ?? null;
+      return {
+        workflow: "ai-hero", feature: name, goal: spec.title, specStatus: spec.status,
+        done: completed.map(i => ({ file: i.file, title: i.title, items: i.done })),
+        pending: pending.map(i => ({ file: i.file, title: i.title, items: i.pending })),
+        blocked: blocked.map(i => ({ file: i.file, title: i.title, blockedBy: i.blockedBy })),
+        next: next
+          ? { file: next.file, title: next.title }
+          : issues.length
+            ? { file: null, title: "all tickets complete; run code review and human acceptance" }
+            : { file: null, title: "write or import a spec and tickets" }
+      };
+    });
+}
+
+function specKitProgress(target) {
+  const featureJson = readMaybe(join(target, ".specify", "feature.json"));
+  let featureDir = null;
+  if (featureJson) {
+    try { const j = JSON.parse(featureJson); if (j.feature_directory) featureDir = join(target, j.feature_directory); } catch { /* ignore */ }
+  }
+  if (!featureDir) {
+    const dirs = listDirs(join(target, "specs"));
+    if (dirs.length) featureDir = join(target, "specs", dirs.sort().at(-1));
+  }
+  if (!featureDir || !existsSync(featureDir)) return [];
+  const tasksText = readMaybe(join(featureDir, "tasks.md")) ?? "";
+  const tasks = parseNativeMarkdown(tasksText);
+  const spec = parseNativeMarkdown(readMaybe(join(featureDir, "spec.md")) ?? "");
+  const title = (tasksText.match(/^#\s+Tasks:\s*(.+)$/m) ?? [])[1]?.trim() ?? null;
+  return [{
+    workflow: "spec-kit", feature: basename(featureDir), goal: spec.title ?? title,
+    specStatus: spec.status,
+    done: tasks.done.map(x => ({ title: x })),
+    pending: tasks.pending.map(x => ({ title: x })),
+    blocked: [],
+    next: tasks.pending.length ? { title: tasks.pending[0] } : { title: "tasks complete; run /speckit-converge and review" }
+  }];
+}
+
+function cmdStatus(argv) {
+  let target = ".";
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--json") continue;
+    if (argv[i] === "--target") { target = argv[++i]; continue; }
+    throw new Error("Unknown option: " + argv[i]);
+  }
+  const root = resolve(target);
+  if (!existsSync(root) || !isDir(root)) throw new Error("Target does not exist: " + root);
+  const git = targetRepoState(root);
+  const workflows = [...aiHeroProgress(root), ...specKitProgress(root)];
+  const out = { kind: "NATIVE_PROGRESS", target: root, git, workflows };
+  if (argv.includes("--json")) { console.log(JSON.stringify(out, null, 2)); return 0; }
+  console.log("Native progress: " + root);
+  console.log("Git: " + (git.isGitRoot
+    ? "repo · " + (git.clean ? "clean" : "dirty") + " · HEAD " + (git.headSha ?? "UNKNOWN")
+    : "no repo"));
+  if (!workflows.length) {
+    console.log("\nNo native AI Hero or Spec Kit project found. Expected .scratch/<feature>/ or specs/<n>-<feature>/.");
+    return 0;
+  }
+  for (const w of workflows) {
+    console.log("\n[" + w.workflow + "] " + w.feature);
+    if (w.goal) console.log("goal: " + w.goal);
+    console.log("done: " + w.done.length + " · pending: " + w.pending.length + " · blocked: " + w.blocked.length);
+    if (w.pending.length) console.log("pending: " + w.pending.map(p => p.title ?? p.file).slice(0, 5).join(" | "));
+    if (w.blocked.length) console.log("blocked: " + w.blocked.map(b => (b.title ?? b.file) + " (" + b.blockedBy + ")").join(" | "));
+    console.log("next: " + (w.next?.title ?? "none"));
+  }
   return 0;
 }
 
@@ -1267,14 +1216,13 @@ function usage() {
     "  xeng matrix [--json]",
     "  xeng delivery [--json]",
     "  xeng skills-matrix [--json]",
-    "  xeng assemble --target <dir> --type saas --task feature --tier B --agent codex [--stack flutter] [--addons rag,agent] [--apply --confirm-reviewed]",
-    "  xeng agent-check --target <dir> --agent codex",
     "  xeng version",
     "  xeng recommend --task <id> [--scope small|feature|large] [--risk low|medium|high] [--workflow direct|ai-hero|spec-kit|specialist] [--json]",
     "  xeng upstream plan|install|restore|doctor [--task <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
+    "  xeng status --target <dir> [--json]",
     "",
     "Default commands do not use the network. init never overwrites existing files.",
-    "assemble installs bundled CANDIDATE skills only. New work uses recommend and upstream.",
+    "New work uses recommend, upstream install, and status.",
     "upstream install uses the pinned official installer and only after --apply --confirm-reviewed."
   ].join("\n");
 }
@@ -1296,10 +1244,9 @@ export function main(argv = process.argv.slice(2)) {
     case "matrix": return cmdMatrix(rest);
     case "delivery": return cmdDelivery(rest);
     case "skills-matrix": return cmdSkillsMatrix(rest);
-    case "assemble": return cmdAssemble(rest);
-    case "agent-check": return cmdAgentCheck(rest);
     case "recommend": return runRecommendCli(rest);
     case "upstream": return runUpstreamCli(rest);
+    case "status": return cmdStatus(rest);
     case "version": console.log(RUNTIME.name + " " + RUNTIME.version); return 0;
     default: console.error("Unknown command: " + cmd + "\n\n" + usage()); return 2;
   }

@@ -1,6 +1,6 @@
 # X-SuperPlay Dev Workbench
 
-**AI-Native 软件交付工作台。** 从一个真实项目出发，选择项目类型、项目状态与任务类型，组合工程 Profiles 与候选 Skills，得到可执行的十一阶段路线、工作区资产和 Agent 交接。
+**AI-Native 软件交付工作台。** 从一个真实项目出发，选择项目类型、项目状态与任务类型，得到唯一主工作流、十一阶段导航、原生进度读取和必要的工程专项，而不是再建一套研发框架。
 
 本仓库是这套工程运行时的**当前所有者**：生命周期、任务路由、Profiles、Skills、xeng CLI 与证据模型都在这里维护。历史 Engineering OS 已标记为 superseded 并退役，其 GitHub 仓库由所有者决定处置；它只作为来源记录，不再是运行时依赖。
 
@@ -34,7 +34,7 @@ node tools/xeng.mjs upstream install --task feature --target ../your-project --a
 6. 进度写回原生文件：AI Hero 在 `.scratch/<feature>/spec.md` 与 `issues/`，Spec Kit 在 `specs/<n>-<feature>/tasks.md`。下次会话读取这些文件即可知道已完成、未完成、阻塞与下一步，工作台不另建任务数据库。
 7. 文件缺失或换机：`node tools/xeng.mjs upstream restore --target ../your-project --agent claude-code --apply --confirm-reviewed`。
 
-`assemble` 仍保留为本仓候选 Skills 的 LEGACY 安装器；它不是上游安装器，新任务应优先使用上面的官方安装。
+`assemble` 与 `skill-kit` 已随内置 Skills 一起退役；新任务使用上面的 `upstream` 安装，或用 `xeng status` 读取原生进度。
 
 ## 完整开发范式：AI-Native Spec-Driven Harness & Loop Engineering
 
@@ -75,10 +75,8 @@ npm run dev
 
 | 入口 | 作用 |
 |---|---|
-| **项目启动器** | 项目类型 → 新/旧项目 → 任务类型 → Tier / 技术栈 / 扩展 → 生成路线、阶段 Gate、路线 SOP、导出 |
-| **工作流浏览器** | 11 个唯一阶段、4 条路线 SOP 与路线包、13 种任务路由、17 个 Profile、Git 工作流、Agent 编排（只读）、L0–L6 成熟度、A/B/C/D 等级义务 |
-| **Skills 能力库** | 14 个自包含候选 Skill、标准元数据、依赖闭包、按 Agent 生成 dry-run 安装命令 |
-| **项目工作区** | 生成 19 份可审查草案：Manifest、ENGINEERING_PROFILE、Intent、Spec/Tickets、ADR、验证计划、发布清单、Agent 交接、路线 SOP、路线包、Review 记录、实施计划、委派计划、复盘、外部需求简报、PR 模板、Git 工作流、工程 Playbook、完整资产包 |
+| **项目启动器** | 项目类型 → 新/旧项目 → 任务类型 → Tier / 技术栈 / 扩展 → 生成路线、阶段 Gate、路线 SOP；并用与 CLI 相同的规则推荐唯一主工作流 |
+| **工作流浏览器** | 11 个唯一阶段、4 条路线 SOP 与路线包、13 种任务路由、17 个 Profile、Git 工作流、L0–L6 成熟度、A/B/C/D 等级义务 |
 | **工程 Playbook** | 3 份 Profile 附属操作手册：AI 应用日常研发、企业 RAG 从零构建、企业 Agent 从零开发 |
 | **证据与改进** | 证据状态机、本地报告导入（不上传）、阶段摘要与改进闭环 |
 
@@ -91,7 +89,7 @@ npm run dev
 - **微信小程序**：AppID/资质、登录与服务端会话、合法域名、隐私授权、真机、提审与发布；并覆盖 ICP 备案与主体一致、公安备案、付费认证、《隐私保护指引》与实际接口 1:1、`wx.getPrivacySetting` / `wx.requirePrivacyAuthorize`、内容安全 API、TLS 1.2+、分包体积、灰度与注销删除；平台审核和资质不能由本地测试替代。
 - **移动 APP**：在 Flutter / React Native / Android / iOS 中择一，覆盖导航状态、设备权限、安全存储、离线恢复、签名与商店审核；并覆盖 Android API 36 与 16 KB page size、AAB 密钥、Xcode 26 / iOS 26 SDK、隐私清单与 ATT、Data Safety、账号删除、年龄分级与分阶段发布；不同时强制四套技术栈。
 
-路线 SOP 会随方案进入工作区资产包；平台不可替代的环节必须标 `BLOCKED` / `NOT_RUN`，不得用本地测试冒充平台回执。
+路线 SOP 会进入方案导出；平台不可替代的环节必须标 `BLOCKED` / `NOT_RUN`，不得用本地测试冒充平台回执。
 
 ### 路线包：开工前检查、11 阶段流程与 Skill 侧重
 
@@ -100,7 +98,7 @@ npm run dev
 - **开工前检查（PREFLIGHT，不是第 12 阶段）**：主体与资质、备案、隐私与 DPA、账号与密钥、UAT/审核资源，每项有负责人、证据和是否阻塞开工。
 - **11 阶段流程**：每个阶段在该路线下的具体动作、产物与退出标准；阶段 Skill 由 catalog 推导，core 标记表示该路线主用。
 - **平台与合规 Gate**：Gate 文本仍以 `ROUTE_SOPS` 为准，路线包只补阶段、证据与“不能替代什么”。
-- **负例与 Skill 侧重**：必须覆盖的失败场景，以及 14 个候选 Skill 在该路线上的 core / strengthen / reference 划分。
+- **负例与能力侧重**：必须覆盖的失败场景，以及能力导航在该路线上的 core / strengthen / reference 划分（导航，不是安装）。
 
 ```bash
 node tools/xeng.mjs route-pack                 # 列出四条路线
@@ -170,48 +168,20 @@ Git 历史保留旧实现，可自行恢复；不要重新引入 provider 注册
 
 `init` 还会生成建议性的 `docs/git-workflow.md` 与 `.github/pull_request_template.md`：前者覆盖 base SHA、分支、worktree、提交粒度、PR 检查与合并后清理；项目本地规则始终优先。
 
-### 一次装配（组装路线 + 最小 Skills + 目标检查）
+### 上游装配、进度与专项
 
 ~~~bash
-# 预览：不改目标项目
-node tools/xeng.mjs assemble --target ../your-project --type saas --task feature --tier B --agent codex
-
-# 受控安装：必须显式确认已审查
-node tools/xeng.mjs assemble --target ../your-project --type saas --task feature --tier B --agent codex --apply --confirm-reviewed
-
-# 校验已安装文件与回执（不代表 Agent 真的加载了 Skill）
-node tools/xeng.mjs agent-check --target ../your-project --agent codex
+node tools/xeng.mjs recommend --task feature --scope large
+node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent claude-code
+node tools/xeng.mjs upstream install --task feature --target ../your-project --agent claude-code --apply --confirm-reviewed
+node tools/xeng.mjs status --target ../your-project --json
 ~~~
 
-`assemble` 只安装该路线阶段真正需要的 Skill（含依赖闭包），默认 dry-run；目标目录必须是已存在的非符号链接目录。`--apply` 需要 `--confirm-reviewed`，遇到已存在且非受管的文件直接拒绝且不写锁。输出区分：
-
-- `ASSEMBLY_DRY_RUN`：仅预览，零写入。
-- `ASSEMBLY_INSTALLED_NOT_TESTED`：文件已安装且哈希校验通过，**运行时加载未验证**。
-- `ALREADY_MANAGED`：幂等重复安装，未重复改动。
-- `agent-check` 的 `FILES_VERIFIED_RUNTIME_NOT_VERIFIED` 只证明磁盘文件与锁一致；Agent 发现/调用需按 [docs/AGENT_SKILL_LOAD.md](docs/AGENT_SKILL_LOAD.md) 的探针命令单独验证。没有真实 Agent 回执时一律 `NOT_VERIFIED`。
-
-## Skills：自包含 bundle
-
-14 个候选 Skill 均位于 `skills/<id>/`，包含 `SKILL.md`（部分含 `references/`），不再依赖旧仓目录结构。每个 Skill 都带标准化元数据：`id / version / owner / source / license / supported_agents / lifecycle_stage / prerequisites / dependencies / install_method / tests / status`；`SKILL.md` frontmatter 按 agentskills.io 只保留 `name` / `description` / `license`，其余字段放入 `metadata`，catalog 仍是唯一真值源。
-
-状态阶梯为 `CANDIDATE → LOCALLY_VERIFIED → REAL_PROJECT_VERIFIED → REUSABLE`。没有真实使用证据，不会自动晋级；当前全部为 `CANDIDATE`。
-
-~~~bash
-node tools/skill-kit.mjs list
-node tools/skill-kit.mjs plan    --target ../your-project --agent codex --skills verification
-node tools/skill-kit.mjs install --target ../your-project --agent codex --skills verification --apply --confirm-reviewed
-node tools/skill-kit.mjs verify  --target ../your-project
-node tools/skill-kit.mjs update  --target ../your-project
-node tools/skill-kit.mjs uninstall --target ../your-project --apply --confirm-reviewed
-node tools/skill-kit.mjs rollback  --target ../your-project --receipt <receipt.json> --apply --confirm-reviewed
-~~~
-
-- 默认 dry-run；`--apply` 必须搭配 `--confirm-reviewed`。
-- 整包复制，目标已存在文件则拒绝覆盖。
-- 更新/卸载只处理受管且未修改的文件，修改过就拒绝。
-- 锁文件 `.x-superplay/skill-kit.lock.json`（schemaVersion 2，兼容读取 v1）。
-- 每次写入生成 SHA-256 回执，可按回执回滚。
-- 安装文件不等于 Skill 已执行或已验证。
+- `recommend` 与网站使用同一套规则：任务、范围、风险、模式决定 `direct` / `ai-hero` / `spec-kit` / `specialist`；关键词无法唯一识别时返回 BLOCKED，要求澄清而不是猜参数。
+- `upstream install/restore` 只调用固定版本的官方安装器，默认 dry-run；`--apply` 需要 `--confirm-reviewed`。网站不安装、不联网。
+- `status` 只读取原生文件：AI Hero 的 `.scratch/<feature>/spec.md` 与 `issues/*.md`，Spec Kit 的 `specs/<n>-<feature>/tasks.md`，加上 Git 状态。它不建任务数据库，不把摘要当权威来源。
+- 专项代表场景：Docker Compose、Playwright Web 测试、AI/RAG/Agent Eval。优先复用项目已有工具；缺失时给出官方按需安装方式，由你决定是否安装。
+- 验证层级分开：`FILES_VERIFIED`（文件/锁/hash）≠ `AGENT_DISCOVERY` ≠ `DOC_FOLLOWED` ≠ `NATIVE_INVOCATION` ≠ `WORKFLOW_VERIFIED`。
 
 ## 已有工程：只读基线
 
@@ -233,7 +203,7 @@ npm run probe -- --target ../your-project --type saas --output project-baseline.
 
 ## 仓库边界
 
-- 本仓库拥有：生命周期、路由、Profiles、标准摘要、Skills bundle、CLI、证据模型、网站。
+- 本仓库拥有：生命周期导航、路由、Profiles、标准摘要、CLI、证据模型、网站。
 - 产品代码、真实测试回执、客户数据、发布凭证留在各项目仓或受控环境。
 - 不包含私有 SKILL.md 正文、私有治理文档、客户证据、凭证或第三方受限代码。
 - 不提供浏览器端 GitHub Token、远程脚本安装器或自动部署动作。
@@ -268,7 +238,7 @@ npm run probe -- --target ../your-project --type saas --output project-baseline.
 ## 文档
 
 - [架构与所有权](docs/ARCHITECTURE.md)
-- [Agent 编排适配（只读注册表与 PLAN_ONLY 交接）](docs/ORCHESTRATION.md)
+- [Agent 协作模式与人工 Gate](docs/COLLABORATION.md)
 - [方法视图（8/18/11 与交付 Gate）](docs/METHOD.md)
 - [完整开发流程与 Skills 学习体系](docs/learning/START-HERE.md)
 - [18 活动知识指南](docs/learning/FULLSTACK-LIFECYCLE-GUIDE.md)
@@ -293,12 +263,11 @@ npm run probe -- --target ../your-project --type saas --output project-baseline.
 - [路线包：SaaS](docs/routes/saas.md) · [企业自研](docs/routes/enterprise.md) · [微信小程序](docs/routes/mini-program.md) · [移动 APP](docs/routes/app.md)（由 `src/route-packs.mjs` 生成）
 - [CLI 参考](docs/CLI_REFERENCE.md)
 - [部署与 Pages](docs/DEPLOYMENT.md)
-- [Catalog 变更](docs/CATALOG_CHANGES.md)
+- [上游 Skill 与工作流验证](docs/AGENT_SKILL_LOAD.md)
 - [贡献指南](CONTRIBUTING.md)
 - [v0.4 需求](docs/requirements/2026-11-01-v0.4-gap-closure.md)
 - [2026-11 Skill 与流程对抗审计](docs/research/2026-11-01-skill-and-flow-audit.md)
 - [工程成熟度 L0–L6](docs/MATURITY.md)
-- [Skill Kit 契约](docs/SKILL_KIT.md)
 - [演进路线](docs/ROADMAP.md)
 
 ## 许可

@@ -23,10 +23,8 @@
       <nav class="nav" id="nav">
         <button class="nav-item active" data-view="launcher" type="button"><span>◫</span> 项目启动器 <small>01</small></button>
         <button class="nav-item" data-view="workflow" type="button"><span>⌗</span> 工作流浏览器 <small>02</small></button>
-        <button class="nav-item" data-view="skills" type="button"><span>◇</span> Skills 能力库 <small>03</small></button>
-        <button class="nav-item" data-view="workspace" type="button"><span>▤</span> 项目工作区 <small>04</small></button>
-        <button class="nav-item" data-view="playbooks" type="button"><span>☰</span> 工程 Playbook <small>05</small></button>
-        <button class="nav-item" data-view="evidence" type="button"><span>◉</span> 证据与改进 <small>06</small></button>
+        <button class="nav-item" data-view="playbooks" type="button"><span>☰</span> 工程 Playbook <small>03</small></button>
+        <button class="nav-item" data-view="evidence" type="button"><span>◉</span> 证据与改进 <small>04</small></button>
       </nav>
       <div class="side-label side-label-second">OWNERSHIP</div>
       <div class="source-tile">
@@ -105,9 +103,20 @@
             <section class="card export-card">
               <div class="export-heading"><div><strong>工程初始化命令（Workbench 自带 CLI）</strong><p>只读 dry-run 预览；无需私有仓本地克隆。</p></div><span class="code-status">SAFE PREVIEW</span></div>
               <div class="code-bar"><code id="init-command"></code><button id="copy-command" type="button">复制</button></div>
-              <div class="install-preview"><div class="export-heading"><div><strong>项目级 Skills 安装（本地 CLI）</strong><p>Skills 随 Workbench 发布为自包含 bundle，不读取旧仓。</p></div><span class="code-status">DRY RUN</span></div><p class="install-disclaimer"><strong id="selected-install-stage">当前阶段：项目接入</strong> · <span id="selected-install-skills">按需候选：project-discovery</span></p>
-              <div class="code-bar"><code id="install-command"></code><button id="copy-install" type="button">复制</button></div><p class="install-disclaimer">此命令只校验 bundle 内容与目标冲突，不写入文件。确认目标仓库可见性与权限后，手动添加 --apply --confirm-reviewed 才执行复制；安装后仍需在真实项目验证。</p></div>
-              <div class="export-row"><span id="export-state">编辑配置后生成最新方案。</span><div class="export-buttons"><button class="outline-button" id="download-starter" type="button">↓ Spec / Tickets 草案</button><button class="outline-button" id="download-json" type="button">↓ JSON Manifest</button><button class="outline-button" id="download-md" type="button">↓ Markdown 方案</button></div></div>
+              <div class="install-preview">
+                <div class="export-heading"><div><strong>Open Source First 选型（与 CLI 同一规则）</strong><p>描述目标或选择任务；推荐来自 src/oss-first.mjs，网站与 CLI 共用同一套规则。</p></div><span class="code-status">READ ONLY</span></div>
+                <div class="form-field"><label for="oss-text">自然语言目标（可选）</label><textarea id="oss-text" rows="2" placeholder="例如：给现有项目加登录功能；做 Docker Compose 部署"></textarea></div>
+                <div class="skill-toolbar">
+                  <div class="form-field inline"><label for="oss-task">任务类型</label><select id="oss-task"></select></div>
+                  <div class="form-field inline"><label for="oss-scope">范围</label><select id="oss-scope"><option value="">未指定</option><option value="small">small</option><option value="feature">feature</option><option value="large">large</option></select></div>
+                  <div class="form-field inline"><label for="oss-risk">风险</label><select id="oss-risk"><option value="">未指定</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></div>
+                  <button class="outline-button" id="oss-recommend" type="button">推荐主工作流</button>
+                </div>
+                <div id="oss-result" class="oss-result" aria-live="polite"></div>
+                <div class="code-bar"><code id="oss-command"></code><button id="copy-oss" type="button">复制</button></div>
+                <p class="install-disclaimer">关键词无法准确识别时会返回 BLOCKED 并提示澄清，不猜测参数。安装只在你显式运行 CLI 时发生。</p>
+              </div>
+              <div class="export-row"><span id="export-state">编辑配置后生成最新方案。</span><div class="export-buttons"><button class="outline-button" id="download-json" type="button">↓ JSON Manifest</button><button class="outline-button" id="download-md" type="button">↓ Markdown 方案</button></div></div>
             </section>
           </div>
         </section>
@@ -130,36 +139,9 @@
           </div>
         </section>
 
-        <!-- 03 · SKILL CENTER -->
-        <section class="view" id="view-skills">
-          <div class="plain-hero"><span class="index">03 / SKILL CENTER</span><h1>Skills 能力库</h1><p>14 项自包含候选 Skill，按工程阶段使用最小必要技能。无远程一键安装，无 Skill 执行。</p></div>
-          <div class="content-inner">
-            <div class="search-row"><input id="skill-search" aria-label="搜索 Skills" placeholder="搜索 Skill 名称、用途或阶段..." /><span>14 CANDIDATES</span></div>
-            <div class="skill-toolbar">
-              <div class="form-field inline"><label for="skill-agent">目标 Agent</label><select id="skill-agent"></select></div>
-              <button class="outline-button" id="skill-install-preview" type="button">生成安装预览命令</button>
-            </div>
-            <div class="code-bar"><code id="skill-install-command">选择 Skill 后生成 dry-run 安装命令</code><button id="copy-skill-install" type="button">复制</button></div>
-            <div class="skills-grid" id="skills-grid"></div>
-            <div class="info-panel"><strong>安装与供应链边界</strong><p>每个 Skill 是一个自包含目录（SKILL.md + references/），安装时整包复制。目标位置已有文件时拒绝覆盖；卸载与更新只处理未修改的受管文件，并写入 SHA-256 回执。</p></div>
-          </div>
-        </section>
-
-        <!-- 04 · PROJECT WORKSPACE -->
-        <section class="view" id="view-workspace">
-          <div class="plain-hero"><span class="index">04 / PROJECT WORKSPACE</span><h1>项目工作区资产</h1><p>根据当前方案生成 19 份可审查的工作区草案：清单、工程 Profile、Intent、Spec/Tickets、ADR、验证计划、发布清单、Agent 交接、委派计划、路线 SOP、路线包、Review 记录、实施计划、复盘、外部需求简报、PR 模板、Git 工作流、工程 Playbook 与完整资产包。</p></div>
-          <div class="content-inner">
-            <div class="workspace-layout">
-              <div class="file-list" id="workspace-files"></div>
-              <section class="card workspace-preview"><div class="card-title"><strong id="workspace-file-name">选择文件</strong><span>PREVIEW</span></div><pre id="workspace-preview">从左侧选择一份工作区文件。</pre><div class="export-row"><span>生成内容默认为草案，不代表已执行。所有文件共享同一 project_id 与 base_sha。</span><div class="export-buttons"><button class="outline-button" id="download-workspace-file" type="button">↓ 下载当前文件</button><button class="outline-button" id="download-bundle" type="button">↓ 完整资产包 (JSON)</button></div></div></section>
-            </div>
-            <div class="info-panel"><strong>工作区不等于已安装</strong><p>这些文件是供项目仓库审查后提交的草案。它们不会自动写入磁盘，也不会把任何证据提升为 VERIFIED。</p></div>
-          </div>
-        </section>
-
-        <!-- 05 · ENGINEERING PLAYBOOKS -->
+        <!-- 03 · ENGINEERING PLAYBOOKS -->
         <section class="view" id="view-playbooks">
-          <div class="plain-hero"><span class="index">05 / ENGINEERING PLAYBOOKS</span><h1>工程 Playbook</h1><p>三份 Profile 附属操作手册：AI 应用日常研发、企业 RAG 从零构建、企业 Agent 从零开发。它们复用 11 阶段，不新增生命周期。</p></div>
+          <div class="plain-hero"><span class="index">03 / ENGINEERING PLAYBOOKS</span><h1>工程 Playbook</h1><p>三份 Profile 附属操作手册：AI 应用日常研发、企业 RAG 从零构建、企业 Agent 从零开发。它们复用 11 阶段，不新增生命周期。</p></div>
           <div class="content-inner">
             <div class="tabs" id="playbook-tabs" role="tablist">
               <button class="tab active" data-playbook="ai-application" type="button" role="tab">AI 应用日常</button>
@@ -170,9 +152,9 @@
           </div>
         </section>
 
-        <!-- 06 · EVIDENCE & IMPROVEMENT -->
+        <!-- 04 · EVIDENCE & IMPROVEMENT -->
         <section class="view" id="view-evidence">
-          <div class="plain-hero"><span class="index">06 / EVIDENCE &amp; IMPROVEMENT</span><h1>证据与改进</h1><p>把“文档准备好”和“真实系统已验证”区分开。导入的本地报告默认 IMPORTED_NOT_TRUSTED，不会自动升级任何阶段。</p></div>
+          <div class="plain-hero"><span class="index">04 / EVIDENCE &amp; IMPROVEMENT</span><h1>证据与改进</h1><p>把“文档准备好”和“真实系统已验证”区分开。导入的本地报告默认 IMPORTED_NOT_TRUSTED，不会自动升级任何阶段。</p></div>
           <div class="content-inner" id="evidence-body"></div>
         </section>
       </main>

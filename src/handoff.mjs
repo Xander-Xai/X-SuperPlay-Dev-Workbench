@@ -1,4 +1,4 @@
-import {skillsForStage} from "./install-contract.mjs";
+import {skillsForStage} from "./routing.mjs";
 import {projectIdentity,identityBlock} from "./identity.mjs";
 function normalize(s,max=2500){return String(s??"").replace(/\u0000/g,"").trim().slice(0,max);}
 export function stageHandoff(plan,stageId){

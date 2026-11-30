@@ -52,9 +52,9 @@ Full-stack demonstration → independent review → authorized merge/release →
 | 范式步骤 | 现有权威模块 | 用法 / 输出 | 现状 |
 |---|---|---|---|
 | 需求分流与判断 | `src/catalog.mjs`, `src/routing.mjs`, `docs/PLAYBOOK.md` | 选择 SaaS / enterprise / mini-program / mobile、new/existing、task、Tier、AI/RAG/Agent | 已有 |
-| Discovery、Spec、AC | `skills/project-discovery`, `skills/specification`, `src/starter.mjs` | Scope / Non-goals、Given–When–Then、权限负例及证据计划 | 候选 Skill / 草案 |
-| Tracer Tickets / 架构 | `skills/implementation-plan`, `skills/architecture`, `src/workspace.mjs` | 每张卡竖切 UI→API→data、blocked_by、验证/预算/回退 | 有草案生成 |
-| Skills 选择与安装 | `src/install-contract.mjs`, `tools/skill-kit.mjs`, `docs/SKILL_KIT.md` | 阶段路由、依赖闭包、dry-run、受控安装、锁/回滚 | 已有；14 个自有候选 Skill |
+| Discovery、Spec、AC | AI Hero `/grill-with-docs`、`/to-spec`；Spec Kit `/speckit-specify` | Scope / Non-goals、Given–When–Then、权限负例及证据计划 | 上游原生 Spec / AC |
+| Tracer Tickets / 架构 | AI Hero `/to-tickets`；Spec Kit `/speckit-plan`、`/speckit-tasks` | 每张卡竖切 UI→API→data、blocked_by、验证/预算/回退 | 上游原生 Tickets / Tasks |
+| Skills 选择与安装 | `src/oss-first.mjs`, `tools/oss-install.mjs`, `xeng upstream` | 阶段路由、固定版本、dry-run、受控安装、锁/恢复 | 已有；不再内置候选 Skill |
 | Harness 预备 | `tools/project-probe.mjs`, `src/handoff.mjs`, `docs/AGENT_SKILL_LOAD.md` | HEAD/dirty、指令、最小上下文、工具/权限、真实测试命令 | 部分实现；无独立 Harness 守护进程 |
 | Bounded Loop | `src/handoff.mjs`, `src/workspace.mjs`, `docs/PLAYBOOK.md` | 单任务、每假设最多两次无增量修复、双轴审查、STOP | 文档/模板约束；无自动 Loop Runner |
 | 验证与证据身份 | `src/evidence.mjs`, `src/evidence-identity.mjs` | VERIFIED/UNKNOWN 等严格区分、项目/构建身份 | 模型已实现；未接入全部真实 CI/发布链 |

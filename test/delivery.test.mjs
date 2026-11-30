@@ -11,8 +11,6 @@ import {
   EXTERNAL_SKILLS,SKILL_VERIFICATION_LAYERS,SKILL_RELATION_POLICY,LEARNING_PATH,SDLC_CROSSWALK,
   validateDelivery,deliveryMatrix,activityById,activitiesForStage,macroStageFor,canAdvanceDelivery,learningPathTickets
 } from "../src/delivery.mjs";
-import {assemble} from "../src/engine.mjs";
-import {makeStarter} from "../src/starter.mjs";
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const cli=(...args)=>spawnSync(process.execPath,["tools/xeng.mjs",...args],{cwd:ROOT,encoding:"utf8"});
@@ -95,24 +93,6 @@ test("ticket contract defines every required harness field",()=>{
   for(const f of ["ticket_id","spec_id","base_sha","accepted_AC","blocked_by","allowed_files","allowed_commands","forbidden_actions","negative_tests","iteration_budget","time_budget","external_cost_budget","stop_conditions","rollback","evidence_paths","reviewer"])
     assert.ok(TICKET_CONTRACT_FIELDS.includes(f),f);
   assert.equal(TICKET_CONTRACT_STATUS.status,"CONTRACT_DEFINED_NOT_RUNTIME_ENFORCED");
-});
-
-test("generated tickets carry the harness contract without claiming execution",()=>{
-  const tickets=makeStarter(assemble({type:"saas",name:"Demo"})).tickets;
-  for(const t of tickets){
-    // Every declared contract field must exist on the generated ticket.
-    for(const field of TICKET_CONTRACT_FIELDS) assert.ok(field in t,t.id+" missing "+field);
-    assert.equal(t.ticket_id,t.id);
-    assert.ok(t.spec_id.endsWith("-spec"));
-    assert.equal(t.accepted_AC,"PENDING_OWNER_CONFIRMATION");
-    assert.ok(Array.isArray(t.allowed_files)&&Array.isArray(t.allowed_commands));
-    assert.ok(Array.isArray(t.negative_tests)&&t.negative_tests.length>0);
-    assert.equal(t.time_budget,"UNSET_MINUTES");
-    assert.equal(t.external_cost_budget,"UNSET");
-    assert.equal(t.rollback,"UNSET_REQUIRES_OWNER");
-    assert.equal(t.reviewer,"UNASSIGNED");
-    assert.equal(t.evidence,"NOT_RUN");
-  }
 });
 
 test("learning path converts to concrete unexecuted ticket stubs",()=>{
