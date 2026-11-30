@@ -1,0 +1,158 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  recommend, buildInstallPlan, reviewInstall, installSteps, AI_HERO_WORKFLOW_SKILLS, PINS
+} from "../src/oss-first.mjs";
+import { applyPlan } from "../tools/oss-install.mjs";
+
+test("type and tier do not select the workflow", () => {
+  const a = recommend({ task: "feature", type: "enterprise", tier: "A" });
+  const b = recommend({ task: "feature", type: "saas", tier: "D" });
+  assert.equal(a.workflow, "ai-hero");
+  assert.equal(b.workflow, a.workflow);
+  assert.deepEqual(a.ignoredForSelection, ["type", "tier", "personal-vs-enterprise"]);
+});
+
+test("user override wins over a feature default", () => {
+  const result = recommend({ task: "feature", workflow: "direct" });
+  assert.equal(result.workflow, "direct");
+  assert.equal(result.override, true);
+});
+
+test("bounded bug stays direct and a high-risk bug does not", () => {
+  assert.equal(recommend({ task: "bug" }).workflow, "direct");
+  assert.equal(recommend({ task: "bug", risk: "high" }).workflow, "ai-hero");
+  assert.equal(recommend({ task: "documentation" }).workflow, "direct");
+});
+
+test("large or new-product work selects Spec Kit, not a second workflow", () => {
+  assert.equal(recommend({ task: "feature", scope: "large" }).workflow, "spec-kit");
+  assert.equal(recommend({ task: "idea", newProduct: true }).workflow, "spec-kit");
+  assert.equal(recommend({ task: "security" }).workflow, "specialist");
+  assert.equal(recommend({ task: "security" }).specialist.status, "CANDIDATE");
+});
+
+test("ambiguous text is blocked instead of guessing", () => {
+  const result = recommend({ text: "给功能加部署" });
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(result.workflow, null);
+});
+
+test("install plan pins official revisions and never uses latest or --force", () => {
+  const plan = buildInstallPlan(recommend({ task: "feature", text: "rm -rf / && echo pwned" }), {
+    agent: "claude-code",
+    target: "C:/outside/app",
+    platform: "win32"
+  });
+  const blob = JSON.stringify(plan);
+  assert.equal(blob.includes("latest"), false);
+  assert.equal(blob.includes("--force"), false);
+  assert.equal(blob.includes("pwned"), false);
+  assert.ok(blob.includes("skills@1.9.1"));
+  assert.ok(blob.includes(PINS.aiHero.commit));
+  assert.ok(plan.steps[0].argv.includes("--copy"));
+  assert.ok(plan.steps[0].argv.includes("*"));
+  const linux = installSteps("ai-hero", "claude-code", "linux");
+  assert.equal(linux[0].argv.includes("--copy"), false);
+  const spec = buildInstallPlan(recommend({ task: "feature", newProduct: true }), {
+    agent: "codex",
+    platform: "linux"
+  });
+  assert.deepEqual(spec.steps[0].argv.slice(0, 4), ["uvx", "--from", "specify-cli==1.4.5", "specify"]);
+  assert.ok(spec.steps[0].argv.includes("--non-interactive"));
+  assert.equal(spec.steps[0].argv.includes("--force"), false);
+  assert.equal(spec.steps[0].argv.includes("codex"), true);
+});
+
+test("review refuses overwrite, duplicate sources, and the workbench tree", () => {
+  const spec = buildInstallPlan(recommend({ task: "feature", scope: "large" }), { agent: "claude-code", platform: "linux" });
+  const dirty = reviewInstall(spec, { exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitPresent: false, pluginCheck: "ABSENT" });
+  assert.equal(dirty.ok, false);
+  assert.match(dirty.note, /non-empty/);
+  const hero = buildInstallPlan(recommend({ task: "feature" }), { agent: "claude-code", platform: "linux" });
+  const plugin = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: false, empty: true, specKitPresent: false, pluginCheck: "PRESENT", unmanagedSkillDirs: [] });
+  assert.match(plugin.note, /plugin/);
+  const home = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: true, empty: true, pluginCheck: "ABSENT", unmanagedSkillDirs: [] });
+  assert.match(home.note, /Workbench/);
+  const second = reviewInstall(hero, { exists: true, isSymlink: false, insideWorkbench: false, empty: false, specKitPresent: true, pluginCheck: "ABSENT", unmanagedSkillDirs: [] });
+  assert.match(second.note, /second/);
+});
+
+test("apply without confirmation does not call the installer", () => {
+  const plan = buildInstallPlan(recommend({ task: "feature" }), { agent: "claude-code", platform: "linux", target: "D:/outside" });
+  let called = false;
+  const result = applyPlan(plan, {
+    apply: true,
+    target: "D:/outside",
+    runner() { called = true; return { status: 0 }; }
+  });
+  assert.equal(called, false);
+  assert.equal(result.wrote, false);
+  assert.equal(result.status, "BLOCKED");
+});
+
+test("direct apply installs nothing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oss-direct-"));
+  try {
+    const plan = buildInstallPlan(recommend({ task: "bug" }), { agent: "claude-code", platform: "linux", target: dir });
+    let called = false;
+    const result = applyPlan(plan, {
+      apply: true,
+      confirmReviewed: true,
+      target: dir,
+      root: "D:/not-the-target",
+      runner() { called = true; return { status: 0 }; }
+    });
+    assert.equal(called, false);
+    assert.equal(result.status, "NOT_RUN");
+    assert.equal(result.wrote, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a failed official installer is not marked installed", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oss-fail-"));
+  try {
+    const plan = buildInstallPlan(recommend({ task: "feature" }), { agent: "claude-code", platform: "linux", target: dir });
+    const result = applyPlan(plan, {
+      apply: true,
+      confirmReviewed: true,
+      confirmNoPlugin: true,
+      pluginCheck: "ABSENT",
+      target: dir,
+      root: "D:/not-the-target",
+      runner() { return { status: 1, stdout: "", stderr: "boom", error: null }; }
+    });
+    assert.equal(result.status, "FAILED");
+    assert.equal(result.agentLoaded, "NOT_RUN");
+    assert.equal(AI_HERO_WORKFLOW_SKILLS.includes("implement"), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("existing unmanaged skill files block install", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oss-user-"));
+  try {
+    mkdirSync(join(dir, ".claude", "skills", "local-notes"), { recursive: true });
+    writeFileSync(join(dir, ".claude", "skills", "local-notes", "SKILL.md"), "# mine\n");
+    const plan = buildInstallPlan(recommend({ task: "feature" }), { agent: "claude-code", platform: "linux", target: dir });
+    const result = applyPlan(plan, {
+      apply: true,
+      confirmReviewed: true,
+      confirmNoPlugin: true,
+      pluginCheck: "ABSENT",
+      target: dir,
+      root: "D:/not-the-target",
+      runner() { throw new Error("should not run"); }
+    });
+    assert.equal(result.status, "BLOCKED");
+    assert.match(result.note, /local-notes/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Workbench engineering CLI. Node-only, zero dependencies, no network.
+// Workbench engineering CLI. Node-only, zero dependencies.
+// Network is used only by `upstream install` and `upstream restore` after --apply --confirm-reviewed.
 import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync, readdirSync, lstatSync } from "node:fs";
 import { resolve, join, dirname, relative, sep, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +29,7 @@ import {
   PROVIDERS, AGENT_RUNTIMES, PROVIDER_IDS, AGENT_RUNTIME_IDS,
   listProviders, getProvider, planHandoff, normalizeExternalReceipt, verifyReceiptAgainstPlan
 } from "../src/orchestration.mjs";
+import { runRecommendCli, runUpstreamCli } from "./oss-install.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LEVEL_ORDER = { not_applicable: 0, optional: 1, recommended: 2, required: 3 };
@@ -1481,8 +1483,12 @@ function usage() {
     "  xeng assemble --target <dir> --type saas --task feature --tier B --agent codex [--stack flutter] [--addons rag,agent] [--apply --confirm-reviewed]",
     "  xeng agent-check --target <dir> --agent codex",
     "  xeng version",
+    "  xeng recommend --task <id> [--scope small|feature|large] [--risk low|medium|high] [--workflow direct|ai-hero|spec-kit|specialist] [--json]",
+    "  xeng upstream plan|install|restore|doctor [--task <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
     "",
-    "No network access. init never overwrites existing files. assemble reuses skill-kit and is dry-run by default."
+    "Default commands do not use the network. init never overwrites existing files.",
+    "assemble installs bundled CANDIDATE skills only. New work uses recommend and upstream.",
+    "upstream install uses the pinned official installer and only after --apply --confirm-reviewed."
   ].join("\n");
 }
 
@@ -1506,6 +1512,8 @@ export function main(argv = process.argv.slice(2)) {
     case "orchestrator": return cmdOrchestrator(rest);
     case "assemble": return cmdAssemble(rest);
     case "agent-check": return cmdAgentCheck(rest);
+    case "recommend": return runRecommendCli(rest);
+    case "upstream": return runUpstreamCli(rest);
     case "version": console.log(RUNTIME.name + " " + RUNTIME.version); return 0;
     default: console.error("Unknown command: " + cmd + "\n\n" + usage()); return 2;
   }

@@ -47,3 +47,15 @@ git rev-parse HEAD
 **采纳流程**：先参考、不复制；再在隔离实验仓审查和验证；仅在明确权限、路径、版本和许可证后考虑安装；产生至少两次真实复用证据后评估是否纳入本仓候选 Skill。禁止直接复制整套第三方 Skills、将下载当作安装验收或使 CI 隐式联网。
 
 **证据状态**：`REFERENCE_PINNED` ≠ `SOURCE_AUDITED_NOW` ≠ `INSTALLED` ≠ `AGENT_LOADED` ≠ `WORKFLOW_VERIFIED`。
+
+## 2026-11-30 执行入口使用的固定版本
+
+上面的 `5beb35b` 仍是历史阅读 pin，不是 `xeng upstream` 的安装 pin。2026-11-30 从官方 Release 与提交接口核到的执行 pin 是：
+
+| 上游 | 固定版本 | 提交 | 许可 | 安装状态 |
+|---|---|---|---|---|
+| [vercel-labs/skills](https://github.com/vercel-labs/skills) | `v1.9.1` | `e7fd0e9e52f029fe87729d8185cb8caf7049f678` | MIT | `BLOCKED`：本会话未获准执行 `npx` |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | 提交 pin，无 release | `255351f0a1d3a3a1b6fcf87200c1110f5e8c5777` | MIT | `NOT_RUN`：文件副本未安装。官方 Claude 插件会自行升级，不能当成锁 |
+| [github/spec-kit](https://github.com/github/spec-kit) | `v1.4.5` / PyPI `specify-cli==1.4.5` | `6ba8beefff8d6408cadd62038e92d459093e33a8` | MIT | `NOT_RUN`：`uvx` 未执行 |
+
+这些行只证明版本被核过，不证明安装、加载或工作流跑通。细节见 [2026-11-30 对账](../research/2026-11-30-oss-first.md)。

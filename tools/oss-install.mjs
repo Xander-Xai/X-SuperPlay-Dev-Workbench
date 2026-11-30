@@ -1,0 +1,366 @@
+#!/usr/bin/env node
+// Local official-installer adapter. The public site never imports this file.
+import { spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import { AI_HERO_WORKFLOW_SKILLS, AGENTS, PINS, buildInstallPlan, lockEntries, recommend, restoreSteps, reviewInstall } from "../src/oss-first.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+function redact(text) {
+  return String(text ?? "")
+    .replace(/github_pat_[A-Za-z0-9_]+/g, "[REDACTED]")
+    .replace(/ghp_[A-Za-z0-9]+/g, "[REDACTED]")
+    .replace(/sk-[A-Za-z0-9]+/g, "[REDACTED]")
+    .slice(0, 8000);
+}
+
+export function readLock(target) {
+  const file = join(target, PINS.skillsCli.lockfile);
+  if (!existsSync(file)) return null;
+  try {
+    const stat = lstatSync(file);
+    if (stat.isSymbolicLink() || !stat.isFile()) return { invalid: true };
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return { invalid: true };
+  }
+}
+
+export function snapshotTarget(target, root = ROOT, pluginCheck = "NOT_RUN") {
+  const resolved = resolve(target);
+  let isSymlink = false;
+  let exists = false;
+  try {
+    const stat = lstatSync(resolved);
+    isSymlink = stat.isSymbolicLink();
+    exists = stat.isDirectory();
+  } catch { /* missing */ }
+  const rootReal = resolve(root);
+  const insideWorkbench = exists && !isSymlink && (resolved === rootReal || resolved.startsWith(rootReal + sep));
+  let names = [];
+  if (exists && !isSymlink) {
+    try { names = readdirSync(resolved); } catch { names = []; }
+  }
+  const empty = exists && names.length === 0;
+  const lock = exists && !isSymlink ? readLock(resolved) : null;
+  const entries = lock && !lock.invalid ? lockEntries(lock) : [];
+  const hero = entries.filter(e => e.source === PINS.aiHero.repo || e.source.endsWith("mattpocock/skills"));
+  const agentDir = exists && !isSymlink ? join(resolved, ".claude", "skills") : "";
+  let onDisk = [];
+  if (agentDir && existsSync(agentDir)) {
+    try { onDisk = readdirSync(agentDir); } catch { onDisk = []; }
+  }
+  const lockedNames = new Set(entries.map(e => e.name));
+  const unmanagedSkillDirs = onDisk.filter(name => !lockedNames.has(name));
+  const pinnedSkillsPresent = AI_HERO_WORKFLOW_SKILLS.every(name => existsSync(join(resolved, ".claude", "skills", name, "SKILL.md")) || existsSync(join(resolved, ".agents", "skills", name, "SKILL.md")));
+  return {
+    exists: exists && !isSymlink,
+    isSymlink,
+    insideWorkbench,
+    empty,
+    specKitPresent: names.includes(".specify"),
+    hasAiHeroLock: hero.length > 0,
+    aiHeroCommitMatches: hero.length > 0 && hero.every(e => e.commit === PINS.aiHero.commit),
+    pinnedSkillsPresent,
+    unmanagedSkillDirs,
+    pluginCheck,
+    lockInvalid: !!(lock && lock.invalid)
+  };
+}
+
+function commandFor(argv, platform) {
+  const [bin, ...args] = argv;
+  if (platform === "win32" && bin === "npx") return { file: "npx.cmd", args, shell: false };
+  if (platform === "win32" && bin === "uvx") return { file: "uvx.exe", args, shell: false };
+  return { file: bin, args, shell: false };
+}
+
+export function defaultRunner(step, target, platform = process.platform) {
+  const cmd = commandFor(step.argv, platform);
+  const result = spawnSync(cmd.file, cmd.args, {
+    cwd: target,
+    encoding: "utf8",
+    shell: false,
+    timeout: 180000,
+    windowsHide: true,
+    env: { ...process.env, DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1" }
+  });
+  return {
+    status: result.error ? 127 : result.status,
+    error: result.error ? result.error.code || result.error.message : null,
+    stdout: redact(result.stdout),
+    stderr: redact(result.stderr)
+  };
+}
+
+function detectPlugin(runner) {
+  const result = runner({ id: "plugin-list", argv: ["claude", "plugin", "list"] }, process.cwd(), process.platform);
+  if (result.error === "ENOENT" || result.status === 127) return "NOT_RUN";
+  const text = (result.stdout || "") + (result.stderr || "");
+  if (/mattpocock-skills/.test(text)) return "PRESENT";
+  if (result.status === 0) return "ABSENT";
+  return "NOT_RUN";
+}
+
+function skillFilesOk(target) {
+  return AI_HERO_WORKFLOW_SKILLS.every(name =>
+    existsSync(join(target, ".claude", "skills", name, "SKILL.md")) ||
+    existsSync(join(target, ".agents", "skills", name, "SKILL.md")));
+}
+
+function specKitFilesOk(target) {
+  return existsSync(join(target, ".specify")) || readdirSync(target).some(name => name.startsWith(".specify") || name === "specs");
+}
+
+export function applyPlan(plan, options = {}) {
+  const target = resolve(options.target || plan.target);
+  const platform = options.platform || process.platform;
+  const runner = options.runner || defaultRunner;
+  if (!options.apply) {
+    return { status: "CANDIDATE", runtime: "NOT_RUN", note: "dry-run; pass --apply --confirm-reviewed to call the official installer", wrote: false };
+  }
+  if (!options.confirmReviewed) {
+    return { status: "BLOCKED", runtime: "NOT_RUN", note: "--apply requires --confirm-reviewed", wrote: false };
+  }
+  if (options.global) {
+    return { status: "BLOCKED", runtime: "NOT_RUN", note: "global install is not offered; the Claude plugin auto-updates and is not a lock", wrote: false };
+  }
+  const pluginCheck = plan.workflow === "ai-hero" && !options.pluginCheck
+    ? detectPlugin(runner)
+    : (options.pluginCheck || "NOT_RUN");
+  const snapshot = options.snapshot || snapshotTarget(target, options.root || ROOT, pluginCheck);
+  if (snapshot.lockInvalid) return { status: "BLOCKED", runtime: "NOT_RUN", note: "skills-lock.json is unreadable; refusing to overwrite it", wrote: false };
+  const review = reviewInstall(plan, snapshot, options);
+  if (!review.ok) return { status: review.status, runtime: "NOT_RUN", note: review.note, wrote: false };
+  if (!review.runSteps.length) {
+    return { status: review.status, runtime: review.status === "NOT_RUN" ? "NOT_RUN" : "NOT_RUN", note: review.note, wrote: false, agentLoaded: "NOT_RUN", workflowVerified: "NOT_RUN" };
+  }
+  const runs = [];
+  for (const step of review.runSteps) {
+    const run = runner(step, target, platform);
+    runs.push({ id: step.id, status: run.status, error: run.error, stdout: run.stdout, stderr: run.stderr });
+    if (run.status !== 0) {
+      return finish(target, options, {
+        status: run.error === "ENOENT" || run.status === 127 ? "BLOCKED" : "FAILED",
+        note: step.id + " exited " + run.status + (run.error ? " (" + run.error + ")" : ""),
+        runs
+      });
+    }
+  }
+  if (plan.workflow === "ai-hero") {
+    const lock = readLock(target);
+    const hero = lockEntries(lock).filter(e => e.source === PINS.aiHero.repo || String(e.source).endsWith("mattpocock/skills"));
+    const pinned = hero.length > 0 && hero.every(e => e.commit === PINS.aiHero.commit);
+    const files = skillFilesOk(target);
+    if (!pinned || !files) {
+      return finish(target, options, { status: "FAILED", note: "installer exited 0 but pin or required skill files are missing; not marking success", runs });
+    }
+    return finish(target, options, { status: "FILES_VERIFIED", note: "pinned skill files are present. AGENT_LOADED and WORKFLOW_VERIFIED were not checked.", runs });
+  }
+  if (plan.workflow === "spec-kit") {
+    if (!specKitFilesOk(target)) {
+      return finish(target, options, { status: "FAILED", note: "specify exited 0 but .specify was not created", runs });
+    }
+    return finish(target, options, { status: "FILES_VERIFIED", note: "Spec Kit project files exist. Agent integration was not invoked.", runs });
+  }
+  return finish(target, options, { status: "FAILED", note: "unexpected workflow after execution", runs });
+}
+
+function finish(target, options, result) {
+  const receipt = {
+    kind: "UPSTREAM_INSTALL_RECEIPT",
+    status: result.status,
+    agentLoaded: "NOT_RUN",
+    workflowVerified: "NOT_RUN",
+    note: result.note,
+    runs: result.runs,
+    workbenchSha: options.workbenchSha || "UNKNOWN",
+    observedAt: PINS.skillsCli.tag + " / " + PINS.specKit.tag
+  };
+  const dir = join(target, ".x-superplay", "upstream-receipts");
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, new Date().toISOString().replace(/[:.]/g, "-") + ".json");
+  writeFileSync(file, JSON.stringify(receipt, null, 2));
+  return { ...result, wrote: true, receipt: file, agentLoaded: "NOT_RUN", workflowVerified: "NOT_RUN" };
+}
+
+function flagValue(argv, name) {
+  const i = argv.indexOf(name);
+  if (i === -1) return undefined;
+  const value = argv[i + 1];
+  if (!value || value.startsWith("--")) throw new Error("Missing value for " + name);
+  return value;
+}
+
+export function parseSelection(argv) {
+  const input = {
+    task: flagValue(argv, "--task"),
+    workflow: flagValue(argv, "--workflow"),
+    scope: flagValue(argv, "--scope"),
+    risk: flagValue(argv, "--risk"),
+    mode: flagValue(argv, "--mode"),
+    type: flagValue(argv, "--type"),
+    text: flagValue(argv, "--text"),
+    traceability: argv.includes("--traceability"),
+    newProduct: argv.includes("--new-product")
+  };
+  if (input.scope && !["small", "feature", "large"].includes(input.scope)) throw new Error("Unknown scope: " + input.scope);
+  if (input.risk && !["low", "medium", "high"].includes(input.risk)) throw new Error("Unknown risk: " + input.risk);
+  if (input.mode && !["new", "existing"].includes(input.mode)) throw new Error("Unknown mode: " + input.mode);
+  return input;
+}
+
+function printResult(result, json, log) {
+  if (json) log(JSON.stringify(result, null, 2));
+  else {
+    log("status: " + (result.status || "UNKNOWN"));
+    if (result.workflow) log("workflow: " + result.workflow);
+    if (result.reason) log(result.reason);
+    if (result.note) log(result.note);
+    if (result.doNotInstall) log("do not install: " + result.doNotInstall.join(", "));
+  }
+}
+
+export function runRecommendCli(argv, log = console.log, error = console.error) {
+  try {
+    const result = recommend(parseSelection(argv));
+    printResult(result, argv.includes("--json"), log);
+    return result.status === "BLOCKED" ? 2 : 0;
+  } catch (e) {
+    error("ERROR: " + e.message);
+    return 2;
+  }
+}
+
+export function runUpstreamCli(argv, io = {}) {
+  const log = io.log || console.log;
+  const error = io.error || console.error;
+  const [sub, ...rest] = argv;
+  if (!sub || sub === "--help") {
+    log([
+      "xeng upstream plan --task <id> --target <dir> --agent claude-code|codex [--json]",
+      "xeng upstream install --task <id> --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--confirm-no-plugin] [--json]",
+      "xeng upstream restore --target <dir> --agent claude-code|codex --apply --confirm-reviewed [--json]",
+      "xeng upstream doctor --target <dir> [--json]",
+      "plan and doctor do not use the network. install and restore call the pinned official installer only with --apply --confirm-reviewed."
+    ].join("\n"));
+    return 0;
+  }
+  try {
+    if (sub === "doctor") return doctor(rest, log);
+    if (sub === "plan") return plan(rest, log);
+    if (sub === "install") return install(rest, log);
+    if (sub === "restore") return restore(rest, log);
+    error("Unknown upstream command: " + sub);
+    return 2;
+  } catch (e) {
+    error("ERROR: " + e.message);
+    return 2;
+  }
+}
+
+function doctor(argv, log) {
+  const target = resolve(flagValue(argv, "--target") || ".");
+  const snap = snapshotTarget(target);
+  const out = { kind: "UPSTREAM_DOCTOR", target, snapshot: snap, pluginCheck: "NOT_RUN", wrote: false };
+  printResult({ status: snap.isSymlink || snap.insideWorkbench ? "BLOCKED" : "CANDIDATE", note: "read-only; plugin check was not run", ...out }, argv.includes("--json"), log);
+  return snap.isSymlink || snap.insideWorkbench ? 2 : 0;
+}
+
+function plan(argv, log) {
+  const selection = recommend(parseSelection(argv));
+  if (selection.status !== "CANDIDATE") {
+    printResult(selection, argv.includes("--json"), log);
+    return 2;
+  }
+  const built = buildInstallPlan(selection, {
+    agent: flagValue(argv, "--agent") || "claude-code",
+    target: flagValue(argv, "--target") || ".",
+    platform: process.platform
+  });
+  printResult(built, argv.includes("--json"), log);
+  return 0;
+}
+
+function install(argv, log) {
+  const selection = recommend(parseSelection(argv));
+  if (selection.status !== "CANDIDATE") {
+    printResult(selection, argv.includes("--json"), log);
+    return 2;
+  }
+  const agent = flagValue(argv, "--agent") || "claude-code";
+  const target = flagValue(argv, "--target");
+  if (!target) throw new Error("install requires --target");
+  const built = buildInstallPlan(selection, { agent, target, platform: process.platform });
+  const result = applyPlan(built, {
+    apply: argv.includes("--apply"),
+    confirmReviewed: argv.includes("--confirm-reviewed"),
+    confirmNoPlugin: argv.includes("--confirm-no-plugin"),
+    target,
+    workbenchSha: workbenchSha()
+  });
+  printResult({ ...built, ...result }, argv.includes("--json"), log);
+  return result.status === "FILES_VERIFIED" || result.status === "NOT_RUN" || result.status === "CANDIDATE" ? 0 : 2;
+}
+
+function restore(argv, log) {
+  const target = resolve(flagValue(argv, "--target") || ".");
+  const agent = flagValue(argv, "--agent") || "claude-code";
+  if (!AGENTS[agent]) throw new Error("Unsupported agent: " + agent);
+  const snap = snapshotTarget(target);
+  if (!snap.hasAiHeroLock || snap.lockInvalid) {
+    printResult({ status: "BLOCKED", note: "no pinned skills-lock.json to restore" }, argv.includes("--json"), log);
+    return 2;
+  }
+  if (!snap.aiHeroCommitMatches) {
+    printResult({ status: "BLOCKED", note: "lock commit does not match the Workbench pin; refusing to restore a different revision" }, argv.includes("--json"), log);
+    return 2;
+  }
+  if (snap.pinnedSkillsPresent || snap.unmanagedSkillDirs.length) {
+    printResult({ status: "BLOCKED", note: "skill files already exist; official restore overwrites differing files and Workbench does not recompute computedHash" }, argv.includes("--json"), log);
+    return 2;
+  }
+  const plan = {
+    kind: "UPSTREAM_RESTORE_PLAN",
+    status: "CANDIDATE",
+    workflow: "ai-hero",
+    reason: "rehydrate missing skill files from the pinned lock",
+    agent,
+    target,
+    steps: restoreSteps(agent),
+    doNotInstall: ["kubernetes"],
+    limits: ["restore uses --frozen-lockfile and does not advance commits"]
+  };
+  if (!argv.includes("--apply")) {
+    printResult(plan, argv.includes("--json"), log);
+    return 0;
+  }
+  if (!argv.includes("--confirm-reviewed")) {
+    printResult({ status: "BLOCKED", note: "--apply requires --confirm-reviewed" }, argv.includes("--json"), log);
+    return 2;
+  }
+  const runner = defaultRunner;
+  const runs = [];
+  for (const step of plan.steps) {
+    const run = runner(step, target, process.platform);
+    runs.push({ id: step.id, status: run.status, error: run.error, stdout: run.stdout, stderr: run.stderr });
+    if (run.status !== 0) {
+      printResult({ status: run.error === "ENOENT" ? "BLOCKED" : "FAILED", note: step.id + " exited " + run.status, runs }, argv.includes("--json"), log);
+      return 2;
+    }
+  }
+  const status = skillFilesOk(target) ? "FILES_VERIFIED" : "FAILED";
+  printResult({ status, note: status === "FILES_VERIFIED" ? "restored files match the required skill names. AGENT_LOADED is NOT_RUN." : "restore exited 0 but required skill files are missing", runs, agentLoaded: "NOT_RUN" }, argv.includes("--json"), log);
+  return status === "FILES_VERIFIED" ? 0 : 2;
+}
+
+function workbenchSha() {
+  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+  return result.status === 0 ? result.stdout.trim() : "UNKNOWN";
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = runUpstreamCli(process.argv.slice(2));
+}

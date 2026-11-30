@@ -6,6 +6,25 @@
 
 > 生成 ≠ 已安装 ≠ 已测试 ≠ 已发布 ≠ 已验收。所有导出的证据状态默认 `NOT_RUN`。
 
+## Open Source First
+
+新的执行入口不重做软件工程。十一阶段目录仍是兼容导航，不是所选任务的执行控制器。一次任务只选一个主工作流。
+
+```bash
+node tools/xeng.mjs recommend --task bug
+node tools/xeng.mjs recommend --task feature --mode existing
+node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent claude-code
+node tools/xeng.mjs upstream install --task feature --target ../your-project --agent claude-code --apply --confirm-reviewed
+```
+
+- 小改动走 `direct`：不安装 Spec Kit，也不安装 AI Hero。用项目里已经存在的测试。
+- 常规功能走 AI Hero：官方 `skills` CLI `1.9.1`，源固定为 `mattpocock/skills@255351f0a1d3a3a1b6fcf87200c1110f5e8c5777`。不使用 `@latest`。官方 Claude 插件会自行升级，不能把它说成已锁定。
+- 新产品、大范围或要求可追溯的工作走 Spec Kit：`specify-cli==1.4.5`，对应 `github/spec-kit` `v1.4.5`。
+- 部署、安全、性能、事故走专项工具。没有固定版本的专项工具不会被安装。
+- 网站不能本机安装。安装只发生在你显式运行的 CLI。文件存在不是 Agent 已加载，也不是工作流已跑通。
+
+`assemble` 仍只安装本仓候选 Skills，不代替上面的官方安装。
+
 ## 完整开发范式：AI-Native Spec-Driven Harness & Loop Engineering
 
 **中文：AI 原生规格驱动的 Harness–Skills–Loop 全栈工程范式。** 本仓已维护完整的 [方法定义与 Workbench 映射](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md)、[Matt Pocock / Harness / Ralph 的固定版本上游参考](docs/methods/UPSTREAM-SOURCES.md)、[真实全栈灯塔项目试点 SOP 和模板](docs/methods/PROJECT-PILOT.md)、[AI 原生产品与 Agent 架构设计](docs/methods/AI-NATIVE-PRODUCT-AGENT-DESIGN.md)、[Skill Engineering Factory 与代码专家 Skill 生成方法](docs/methods/SKILL-ENGINEERING-FACTORY.md)。它不是原作者或招聘方的官方命名，也不是新的第二套生命周期。

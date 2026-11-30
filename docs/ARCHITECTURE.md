@@ -4,11 +4,12 @@
 
 ## 系统边界
 
-Workbench 是工程运行时的当前所有者。它拥有生命周期、任务路由、Profiles、标准摘要、Skills bundle、CLI 与证据模型。网站只是这些能力的本地可视化入口。
+Workbench 拥有兼容目录、任务导航、Profiles、CLI，以及一个很薄的官方安装器适配层。它不拥有上游 Skill 实现。网站只展示导航，不能执行安装。一次任务的执行服从 `src/oss-first.mjs` 选出的一个上游工作流；十一阶段目录不再充当该任务的执行控制器。
 
 ~~~text
 Workbench runtime (this repository)
-  src/catalog.mjs        canonical data: 11 stages, 13 tasks, 17 profiles, 14 skills, tiers
+  src/oss-first.mjs      workflow selection + pinned official install plan
+  src/catalog.mjs        compatibility data: 11 stages, 13 tasks, 17 profiles, 14 skills, tiers
   src/routing.mjs        type x task x mode x tier -> ordered stages + skill closure
   src/engine.mjs         plan composition, Markdown/Manifest export, catalog validation
   src/workspace.mjs      nineteen reviewable project artifacts + bundle
@@ -27,8 +28,9 @@ Workbench runtime (this repository)
   src/install-contract.mjs  agent destinations + skill dependency closure
   src/app.mjs            browser UI (no network, no filesystem)
         │
-        ├── tools/xeng.mjs          init / audit / doctor / maturity / playbook / method / matrix / delivery / skills-matrix / orchestrator / assemble / agent-check / validate-registry / selftest / task
-        ├── tools/skill-kit.mjs     bundled install / verify / update / uninstall / rollback
+        ├── tools/xeng.mjs          recommend / upstream / init / audit / doctor / assemble / task
+        ├── tools/oss-install.mjs   official installer adapter; network only after --apply --confirm-reviewed
+        ├── tools/skill-kit.mjs     legacy bundled CANDIDATE skills, not the upstream installer
         ├── tools/project-probe.mjs read-only local baseline
         └── tools/build-site.mjs    dist allowlist
         │
