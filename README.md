@@ -103,7 +103,7 @@ npm run dev
 |---|---|
 | **项目启动器** | 项目类型 → 新/旧项目 → 任务类型 → Tier / 技术栈 / 扩展 → 生成路线、阶段 Gate、路线 SOP；并用与 CLI 相同的规则推荐唯一主工作流 |
 | **工作流浏览器** | 11 个唯一阶段、4 条路线 SOP 与路线包、13 种任务路由、17 个 Profile、Git 工作流、L0–L6 成熟度、A/B/C/D 等级义务 |
-| **工程 Playbook** | 3 份 Profile 附属操作手册：AI 应用日常研发、企业 RAG 从零构建、企业 Agent 从零开发 |
+| **工程 Playbook** | 4 份操作手册：AI 应用日常研发、企业 RAG、企业 Agent，以及存量工程（Brownfield）治理 |
 | **证据与改进** | 证据状态机、本地报告导入（不上传）、阶段摘要与改进闭环 |
 
 ## 四条路线 SOP
@@ -131,15 +131,18 @@ node tools/xeng.mjs route-pack                 # 列出四条路线
 node tools/xeng.mjs route-pack saas --json     # 单条路线包
 ```
 
-## 三份工程 Playbook
+## 四份工程 Playbook
 
-三份操作手册补齐旧 Engineering OS 中仍有使用价值、此前未完整承接的工程内容。它们复用 11 阶段，不建立第二套生命周期：
+四份操作手册复用 11 阶段，不建立第二套生命周期：
 
 - **AI 应用日常研发**：Feature / Bug / RAG 质量 / Agent 调错工具 / 性能成本 / 事故的任务分流，接管陌生代码的 Call-chain Map，最小变更合同，分层诊断与 Definition of Done。
 - **企业 RAG 从零**：业务与数据 SPEC、B1–B7 最小端到端链路、Golden Set 与检索/生成/运行指标、企业加固、失败诊断树、发布与回退。
 - **企业 Agent 从零**：P0–P10 阶段、Tool/State/Authorization Spec、HITL 风险分级、L1–L4 评测证据分层、故障恢复与可观测性。
+- **存量工程（Brownfield）**：只读接管、架构审计、技术债排序、行为基线、渐进式重构、遗留现代化、架构迁移与 fitness function；含变更类型区分（行为保持 / Bug Fix / 安全纠正 / 功能变更 / 迁移 / 仓库整理）、按技术栈的工具选型与停止条件。技术栈无关，不绑定单一 Profile。
 
 手册状态固定为 `ADVISORY_PLAYBOOK_NOT_VERIFIED`：不新增 Gate、不自动安装 Skill、不提升任何证据状态。网站「工程 Playbook」与 `node tools/xeng.mjs playbook <id>` 使用同一份数据。示例均为合成/脱敏契约。
+
+存量工程的唯一方法入口是 [docs/methods/BROWNFIELD-ENGINEERING.md](docs/methods/BROWNFIELD-ENGINEERING.md)；能力与工具的机器可读数据在 `src/brownfield.mjs`，可用 `node tools/xeng.mjs brownfield [--lang <stack>]` 只读查看。
 
 ## 方法视图：8 宏阶段 / 18 活动 / 商业交付 Gate
 
@@ -179,6 +182,9 @@ node tools/xeng.mjs audit ../your-project --json
 node tools/xeng.mjs doctor ../your-project
 node tools/xeng.mjs maturity ../your-project --json
 node tools/xeng.mjs playbook rag
+node tools/xeng.mjs playbook brownfield
+node tools/xeng.mjs brownfield --lang python --json
+node tools/xeng.mjs recommend --task refactor --scope small --risk low
 node tools/xeng.mjs method
 node tools/xeng.mjs validate-registry
 node tools/xeng.mjs task bug --type=saas --tier=B
@@ -284,6 +290,7 @@ npm run probe -- --target ../your-project --type saas --output project-baseline.
 - [AI 原生产品设计与 Agent 架构设计模板](docs/methods/AI-NATIVE-PRODUCT-AGENT-DESIGN.md)
 - [Skill Engineering Factory 与代码专家 Skill 示例](docs/methods/SKILL-ENGINEERING-FACTORY.md)
 - [工程 Playbook](docs/PLAYBOOKS.md)
+- [存量工程方法（Brownfield）](docs/methods/BROWNFIELD-ENGINEERING.md)
 - [项目级 Git 工作流](docs/GIT_WORKFLOW.md)
 - [开发协作与委派](docs/COLLABORATION.md)
 - [路线合规 Gate](docs/ROUTE_COMPLIANCE.md)

@@ -144,6 +144,9 @@ test("task --json returns a machine-readable route",()=>{
   assert.ok(Array.isArray(route.skipped));
   assert.equal(route.routePack.id,"saas");
   assert.equal(route.routePack.stageFlow.length,11);
+  assert.equal(route.impact,"unknown");
+  const docs=JSON.parse(cli("task","bug","--type=saas","--tier=B","--mode=new","--impact=docs","--json").stdout);
+  assert.equal(docs.impact,"docs");
 });
 
 test("route-pack lists four packs and returns a validated pack",()=>{

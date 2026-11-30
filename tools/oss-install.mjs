@@ -387,6 +387,7 @@ export function parseSelection(argv) {
     risk: flagValue(argv, "--risk"),
     mode: flagValue(argv, "--mode"),
     type: flagValue(argv, "--type"),
+    language: flagValue(argv, "--language"),
     text: flagValue(argv, "--text"),
     traceability: argv.includes("--traceability"),
     newProduct: argv.includes("--new-product")
@@ -407,6 +408,17 @@ function printResult(result, json, log) {
     if (result.specialist) {
       log("specialist: " + result.specialist.id + " · " + result.specialist.status);
       if (result.specialist.install) log("install: " + result.specialist.install);
+    }
+    if (result.brownfield) {
+      const b = result.brownfield;
+      log("brownfield: " + b.capability.id + " · " + b.capability.nameZh);
+      log("upstream skills: " + b.capability.upstreamSkills.join(", "));
+      log("native entry: " + b.nativeEntry);
+      if (b.readOnlyBoundary) log("read-only boundary: " + b.readOnlyBoundary);
+      if (b.installationNote) log("install: " + b.installationNote);
+      if (b.helperTools?.length) log("helper tools: " + b.helperTools.map(t => t.id).join(", "));
+      if (b.riskNote) log("risk: " + b.riskNote);
+      log("stop: " + b.stopConditions.join(" | "));
     }
     if (result.doNotInstall) log("do not install: " + result.doNotInstall.join(", "));
   }

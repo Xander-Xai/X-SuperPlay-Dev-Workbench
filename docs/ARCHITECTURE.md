@@ -9,11 +9,12 @@ Workbench 拥有兼容目录、任务导航、Profiles、CLI，以及一个很�
 ~~~text
 Workbench runtime (this repository)
   src/oss-first.mjs      workflow selection + pinned official install plan
+  src/brownfield.mjs     brownfield capability, change-class, tooling and fitness-function navigation
   src/catalog.mjs        compatibility data: 11 stages, 13 tasks, 17 profiles, capability map, tiers
   src/routing.mjs        type x task x mode x tier -> ordered stages + capability navigation
   src/engine.mjs         plan composition, Markdown/Manifest export, catalog validation
   src/route-packs.mjs   per-route readiness, stage flow, gates, negative cases and capability emphasis
-  src/playbooks.mjs      AI application / RAG / Agent operating manuals
+  src/playbooks.mjs      AI application / RAG / Agent / Brownfield operating manuals
   src/git-workflow.mjs   advisory project Git guidance + per-agent notes
   src/maturity.mjs       L0-L6 gap diagnostic derived from audit checks
   src/delivery.mjs       8 macro stages / 18 activities / delivery gates (compatibility view)
@@ -129,6 +130,7 @@ catalog ──► routing ──► engine ──► handoff
    │
    ├──► baseline（浏览器安全）◄── project-probe（Node，只读）
    ├──► oss-first（选型与安装计划，浏览器安全）
+   ├──► brownfield（存量能力/工具/防退化导航，浏览器安全）
    ├──► maturity（纯函数，复用 audit checks）
    ├──► evidence ──► evidence-identity（sha256 身份）
    ├──► identity（被 handoff 共享）
@@ -136,7 +138,7 @@ catalog ──► routing ──► engine ──► handoff
    └──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / 能力映射）
 ~~~
 
-`engine.mjs` 导入 `baseline`、`routing` 与各校验模块；`handoff.mjs` 导入 `routing` 与 `identity`；`routing.mjs` 导入 `catalog` 与 `route-packs`。`identity.mjs` 只依赖 `catalog.mjs`。`oss-first.mjs` 无 `src/` 依赖，网站与 CLI 共用同一份选型规则。`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
+`engine.mjs` 导入 `baseline`、`routing` 与各校验模块；`handoff.mjs` 导入 `routing` 与 `identity`；`routing.mjs` 导入 `catalog` 与 `route-packs`。`identity.mjs` 只依赖 `catalog.mjs`。`oss-first.mjs` 只导入浏览器安全的 `brownfield.mjs`（能力导航），网站与 CLI 共用同一份选型规则。`brownfield.mjs`、`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
 
 `route-packs.mjs` 只依赖 `catalog.mjs`：它给四条路线补上开工前检查、11 阶段流程、Gate 的阶段归属、负例与 Skill 侧重，并引用 `ROUTE_SOPS` 的 Gate 文本而不复制。`readiness` 是 PREFLIGHT，不构成第十二个阶段；`validateRoutePacks()` 接入 `validateCatalog()`。
 

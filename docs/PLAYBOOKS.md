@@ -1,12 +1,13 @@
-# 工程 Playbook（Profile 附属操作手册）
+# 工程 Playbook（操作手册）
 
-三份操作手册补齐旧 Engineering OS 中仍有使用价值、此前未被完整承接的工程内容。它们**不是新的生命周期**：11 阶段、任务路由、Profile 义务与证据模型仍是唯一权威。
+四份操作手册补齐旧 Engineering OS 中仍有使用价值、此前未被完整承接的工程内容。它们**不是新的生命周期**：11 阶段、任务路由、Profile 义务与证据模型仍是唯一权威。
 
-| Playbook | 绑定的 Profile | 解决的问题 | 入口 |
+| Playbook | 绑定 | 解决的问题 | 入口 |
 |---|---|---|---|
-| `ai-application` | `ai-application` | AI 应用日常 Feature / Bug / 性能 / 事故；接管陌生代码 | 网站「工程 Playbook」/ `xeng playbook ai-application` |
-| `rag` | `rag` | RAG 从业务需求、语料、切分、索引、检索、评测到上线 | 网站「工程 Playbook」/ `xeng playbook rag` |
-| `agent` | `agent` | Agent 任务契约、Tool Schema、权限、状态机、编排、HITL、测试 | 网站「工程 Playbook」/ `xeng playbook agent` |
+| `ai-application` | Profile `ai-application` | AI 应用日常 Feature / Bug / 性能 / 事故；接管陌生代码 | 网站「工程 Playbook」/ `xeng playbook ai-application` |
+| `rag` | Profile `rag` | RAG 从业务需求、语料、切分、索引、检索、评测到上线 | 网站「工程 Playbook」/ `xeng playbook rag` |
+| `agent` | Profile `agent` | Agent 任务契约、Tool Schema、权限、状态机、编排、HITL、测试 | 网站「工程 Playbook」/ `xeng playbook agent` |
+| `brownfield` | 任务型（`taskOriented`，不绑定单一 Profile） | 陌生项目接管、架构审计、技术债、行为基线、渐进式重构、遗留现代化、架构迁移与防退化 | 网站「工程 Playbook」/ `xeng playbook brownfield` |
 
 ## 权威边界
 
@@ -17,7 +18,7 @@
 
 ## 每份手册的固定结构
 
-三份手册都包含可独立核对的结构化字段，而不是只有阶段清单：
+四份手册都包含可独立核对的结构化字段，而不是只有阶段清单：
 
 - **验收示例**：合成场景下的 Given/When/Then 式 AC，明确可观察结果。
 - **必须覆盖的负例**：越权、注入、超时、重复提交、跨租户污染等。
@@ -32,6 +33,7 @@ Profile 专属补充：
 | `ai-application` | 每日节律、汇报句式、隔离练习 |
 | `rag` | 评测规则、Rerank 决策、企业安全负例、隔离练习 |
 | `agent` | 状态契约、持久化与恢复、HITL 规则、评测指标、隔离练习 |
+| `brownfield` | 变更类型区分、8 步 SOP（映射 11 阶段）、按技术栈的工具与 fitness function 导航、NO_CHANGE 停止条件 |
 
 ## 来源与重写
 

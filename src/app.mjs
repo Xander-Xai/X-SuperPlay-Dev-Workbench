@@ -7,6 +7,10 @@ import { normalizeBaseline } from "./baseline.mjs";
 import { stageHandoff } from "./handoff.mjs";
 import { requiredEvidenceByStage } from "./routing.mjs";
 import { recommend, OSS_TASKS, upstreamInstallCommand } from "./oss-first.mjs";
+import {
+  CAPABILITIES, CHANGE_CLASSES, BROWNFIELD_SOP, TOOLING, FITNESS_FUNCTIONS,
+  TOOL_REJECTIONS, LANGUAGES, BROWNFIELD_BOUNDARY
+} from "./brownfield.mjs";
 import { normalizeEvidenceReport, evidenceSummary, emptyEvidenceReport, evidenceDisplayState } from "./evidence.mjs";
 import { PLAYBOOKS, PLAYBOOK_STATUS } from "./playbooks.mjs";
 import { GIT_WORKFLOW } from "./git-workflow.mjs";
@@ -309,6 +313,19 @@ function renderOssSelects() {
     node.textContent = task;
     select.append(node);
   }
+  const lang = one("#oss-language");
+  if (!lang) return;
+  lang.replaceChildren();
+  const anyLang = document.createElement("option");
+  anyLang.value = "";
+  anyLang.textContent = "未指定技术栈";
+  lang.append(anyLang);
+  for (const l of LANGUAGES.filter(x => x.id !== "common")) {
+    const node = document.createElement("option");
+    node.value = l.id;
+    node.textContent = l.name;
+    lang.append(node);
+  }
 }
 
 function renderOss() {
@@ -316,7 +333,8 @@ function renderOss() {
     task: one("#oss-task").value || undefined,
     text: one("#oss-text").value.trim() || undefined,
     scope: one("#oss-scope").value || undefined,
-    risk: one("#oss-risk").value || undefined
+    risk: one("#oss-risk").value || undefined,
+    language: one("#oss-language")?.value || undefined
   };
   const result = recommend(input);
   const root = one("#oss-result");
@@ -342,13 +360,29 @@ function renderOss() {
         : "不安装通用框架；只使用已有专项工具")));
   root.append(newElement("p", "", "需要安装：" + (result.workflow === "direct" || result.workflow === "specialist" ? "无" : "所选上游方案（CLI --apply 时）")));
   root.append(newElement("p", "", "明确不安装：" + result.doNotInstall.join(", ")));
-  root.append(newElement("p", "", "如何执行：" + detail.native));
-  root.append(newElement("p", "", "首次 setup：" + detail.setup));
-  root.append(newElement("p", "", "需求未确认：" + detail.unconfirmed));
-  root.append(newElement("p", "", "需求已确认：" + detail.confirmed));
-  root.append(newElement("p", "", "进度与配置：" + detail.tracker));
-  root.append(newElement("p", "", "恢复：" + detail.recovery));
-  root.append(newElement("p", "", "下一步：" + detail.next));
+  if (result.brownfield) {
+    const b = result.brownfield;
+    root.append(newElement("p", "inspector-eyebrow", "BROWNFIELD · " + b.capability.id + " · " + b.capability.nameZh));
+    root.append(newElement("p", "", "能力：" + b.capability.when));
+    root.append(newElement("p", "", "上游 Skills：" + b.capability.upstreamSkills.join(", ")));
+    root.append(newElement("p", "", "唯一执行路线：" + b.nativeEntry));
+    if (b.readOnlyBoundary) root.append(newElement("p", "install-disclaimer", "只读边界：" + b.readOnlyBoundary));
+    root.append(newElement("p", "", "安装说明：" + b.installationNote));
+    if (b.helperTools?.length) root.append(newElement("p", "", "按技术栈的辅助工具：" + b.helperTools.map(t => t.id).join(", ")));
+    if (b.riskNote) root.append(newElement("p", "install-disclaimer", "风险：" + b.riskNote));
+    root.append(newElement("p", "", "停止条件：" + b.stopConditions.join("；")));
+    root.append(newElement("p", "", "首次 setup：" + detail.setup));
+    root.append(newElement("p", "", "进度与配置：" + detail.tracker));
+    root.append(newElement("p", "", "恢复：" + detail.recovery));
+  } else {
+    root.append(newElement("p", "", "如何执行：" + detail.native));
+    root.append(newElement("p", "", "首次 setup：" + detail.setup));
+    root.append(newElement("p", "", "需求未确认：" + detail.unconfirmed));
+    root.append(newElement("p", "", "需求已确认：" + detail.confirmed));
+    root.append(newElement("p", "", "进度与配置：" + detail.tracker));
+    root.append(newElement("p", "", "恢复：" + detail.recovery));
+    root.append(newElement("p", "", "下一步：" + detail.next));
+  }
   root.append(newElement("p", "install-disclaimer", "网站只展示规则，不安装、不联网；验证状态仍为 NOT_RUN。"));
   one("#oss-command").textContent = upstreamInstallCommand(result, one("#project-agent").value || "claude-code");
 }
@@ -521,6 +555,40 @@ function renderWorkflow() {
       ["人工 Gate", "含义", "规则"],
       HUMAN_GATES.map(g => [g.name, g.id, g.rule])
     ));
+  } else if (activeWorkflowTab === "brownfield") {
+    body.append(newElement("p", "muted", "存量工程导航：能力分类不是新生命周期，也不是十个强制 Skill；一个任务仍只用一个主工作流。这里不安装、不扫描、不执行。"));
+    body.append(newElement("p", "install-disclaimer", BROWNFIELD_BOUNDARY));
+    body.append(newElement("h3", "workflow-heading", "能力分类"));
+    body.append(newElement("p", "table-hint", "移动端可左右滑动表格查看完整列。"));
+    body.append(table(
+      ["能力", "中文", "适用任务", "上游 Skills"],
+      CAPABILITIES.map(c => [c.id, c.nameZh, c.tasks.join(", "), c.upstreamSkills.join(", ")])
+    ));
+    body.append(newElement("h3", "workflow-heading", "变更类型（先声明再动手）"));
+    body.append(table(
+      ["类型", "不能伪装成"],
+      CHANGE_CLASSES.map(c => [c.name, c.cannotPretend])
+    ));
+    body.append(newElement("h3", "workflow-heading", "标准流程（映射到 11 权威阶段）"));
+    body.append(newElement("p", "table-hint", "移动端可左右滑动表格查看完整列。"));
+    body.append(table(
+      ["步骤", "阶段", "问题", "退出证据"],
+      BROWNFIELD_SOP.map(s => [s.id + " · " + s.title, s.mapsTo.join(", "), s.question, s.exitEvidence.join("；")])
+    ));
+    body.append(newElement("h3", "workflow-heading", "按技术栈选择成熟工具（不安装）"));
+    body.append(newElement("p", "muted", "工具存在不是已安装，也不是已执行。ADOPT 表示优先复用；CANDIDATE 表示按需；先只读/预览，再授权应用。"));
+    body.append(newElement("p", "table-hint", "移动端可左右滑动表格查看完整列。"));
+    body.append(table(
+      ["工具", "语言", "采用", "许可", "职责", "只读 / 预览", "已知限制"],
+      TOOLING.map(t => [t.id, t.lang, t.adoption, t.license, t.role, t.readOnly + " / " + (t.dryRun || "—"), t.limits])
+    ));
+    body.append(newElement("h3", "workflow-heading", "架构防退化（Fitness Functions）"));
+    body.append(newElement("p", "table-hint", "移动端可左右滑动表格查看完整列。"));
+    body.append(table(
+      ["语言", "工具", "规则", "执行证据", "历史违规"],
+      FITNESS_FUNCTIONS.map(f => [f.lang, f.tool, f.rule, f.proof, f.baseline])
+    ));
+    body.append(newElement("p", "install-disclaimer", "明确不采用：" + TOOL_REJECTIONS.map(r => r.pattern).join("；") + "。"));
   } else {
     body.append(newElement("p", "muted", "Tier 决定 spec / plan / ADR / review / e2e / rollback / evidence 的最低义务。Tier C/D 可裁剪部分阶段，但必须记录理由。"));
     body.append(table(

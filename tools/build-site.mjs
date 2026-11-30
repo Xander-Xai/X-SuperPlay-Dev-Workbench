@@ -13,7 +13,7 @@ function buildCommit(){
 export const FILES=[
   "index.html","styles.css",
   "src/app.mjs","src/catalog.mjs","src/routing.mjs","src/engine.mjs",
-  "src/baseline.mjs","src/oss-first.mjs",
+  "src/baseline.mjs","src/oss-first.mjs","src/brownfield.mjs",
   "src/handoff.mjs","src/evidence.mjs","src/identity.mjs","src/evidence-identity.mjs",
   "src/playbooks.mjs","src/git-workflow.mjs","src/maturity.mjs","src/delivery.mjs","src/collaboration.mjs",
   "src/route-packs.mjs"

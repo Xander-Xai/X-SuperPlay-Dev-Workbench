@@ -121,6 +121,7 @@
                   <div class="form-field inline"><label for="oss-task">任务类型</label><select id="oss-task"></select></div>
                   <div class="form-field inline"><label for="oss-scope">范围</label><select id="oss-scope"><option value="">未指定</option><option value="small">small</option><option value="feature">feature</option><option value="large">large</option></select></div>
                   <div class="form-field inline"><label for="oss-risk">风险</label><select id="oss-risk"><option value="">未指定</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></div>
+                  <div class="form-field inline"><label for="oss-language">技术栈</label><select id="oss-language"></select></div>
                   <button class="outline-button" id="oss-recommend" type="button">推荐主工作流</button>
                 </div>
                 <div id="oss-result" class="oss-result" aria-live="polite"></div>
@@ -144,6 +145,7 @@
               <button class="tab" data-tab="git" type="button" role="tab">Git 工作流</button>
               <button class="tab" data-tab="maturity" type="button" role="tab">成熟度 · L0–L6</button>
               <button class="tab" data-tab="collaboration" type="button" role="tab">Agent 协作</button>
+              <button class="tab" data-tab="brownfield" type="button" role="tab">存量工程 · Brownfield</button>
               <button class="tab" data-tab="tiers" type="button" role="tab">等级 · A/B/C/D</button>
             </div>
             <div id="workflow-body" class="workflow-body" aria-live="polite"></div>
@@ -152,12 +154,13 @@
 
         <!-- 03 · ENGINEERING PLAYBOOKS -->
         <section class="view" id="view-playbooks">
-          <div class="plain-hero"><span class="index">03 / ENGINEERING PLAYBOOKS</span><h1>工程 Playbook</h1><p>三份 Profile 附属操作手册：AI 应用日常研发、企业 RAG 从零构建、企业 Agent 从零开发。它们复用 11 阶段，不新增生命周期。</p></div>
+          <div class="plain-hero"><span class="index">03 / ENGINEERING PLAYBOOKS</span><h1>工程 Playbook</h1><p>四份操作手册：AI 应用日常研发、企业 RAG、企业 Agent 与存量工程（Brownfield）。它们复用 11 阶段，不新增生命周期。</p></div>
           <div class="content-inner">
             <div class="tabs" id="playbook-tabs" role="tablist">
               <button class="tab active" data-playbook="ai-application" type="button" role="tab">AI 应用日常</button>
               <button class="tab" data-playbook="rag" type="button" role="tab">RAG 从零</button>
               <button class="tab" data-playbook="agent" type="button" role="tab">Agent 从零</button>
+              <button class="tab" data-playbook="brownfield" type="button" role="tab">存量工程</button>
             </div>
             <div id="playbook-body" class="workflow-body" aria-live="polite"></div>
           </div>
