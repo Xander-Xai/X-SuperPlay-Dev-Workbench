@@ -1,15 +1,16 @@
 # AGENTS.md
 
-This public repository owns the **website, public engineering methodology/adaptation, runtime catalog, profiles, candidate Skills, offline CLI and safe plan generation**. It does **not** own third-party Skill implementations, private governance material, customer data, production evidence, or customer repositories. The method guide is navigation/advice; existing 11-stage lifecycle and project-local rules remain authoritative.
+This public repository owns the **website, public engineering methodology/adaptation, compatibility catalog, profiles, candidate Skills, offline CLI and official-installer adapter**. It does **not** own third-party Skill implementations, private governance material, customer data, production evidence, or customer repositories. Project-local rules remain authoritative. The 11-stage catalog remains the compatibility navigation. Execution of one task follows exactly one selected upstream workflow (`direct`, `ai-hero`, `spec-kit`, or `specialist`), not the 11-stage list.
 
 ## Required workflow
 
-- Read README.md, docs/ARCHITECTURE.md, docs/METHOD.md, src/catalog.mjs, src/engine.mjs, tests before changes. For AI-native methodology or learning-content changes also read docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md, docs/methods/UPSTREAM-SOURCES.md, docs/methods/PROJECT-PILOT.md and docs/learning/START-HERE.md. For Agent orchestration changes also read docs/ORCHESTRATION.md and src/orchestration.mjs.
+- Read README.md, docs/ARCHITECTURE.md, docs/METHOD.md, src/catalog.mjs, src/engine.mjs, tests before changes. For AI-native methodology or learning-content changes also read docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md, docs/methods/UPSTREAM-SOURCES.md, docs/methods/PROJECT-PILOT.md and docs/learning/START-HERE.md.
 - For a catalog update, treat this repository's `src/catalog.mjs` as authoritative and validate with `validateCatalog()` plus `npm run verify`; `PROVENANCE` is historical provenance only. Do NOT copy private normative documents or SKILL.md bodies.
-- Preserve 11 unique stages, 14 candidate skills, and the four original routes unless an authorized source change justifies migration.
-- Compatibility views (8 macro stages, 18 activities, delivery gates) must map back to the 11 canonical stages; never introduce a second lifecycle or state machine.
+- Preserve 11 unique stages, 14 candidate skills, and the four original routes until an upstream workflow is verified and the catalog migration is explicit. The 2026-11-30 Open Source First authorization does not by itself delete that catalog.
+- `xeng recommend` and `xeng upstream` select and install one pinned upstream workflow. `upstream install` may use the network only with `--apply --confirm-reviewed`. Do not add a remote installer to the public site. Do not vendor upstream skill bodies. The official Claude plugin auto-updates; do not describe it as locked.
+- Compatibility views (8 macro stages, 18 activities, delivery gates) must map back to the 11 canonical stages; never introduce a second lifecycle or state machine. Do not also run a second requirements or task system beside the selected upstream workflow.
 - Per-route content lives in `src/route-packs.mjs`: readiness is PREFLIGHT, not a stage; gates are referenced from `ROUTE_SOPS` instead of copied. Regenerate `docs/routes/*.md` with `npm run routes:docs`; `npm run check` rejects drift.
-- External orchestration providers are execution environments, not lifecycles. They never receive push, deploy, merge or PR authority. External receipts stay UNTRUSTED and cannot promote evidence to VERIFIED.
+- The external orchestration provider registry was retired on 2026-11-30: it was read-only, never executed, and the product does not own an Agent runtime. Do not reintroduce a provider registry, a second runtime, or a second lifecycle.
 - Do not vendor third-party provider source, add an executable dependency, install a provider or log into an account without explicit owner approval and a licence review.
 - Keep every exported evidence state NOT_RUN unless a different, explicit and verifiable evidence import is designed and independently audited.
 - Never add a public client-side GitHub token, API secret, remote script installer or production deployment action.

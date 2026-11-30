@@ -4,11 +4,12 @@
 
 ## 系统边界
 
-Workbench 是工程运行时的当前所有者。它拥有生命周期、任务路由、Profiles、标准摘要、Skills bundle、CLI 与证据模型。网站只是这些能力的本地可视化入口。
+Workbench 拥有兼容目录、任务导航、Profiles、CLI，以及一个很薄的官方安装器适配层。它不拥有上游 Skill 实现。网站只展示导航，不能执行安装。一次任务的执行服从 `src/oss-first.mjs` 选出的一个上游工作流；十一阶段目录不再充当该任务的执行控制器。
 
 ~~~text
 Workbench runtime (this repository)
-  src/catalog.mjs        canonical data: 11 stages, 13 tasks, 17 profiles, 14 skills, tiers
+  src/oss-first.mjs      workflow selection + pinned official install plan
+  src/catalog.mjs        compatibility data: 11 stages, 13 tasks, 17 profiles, 14 skills, tiers
   src/routing.mjs        type x task x mode x tier -> ordered stages + skill closure
   src/engine.mjs         plan composition, Markdown/Manifest export, catalog validation
   src/workspace.mjs      nineteen reviewable project artifacts + bundle
@@ -17,7 +18,6 @@ Workbench runtime (this repository)
   src/git-workflow.mjs   advisory project Git guidance + per-agent notes
   src/maturity.mjs       L0-L6 gap diagnostic derived from audit checks
   src/delivery.mjs       8 macro stages / 18 activities / delivery gates / skills matrix (compatibility view)
-  src/orchestration.mjs  read-only provider registry + PLAN_ONLY handoff + untrusted receipt import
   src/identity.mjs       shared project_id / base_sha header for every artifact
   src/evidence.mjs       state machine + local report import
   src/evidence-identity.mjs  sha256 identities for reports, artifacts and runtime receipts
@@ -27,8 +27,9 @@ Workbench runtime (this repository)
   src/install-contract.mjs  agent destinations + skill dependency closure
   src/app.mjs            browser UI (no network, no filesystem)
         │
-        ├── tools/xeng.mjs          init / audit / doctor / maturity / playbook / method / matrix / delivery / skills-matrix / orchestrator / assemble / agent-check / validate-registry / selftest / task
-        ├── tools/skill-kit.mjs     bundled install / verify / update / uninstall / rollback
+        ├── tools/xeng.mjs          recommend / upstream / init / audit / doctor / assemble / task
+        ├── tools/oss-install.mjs   official installer adapter; network only after --apply --confirm-reviewed
+        ├── tools/skill-kit.mjs     legacy bundled CANDIDATE skills, not the upstream installer
         ├── tools/project-probe.mjs read-only local baseline
         └── tools/build-site.mjs    dist allowlist
         │
@@ -67,23 +68,18 @@ Workbench runtime (this repository)
 
 ## 方法视图与学习文档
 
-在 11 阶段权威生命周期之上，仓库提供两层**只读兼容视图**，不建立第二套状态机：
+在 11 阶段权威生命周期之上，仓库提供一层**只读兼容视图**，不建立第二套状态机：
 
 - `src/delivery.mjs`：8 宏阶段 G0–G7、18 活动 A01–A18、商业交付状态、有界 Loop、Ticket Harness 契约与 Skills 冲突矩阵。`validateDelivery()` 接入 `validateCatalog()` 与 `npm run check`。
 - `docs/METHOD.md`：上述机器可读视图的人类可读导航；`xeng method / matrix / delivery / skills-matrix` 输出同一份数据。
 
 学习材料位于 `docs/learning/`（START-HERE、18 活动知识、阶段到 Skill 矩阵、可复制提示词、产品指南、L1–L6 与 30+60 天路线、验收清单），完整方法文档位于 `docs/methods/`。两者都是文档层：不安装 Skill、不运行 Loop、不提升证据状态，也不进入 `dist/` 发布产物。8 宏阶段与 18 活动必须映射回 11 权威阶段；`npm run check` 会拒绝孤儿阶段、重复映射或活动缺少主用 Skill。
 
-## Agent 编排适配层
+## Agent 编排适配层（已退役）
 
-`src/orchestration.mjs` 是可插拔的**只读注册表 + PLAN_ONLY 交接规划器**，不是新的生命周期或运行时：
+`src/orchestration.mjs` 于 2026-11-30 退役。它是只读注册表 + `PLAN_ONLY` 交接规划器，从未有真实 Provider 执行；保留它只会和选定的上游工作流混淆。Git 历史保留可恢复性。
 
-- Provider（Orca / Herdr / Multica / Tern）只是执行环境；任务仍来自同一 Ticket Harness 契约，证据仍进入同一状态机。
-- `planHandoff()` 只校验组合、平台、安装状态与 ticket 字段，输出 `PLAN_ONLY / DRY_RUN`；不启动进程、不拼接 Shell、不写文件。
-- `checkTicketSet()` / `checkAssignments()` 做静态冲突检查：一张 Ticket 只能有一个有效写入者，并行 Ticket 的 `allowed_files` 不得重叠，依赖不得成环，审查者必须独立。这些是计划检查，不是运行时锁。
-- 外部回执固定为 `UNTRUSTED / UNKNOWN / promotion:NONE`；`VERIFIED` 仍需目标项目内的真实命令、结果与工件。
-- `validateOrchestration()` 接入 `validateCatalog()`；Tern 在 Windows 保持 `BLOCKED`，Multica 保持许可证审查。
-- 浏览器端只渲染注册表，不调用本机终端、不读取凭据、不执行任意命令。详见 [ORCHESTRATION.md](ORCHESTRATION.md)。
+工作台现在只负责选择并安装一个固定的上游工作流（`direct` / `ai-hero` / `spec-kit` / `specialist`）。它不管理执行 Provider，不接收外部回执，也不提供第二个 Runtime。协作模式与人工 Gate 仍由 `src/collaboration.mjs` 只读展示（见 [COLLABORATION.md](COLLABORATION.md)）。
 
 ## 证据模型
 

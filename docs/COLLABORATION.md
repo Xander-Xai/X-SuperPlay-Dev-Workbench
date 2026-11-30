@@ -68,9 +68,8 @@
 
 ## 7. 与外部编排器的关系
 
-- `src/orchestration.mjs` 管外部 provider 的能力注册与 PLAN_ONLY 交接。
-- `src/collaboration.mjs` 管本仓交付级委派契约。
-- 两者都只读；不互相替代，也不自动执行。
+- `src/orchestration.mjs` 已于 2026-11-30 退役；本仓不再管理外部 provider 或 Runtime。
+- `src/collaboration.mjs` 管本仓交付级委派契约，只读，不自动执行。
 - 外部回执保持 `UNTRUSTED`，不能提升证据状态。
 
 ## 8. 校验

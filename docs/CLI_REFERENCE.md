@@ -1,6 +1,6 @@
 # CLI 参考
 
-> 状态：`CURRENT`（2026-11-01）。所有命令离线运行，不联网；`init` 不覆盖已有文件；`assemble` 与 `skill-kit` 默认 dry-run。
+> 状态：`CURRENT`（2026-11-30）。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`assemble` 与 `skill-kit` 是本仓候选 Skill 的 LEGACY dry-run 安装器，不是上游安装器；新任务应使用 `upstream`。外部 Provider 编排注册表已于 2026-11-30 退役。
 
 ## 1. `xeng`
 
@@ -23,10 +23,14 @@ node tools/xeng.mjs <command> [options]
 | `matrix` | 8/18/11 矩阵 | `--json` |
 | `delivery` | 交付状态、Loop、Ticket 契约、crosswalk、AI Overlay | `--json` |
 | `skills-matrix` | 本地/外部 Skill 关系矩阵 | `--json` |
-| `orchestrator list\|doctor\|plan\|receipt` | 外部编排只读注册表与 PLAN_ONLY 交接 | `--json`；`plan` 另支持 `--provider`、`--agent`、`--ticket`、`--base-sha`、`--project-id`、`--repository`、`--platform` |
 | `assemble` | 为目标项目生成 Skill 安装计划 | `--target`（必填）、`--type`、`--task`、`--tier`、`--mode`、`--agent`（必填）、`--stack`、`--addons`、`--apply --confirm-reviewed` |
 | `agent-check` | 检查 Agent 是否能发现已安装 Skill | `--target`、`--agent` |
 | `version` | 打印版本 | — |
+| `recommend` | 选择一个主工作流，不安装 | `--task`、`--scope`、`--risk`、`--mode`、`--type`（不参与选择）、`--workflow`、`--text`、`--traceability`、`--new-product`、`--json` |
+| `upstream plan` | 打印固定版本安装计划，不联网 | `--task`、`--target`、`--agent claude-code\|codex`、`--json` |
+| `upstream install` | 调用官方安装器 | 同上，另加 `--apply --confirm-reviewed`；Spec Kit 存量项目仅在干净 Git worktree 下显式加 `--existing-worktree`，插件检查未通过时需要已人工确认的 `--confirm-no-plugin` |
+| `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed` |
+| `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
 
 ### 退出码
 
@@ -43,7 +47,6 @@ node tools/xeng.mjs init ../my-app --profile saas,web,backend --tier B --dry-run
 node tools/xeng.mjs task bug --type saas --json
 node tools/xeng.mjs route-pack mini-program --json
 node tools/xeng.mjs assemble --target ../my-app --type saas --task feature --tier B --agent codex
-node tools/xeng.mjs orchestrator plan --provider orca --agent omp --ticket ticket.json --platform windows
 ```
 
 ## 2. `skill-kit`
