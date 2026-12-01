@@ -102,6 +102,8 @@ export function xengDryRun(plan) {
   return parts.join(" ");
 }
 
+export const xanderDryRun = xengDryRun;
+
 const quote = s => (s || "尚未填写；请先完成需求发现")
   .replace(/\r\n/g, "\n").split("\n").map(line => "> " + line.replace(/\x60/g, "'")).join("\n");
 
@@ -134,7 +136,7 @@ export function toMarkdown(plan) {
     ...stages.map(s => "- " + String(s.index).padStart(2, "0") + " " + s.name + "（" + s.focus + "）"),
     "", "跳过阶段：" + (skipped.map(s => s.id).join(", ") || "无"), "",
     "## 工程初始化（先预览）", "",
-    "在本 Workbench 仓库执行（不再需要旧 Engineering OS 克隆）：", "",
+    "已注册全局 `xander` CLI 时在目标上级目录执行（未全局注册时可用 `node <workbench>/tools/xeng.mjs init ...`）：", "",
     "~~~bash", xengDryRun(plan), "~~~", "",
     "仅在确认目标目录和文件差异后，手动移除 --dry-run 执行。", "",
     "## 阶段与证据门禁", ""

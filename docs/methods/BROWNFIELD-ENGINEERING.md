@@ -1,6 +1,6 @@
 # 存量工程方法（Brownfield Engineering）
 
-> 唯一权威的 Brownfield 方法入口。它复用 11 阶段生命周期与所选上游主工作流，不新增生命周期、任务系统、证据系统、Skill 安装器或 Agent Runtime。机器可读数据在 `src/brownfield.mjs`；任务型手册在 `src/playbooks.mjs` 的 `brownfield`；CLI 导航为 `xeng brownfield` 与 `xeng playbook brownfield`。
+> 唯一权威的 Brownfield 方法入口。它复用 11 阶段生命周期与所选上游主工作流，不新增生命周期、任务系统、证据系统、Skill 安装器或 Agent Runtime。机器可读数据在 `src/brownfield.mjs`；任务型手册在 `src/playbooks.mjs` 的 `brownfield`；CLI 导航为 `xander brownfield` 与 `xander playbook brownfield`。
 
 ## 1. 权威边界
 
@@ -94,7 +94,7 @@
 3. 核对许可、维护状态、是否需要网络、退出码与已知误报。
 4. 不用 GitHub Stars 决定选型。
 
-`xeng brownfield --lang <stack>` 与工作台「存量工程」页列出候选工具。代表性选择：
+`xander brownfield --lang <stack>` 与工作台「存量工程」页列出候选工具。代表性选择：
 
 | 技术栈 | 侦测/结构 | 架构防退化 | 机械改造 |
 |---|---|---|---|
@@ -183,7 +183,7 @@ AI 项目按影响范围区分：`--impact docs|deterministic` 可把 Eval 降�
 - Git 分支、HEAD、dirty、open PR 与 worktree。
 - 项目审计报告与 ADR。
 - 上游原生 Spec / Tickets / Tasks（AI Hero `.scratch/`、Spec Kit `specs/`）。
-- `xeng status --target <dir>` 的只读进度。
+- `xander status --target <dir>` 的只读进度。
 
 需要知道：当前治理目标、已选主工作流、base SHA、已批准范围、已完成/未完成、阻塞项、下一项最小任务、已达成的停止条件。不建立第二套任务数据库，不把派生摘要当作事实来源；无法获取外部 Issue 状态时明确限制。
 
@@ -196,7 +196,7 @@ AI 项目按影响范围区分：`--impact docs|deterministic` 可把 Eval 降�
 ## 17. 相关入口
 
 - 机器可读数据：`src/brownfield.mjs`
-- 任务型手册：`xeng playbook brownfield` / 网站「工程 Playbook → 存量工程」
-- 选型：`xeng recommend --task refactor --scope small --risk low`
-- 工具导航：`xeng brownfield [--lang <stack>]`
+- 任务型手册：`xander playbook brownfield` / 网站「工程 Playbook → 存量工程」
+- 选型：`xander recommend --task refactor --scope small --risk low`
+- 工具导航：`xander brownfield [--lang <stack>]`
 - 现有方法导航：[../METHOD.md](../METHOD.md)、[UPSTREAM-SOURCES.md](UPSTREAM-SOURCES.md)

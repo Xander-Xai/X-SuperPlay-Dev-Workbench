@@ -1,6 +1,6 @@
 # Skill Engineering Factory：Skills 底层、生成、评测与晋级
 
-> **方法文档 / 非已实现的自动 Skill 生成器**。这份规范明确“写一个 `SKILL.md`”与“建成可复用、可信的 Coding Skill”之间的区别，提供 Code Expert Skill 示例及可执行验收思路。参考 [Matt Pocock Skills 固定来源](UPSTREAM-SOURCES.md)，**不复制**第三方 Skill 正文；本仓 `src/catalog.mjs` 的 `SKILLS` 现为只读能力映射（`TAXONOMY`），旧内置 `skills/` 与 `tools/skill-kit.mjs` 已于 2026-12-01 退役，实际安装由 `xeng upstream` 调用固定版本的官方上游安装器完成。
+> **方法文档 / 非已实现的自动 Skill 生成器**。这份规范明确“写一个 `SKILL.md`”与“建成可复用、可信的 Coding Skill”之间的区别，提供 Code Expert Skill 示例及可执行验收思路。参考 [Matt Pocock Skills 固定来源](UPSTREAM-SOURCES.md)，**不复制**第三方 Skill 正文；本仓 `src/catalog.mjs` 的 `SKILLS` 现为只读能力映射（`TAXONOMY`），旧内置 `skills/` 与 `tools/skill-kit.mjs` 已于 2026-12-01 退役，实际安装由 `xander upstream` 调用固定版本的官方上游安装器完成。
 
 ## 1. Skill / Prompt / Agent / Harness 的层级
 
@@ -94,7 +94,7 @@ Do not read secrets, add network dependencies, deploy, push, delete data, or
 claim CI/consumer acceptance unless separately authorized and evidenced.
 ```
 
-本例**故意不提供自动执行的高风险 Tool 定义**。即使把内容复制到磁盘也仍是未经安装、未经 Agent 调用验证的示例。若准备注册到本仓，必须补齐与 `src/catalog.mjs` / `tools/xeng.mjs validate-registry` 一致的全部 metadata、license/source/owner、可运行 tests、依赖闭包与 `references/`，并走 PR，不能直接将示例状态当事实。
+本例**故意不提供自动执行的高风险 Tool 定义**。即使把内容复制到磁盘也仍是未经安装、未经 Agent 调用验证的示例。若准备注册到本仓，必须补齐与 `src/catalog.mjs` / `xander validate-registry` 一致的全部 metadata、license/source/owner、可运行 tests、依赖闭包与 `references/`，并走 PR，不能直接将示例状态当事实。
 
 ## 4. 评测设计与案例表
 
@@ -114,11 +114,11 @@ claim CI/consumer acceptance unless separately authorized and evidenced.
 ## 5. 在现有 Workbench 中安全使用
 
 ```bash
-node tools/xeng.mjs method skills   # 阅读本文
-node tools/xeng.mjs recommend --task feature
-node tools/xeng.mjs upstream plan --task feature --target ../your-project --agent codex
+xander method skills   # 阅读本文
+xander recommend --task feature
+xander upstream plan --task feature --target ../your-project --agent codex
 # --apply --confirm-reviewed 是独立受控安装动作；不要在未经审查时添加
-node tools/xeng.mjs status --target ../your-project
+xander status --target ../your-project
 ```
 
 - **当前可用功能**：选择并固定安装一个上游工作流、原生进度读取与恢复；旧的受管候选 Skills 与 `skill-kit` 已在 2026-11-30 退役。验证层级见 [Agent load](../AGENT_SKILL_LOAD.md)。

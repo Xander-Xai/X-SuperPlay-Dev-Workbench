@@ -278,18 +278,18 @@ const WORKFLOW_DETAIL = {
     setup: "首次在目标项目运行 /setup-matt-pocock-skills：选择 Issue Tracker（GitHub / GitLab / 本地 .scratch），写入 triage 标签与 domain docs。",
     unconfirmed: "需求或方案未确认：先 /grill-with-docs（或 /grilling），它持续质询并同时产出 ADR 与 glossary。",
     confirmed: "需求已在会话中确认：/to-spec 只做综合、不再质询；随后 /to-tickets → /implement。",
-    tracker: "GitHub / GitLab：issue 在远端（gh / glab）；本地 markdown：.scratch/<feature>/spec.md 与 issues/NN-*.md。xeng status 只读本地 .scratch。",
-    recovery: "AI Hero 锁恢复：skills-lock.json + 官方 skills install --frozen-lockfile，即 xeng upstream restore --target <dir> --agent claude-code --apply --confirm-reviewed；不升级 commit，默认拒绝覆盖本地修改。",
+    tracker: "GitHub / GitLab：issue 在远端（gh / glab）；本地 markdown：.scratch/<feature>/spec.md 与 issues/NN-*.md。xander status 只读本地 .scratch。",
+    recovery: "AI Hero 锁恢复：skills-lock.json + 官方 skills install --frozen-lockfile，即 xander upstream restore --target <dir> --agent claude-code --apply --confirm-reviewed；不升级 commit，默认拒绝覆盖本地修改。",
     next: "已安装未配置：先 /setup-matt-pocock-skills；已配置：按 spec 与 tickets 执行。"
   },
   "spec-kit": {
     native: "/speckit-constitution → /speckit-specify →（/speckit-clarify）→ /speckit-plan → /speckit-tasks →（/speckit-analyze、/speckit-checklist）→ /speckit-implement → /speckit-converge",
-    setup: "首次在空目录运行 specify init（xeng upstream install 会调用）；/speckit-constitution 固化项目原则。",
+    setup: "首次在空目录运行 specify init（xander upstream install 会调用）；/speckit-constitution 固化项目原则。",
     unconfirmed: "需求未定：/speckit-specify 先写 spec，再用 /speckit-clarify 做最多 5 个针对性澄清。",
     confirmed: "需求已确认：直接 /speckit-specify → /speckit-plan → /speckit-tasks → /speckit-implement。",
-    tracker: "specs/<n>-<feature>/{spec,plan,tasks}.md 与 tasks.md 复选框；xeng status 读取这些文件。",
-    recovery: "Spec Kit 没有锁恢复：用 Git 恢复项目，或在空的干净目录重新 specify init。xeng upstream restore 只适用于 AI Hero。",
-    next: "在目标项目运行 /speckit-* 原生命令；用 xeng status 读取任务状态。"
+    tracker: "specs/<n>-<feature>/{spec,plan,tasks}.md 与 tasks.md 复选框；xander status 读取这些文件。",
+    recovery: "Spec Kit 没有锁恢复：用 Git 恢复项目，或在空的干净目录重新 specify init。xander upstream restore 只适用于 AI Hero。",
+    next: "在目标项目运行 /speckit-* 原生命令；用 xander status 读取任务状态。"
   },
   specialist: {
     native: "复用项目已有专项工具（见下）。",
@@ -606,12 +606,12 @@ function renderWorkflow() {
     body.append(agentNotes);
     body.append(newElement("p", "install-disclaimer", "这是建议，不是组织级强制规范；项目本地规则与 CI 门禁优先。生成项目还会收到 docs/git-workflow.md 与 .github/pull_request_template.md。"));
   } else if (activeWorkflowTab === "maturity") {
-    body.append(newElement("p", "muted", "L0–L6 是缺口诊断，不是质量分数。xeng maturity 复用 audit 的实际检查，L6 不由静态审计宣称。"));
+    body.append(newElement("p", "muted", "L0–L6 是缺口诊断，不是质量分数。xander maturity 复用 audit 的实际检查，L6 不由静态审计宣称。"));
     body.append(table(
       ["Level", "名称", "可审计含义", "Tier 目标"],
       MATURITY_LEVELS.map(l => [l.id, l.name, l.meaning, Object.entries(MATURITY_TARGET).filter(([, v]) => v === l.id).map(([k]) => k).join(", ") || "—"])
     ));
-    body.append(newElement("p", "install-disclaimer", "运行：node tools/xeng.mjs maturity <path> [--json]。等级按连续达成计算；missing_controls 才是可执行输出。"));
+    body.append(newElement("p", "install-disclaimer", "运行：xander maturity <path> [--json]（未全局注册可用 node <workbench>/tools/xeng.mjs maturity <path> [--json]）。等级按连续达成计算；missing_controls 才是可执行输出。"));
   } else if (activeWorkflowTab === "collaboration") {
     body.append(newElement("p", "muted", "外部多 Agent 编排注册表已退役；它没有真实 Provider 执行，保留只会和上游工作流混淆。这里只保留协作模式与人工 Gate。"));
     body.append(newElement("h3", "", "协作模式与人工 Gate"));
@@ -771,7 +771,7 @@ function renderPlaybooks() {
   if (p.exercises) listSection("隔离练习", p.exercises);
 
   const code = newElement("div", "code-bar");
-  code.append(newElement("code", "", "node tools/xeng.mjs playbook " + p.id));
+  code.append(newElement("code", "", "xander playbook " + p.id));
   body.append(code);
 }
 
@@ -906,7 +906,7 @@ function init() {
   const commitTag = commit === "DEV_UNCOMMITTED" ? "DEV" : commit.slice(0, 7);
   one("#build-marker").textContent = "v" + RUNTIME.version + " · " + commitTag;
   const sideVersion = one("#side-version");
-  if (sideVersion) sideVersion.textContent = "v" + RUNTIME.version;
+  if (sideVersion) sideVersion.textContent = "Xander · v" + RUNTIME.version;
   renderHeroFacts();
   renderSelects();
   renderAddons();

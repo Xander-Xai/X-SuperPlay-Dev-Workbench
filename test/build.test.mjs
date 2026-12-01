@@ -10,6 +10,8 @@ const BUILD_SHA="b".repeat(40);
 test("dev server blocks backslash, encoded traversal and dotfile paths",()=>{
   assert.ok(safeServePath("/")?.endsWith("index.html"));
   assert.equal(safeServePath("/tools%5Cxeng.mjs"),null);
+  assert.equal(safeServePath("/bin/xander.mjs"),null);
+  assert.equal(safeServePath("/bin%5Cxander.mjs"),null);
   assert.equal(safeServePath("/test%5Cbuild.test.mjs"),null);
   assert.equal(safeServePath("/.git%5Cconfig"),null);
   assert.equal(safeServePath("/%2e%2e/package.json"),null);

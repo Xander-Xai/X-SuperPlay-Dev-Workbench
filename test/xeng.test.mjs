@@ -19,10 +19,10 @@ function withTemp(fn){
 test("help and version are offline and non-destructive",()=>{
   const help=cli("--help");
   assert.equal(help.status,0);
-  assert.match(help.stdout,/xeng init/);
+  assert.match(help.stdout,/xander init/);
   const version=cli("version");
   assert.equal(version.status,0);
-  assert.match(version.stdout,/0\.6\.1/);
+  assert.match(version.stdout,/0\.7\.0/);
 });
 
 test("init --dry-run writes nothing",()=>withTemp(dir=>{

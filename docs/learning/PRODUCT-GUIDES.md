@@ -182,7 +182,7 @@ Skill 负责“过程知识”，工具负责“确定性执行”。两者不�
 
 ## 其他产品形态与宿主工程要点（只读参考，非运行时 Route Pack）
 
-> 状态：`REFERENCE_ONLY / NOT_RUNTIME_ROUTE`（整理自 PR #40 研究草案）。以下形态**不**作为 `xeng --type` 运行时路线，也**不**强行注册 14 套校验器；实际项目仍由 `xeng recommend` 选出唯一主工作流（`direct / ai-hero / spec-kit / specialist`），并复用本仓 11 阶段与 `SKILLS` 能力导航，按宿主各自完成真实环境与审核回执。
+> 状态：`REFERENCE_ONLY / NOT_RUNTIME_ROUTE`（整理自 PR #40 研究草案）。以下形态**不**作为 `xander --type` 运行时路线，也**不**强行注册 14 套校验器；实际项目仍由 `xander recommend` 选出唯一主工作流（`direct / ai-hero / spec-kit / specialist`），并复用本仓 11 阶段与 `SKILLS` 能力导航，按宿主各自完成真实环境与审核回执。
 
 | 形态 / 宿主 | 必选边界（不得混用） | 关键负例与不可替代 Gate |
 |---|---|---|

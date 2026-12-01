@@ -1,5 +1,13 @@
 # Roadmap · Evidence over Features
 
+## 2026-12-02 v0.7.0 Xander CLI Brand Upgrade & Global Command Registration
+
+目标：将正式 CLI 命令升级为 `xander`（品牌展示 `Xander`，兼容保留 `xeng`、`npm run xeng` 与 `node tools/xeng.mjs`），实现跨目录全局调用体验，不引入额外运行时依赖或重构架构。
+
+- [x] `bin/xander.mjs` 轻量 CLI 入口：复用 `tools/xeng.mjs` 导出的 `main()`，保留参数与退出码，兼容 Windows / Linux / WSL2 换行符与 `npm link` 符号链接解析。
+- [x] `package.json`：`bin` 注册 `xander`（及兼容别名 `xeng`），新增 `npm run xander`，保留 `private: true`、`npm run xeng` 与 `node tools/xeng.mjs`。
+- [x] 全项目与前端一致化：`RUNTIME.cli = "xander"`、`RUNTIME.version = "0.7.0"`，Web/Markdown/Manifest/Agent 交接/文档统一推荐 `xander` 并附首次 `npm link` 注册与备用命令指引。
+
 ## 2026-12-01 v0.6.1 Integration, Diagnostics & Isolated Validation
 
 目标：完成 PR #52 合入后的最终能力补齐、安装器诊断加固、工程契约治理与隔离环境补充验证，然后冻结 Workbench 架构等待真实项目试点。

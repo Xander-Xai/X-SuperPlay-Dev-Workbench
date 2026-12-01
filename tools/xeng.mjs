@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Workbench engineering CLI. Node-only, zero dependencies.
 // Network is used only by `upstream install` and `upstream restore` after --apply --confirm-reviewed.
-import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync, readdirSync, lstatSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, statSync, mkdirSync, readdirSync, lstatSync, realpathSync } from "node:fs";
 import { resolve, join, dirname, relative, sep, basename, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
@@ -367,7 +367,7 @@ function cmdInit(argv) {
     if (opts.path) throw new Error("Only one target path is allowed");
     opts.path = a;
   }
-  if (!opts.path) throw new Error("Usage: xeng init <path> --profile a,b --tier A|B|C|D [--task feature] [--mode new|existing] [--dry-run]");
+  if (!opts.path) throw new Error("Usage: xander init <path> --profile a,b --tier A|B|C|D [--task feature] [--mode new|existing] [--dry-run]");
   if (!opts.profile) throw new Error("Missing --profile");
   if (!Object.hasOwn(TIERS, opts.tier)) throw new Error("Tier must be A|B|C|D");
   if (!TASK_IDS.includes(opts.task)) throw new Error("Unknown task: " + opts.task);
@@ -1020,7 +1020,7 @@ function cmdBrownfield(argv) {
   for (const f of fitness) console.log("  " + f.lang.padEnd(11) + f.tool.padEnd(22) + f.rule);
   console.log("\nSOP (mapped onto the 11 canonical stages):");
   for (const s of BROWNFIELD_SOP) console.log("  " + s.id + " " + s.title.padEnd(14) + s.mapsTo.join(", "));
-  console.log("\nUse: xeng recommend --task refactor --scope small --risk low  |  xeng playbook brownfield");
+  console.log("\nUse: xander recommend --task refactor --scope small --risk low  |  xander playbook brownfield");
   console.log("This command installs nothing and does not scan a target repository.");
   return 0;
 }
@@ -1055,7 +1055,7 @@ function cmdPlaybook(argv) {
     if (json) { console.log(JSON.stringify(PLAYBOOKS.map(p => ({ id: p.id, name: p.name, profile: p.profile, status: p.status })), null, 2)); return 0; }
     console.log("Engineering playbooks (advisory, not verified):");
     for (const p of PLAYBOOKS) console.log("  " + p.id + " — " + p.name + " [" + p.status + "]");
-    console.log("\nUse: xeng playbook <id> [--json]");
+    console.log("\nUse: xander playbook <id> [--json]");
     return 0;
   }
   const playbook = playbookById(id);
@@ -1081,7 +1081,7 @@ const METHOD_DOCUMENTS = Object.freeze({
 });
 
 const METHOD_ACTIVITY_IDS = new Set(ACTIVITIES.map(a => a.id));
-const METHOD_USAGE = "Usage: xeng method [overview|sources|pilot|design|skills|activities|matrix|A01..A18] [--json] [--template]";
+const METHOD_USAGE = "Usage: xander method [overview|sources|pilot|design|skills|activities|matrix|A01..A18] [--json] [--template]";
 
 function cmdMethod(argv) {
   const flags = new Set(["--json", "--template"]);
@@ -1103,7 +1103,7 @@ function cmdMethod(argv) {
     for (const m of MACRO_STAGES) console.log("  " + m.id + " " + m.name.padEnd(18) + m.canonicalStages.join(", "));
     console.log("\nActivities:");
     for (const a of ACTIVITIES) console.log("  " + a.id + " " + a.name.padEnd(22) + a.stages.join(", "));
-    console.log("\nUse: xeng method A01..A18 [--json] | xeng method matrix | xeng method --template");
+    console.log("\nUse: xander method A01..A18 [--json] | xander method matrix | xander method --template");
     return 0;
   }
 
@@ -1552,29 +1552,30 @@ function cmdStatus(argv) {
 
 function usage() {
   return [
-    "Workbench xeng CLI (Node, offline)",
+    "Xander · X-SuperPlay Dev Workbench CLI (Node, offline)",
     "",
-    "  xeng init <path> --profile a,b --tier A|B|C|D [--task feature] [--mode new|existing] [--name <name>] [--dry-run]",
-    "  xeng audit [path] [--json]",
-    "  xeng doctor [path]",
-    "  xeng maturity [path] [--json]",
-    "  xeng playbook [id] [--json]",
-    "  xeng brownfield [--lang python|javascript|java|go|csharp|rust] [--json]",
-    "  xeng method [overview|sources|pilot|design|skills|activities|matrix|A01..A18] [--json] [--template]",
-    "  xeng validate-registry",
-    "  xeng selftest",
-    "  xeng task <task-id> [--tier=A] [--mode=new] [--type=saas] [--impact=unknown|docs|deterministic|contract|state|security|model-behavior] [--json]",
-    "  xeng route-pack [saas|enterprise|mini-program|app] [--json]",
-    "  xeng matrix [--json]",
-    "  xeng delivery [--json]",
-    "  xeng skills-matrix [--json]",
-    "  xeng version",
-    "  xeng recommend --task <id> [--scope small|feature|large] [--risk low|medium|high] [--workflow direct|ai-hero|spec-kit|specialist] [--json]",
+    "  xander init <path> --profile a,b --tier A|B|C|D [--task feature] [--mode new|existing] [--name <name>] [--dry-run]",
+    "  xander audit [path] [--json]",
+    "  xander doctor [path]",
+    "  xander maturity [path] [--json]",
+    "  xander playbook [id] [--json]",
+    "  xander brownfield [--lang python|javascript|java|go|csharp|rust] [--json]",
+    "  xander method [overview|sources|pilot|design|skills|activities|matrix|A01..A18] [--json] [--template]",
+    "  xander validate-registry",
+    "  xander selftest",
+    "  xander task <task-id> [--tier=A] [--mode=new] [--type=saas] [--impact=unknown|docs|deterministic|contract|state|security|model-behavior] [--json]",
+    "  xander route-pack [saas|enterprise|mini-program|app] [--json]",
+    "  xander matrix [--json]",
+    "  xander delivery [--json]",
+    "  xander skills-matrix [--json]",
+    "  xander version",
+    "  xander recommend --task <id> [--scope small|feature|large] [--risk low|medium|high] [--workflow direct|ai-hero|spec-kit|specialist] [--json]",
     "  --workflow pins the decision; it is reported as an override only when it differs from the rules.",
-    "  xeng upstream plan|install [--task <id>] [--scope small|feature|large] [--risk low|medium|high] [--workflow <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
-    "  xeng upstream restore --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
-    "  xeng status --target <dir> [--json]",
+    "  xander upstream plan|install [--task <id>] [--scope small|feature|large] [--risk low|medium|high] [--workflow <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
+    "  xander upstream restore --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
+    "  xander status --target <dir> [--json]",
     "",
+    "Compat alias: `xeng` / `node tools/xeng.mjs` / `npm run xander -- ...`.",
     "Default commands do not use the network. init never overwrites existing files.",
     "New work uses recommend, upstream install, and status.",
     "upstream install uses the pinned official installer and only after --apply --confirm-reviewed."
@@ -1607,7 +1608,17 @@ export function main(argv = process.argv.slice(2)) {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function isDirectExecution(metaUrl) {
+  if (!process.argv[1]) return false;
+  const self = fileURLToPath(metaUrl);
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(self);
+  } catch {
+    return resolve(process.argv[1]) === self;
+  }
+}
+
+if (isDirectExecution(import.meta.url)) {
   try { process.exitCode = main(); }
   catch (e) { console.error("ERROR: " + e.message); process.exitCode = 2; }
 }

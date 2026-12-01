@@ -33,7 +33,7 @@ function control(id, checks, requirements) {
   return { id, met: missing.length === 0, missing: missing.map(([name]) => name + "=" + statusOf(checks, name)) };
 }
 
-// Pure: takes the same checks array that `xeng audit --json` prints.
+// Pure: takes the same checks array that `xander audit --json` prints.
 export function maturityReport(checks, { tier = "B", profiles = [] } = {}) {
   const aiProfiles = ["ai-application", "rag", "agent"].filter(p => profiles.includes(p));
   const controls = [

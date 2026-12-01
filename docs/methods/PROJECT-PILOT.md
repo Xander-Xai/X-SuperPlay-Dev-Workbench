@@ -21,14 +21,14 @@
 在 Workbench 仓库：
 ```bash
 npm run verify
-node tools/xeng.mjs method
-node tools/xeng.mjs method sources
-node tools/xeng.mjs task feature --type=saas --tier=B
+xander method
+xander method sources
+xander task feature --type=saas --tier=B
 # 请用真实的类型/任务/Tier；下面的 target 仅占位
-node tools/xeng.mjs assemble --target ../your-project --type saas --task feature --tier B --agent codex
+xander init ../your-project --profile saas,web,backend --tier B --dry-run
 ```
 
-`assemble` 默认 dry-run，不写目标。先在**目标产品仓**核验分支、HEAD/dirty、`AGENTS.md`/`CLAUDE.md`、许可、CI、已有测试、真实 run/test 命令、依赖/环境、数据许可；对已有工程可用 `npm run probe -- --target ../your-project --type saas` 只读探测，但它不会实际运行测试或理解业务代码。
+`init --dry-run` 默认只预览，不写目标。先在**目标产品仓**核验分支、HEAD/dirty、`AGENTS.md`/`CLAUDE.md`、许可、CI、已有测试、真实 run/test 命令、依赖/环境、数据许可；对已有工程可用 `npm run probe -- --target ../your-project --type saas` 只读探测，但它不会实际运行测试或理解业务代码。
 
 **停机条件**：目标没有访问授权、当前事实不可核对、需操作真实客户/秘密数据、要求凭据或外部有副作用写入却未批准。先报 `BLOCKED`，不进入实现。
 

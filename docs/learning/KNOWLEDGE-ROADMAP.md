@@ -104,5 +104,5 @@
 ## 边界
 
 - 本路线不启动训练项目；不安装 Skill；不产生真实项目证据。
-- 完成学习层级不等于工程成熟度晋级；`docs/MATURITY.md` 的 L0–L6 仍由 `xeng maturity` 基于真实检查输出。
+- 完成学习层级不等于工程成熟度晋级；`docs/MATURITY.md` 的 L0–L6 仍由 `xander maturity` 基于真实检查输出。
 - 真实项目 Dogfood 仍为 `NOT_RUN / BLOCKED`。

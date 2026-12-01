@@ -101,7 +101,7 @@ test("method CLI rejects arbitrary paths, URLs, duplicate selectors and unknown 
   ]) {
     const r = cli(...args);
     assert.equal(r.status, 2, JSON.stringify(args) + r.stdout + r.stderr);
-    assert.match(r.stderr, /Usage: xeng method/);
+    assert.match(r.stderr, /Usage: xander method/);
   }
 });
 

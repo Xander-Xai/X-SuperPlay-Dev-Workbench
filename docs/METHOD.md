@@ -2,7 +2,7 @@
 
 本文件是 `src/delivery.mjs` 的人类可读导航。它**不是**第二套生命周期：11 阶段、任务路由、Profiles 与证据模型仍是唯一权威（见 [ARCHITECTURE.md](ARCHITECTURE.md)）。
 
-本文件与 `docs/methods/` 的关系：`docs/methods/` 是完整方法文档（范式、上游来源、灯塔试点、AI 产品/Agent 设计、Skill 工厂）；本文件是其上的**机器可读兼容视图**（8 宏阶段 / 18 活动 / 交付 Gate）。`xeng method` 同时服务两者。
+本文件与 `docs/methods/` 的关系：`docs/methods/` 是完整方法文档（范式、上游来源、灯塔试点、AI 产品/Agent 设计、Skill 工厂）；本文件是其上的**机器可读兼容视图**（8 宏阶段 / 18 活动 / 交付 Gate）。`xander method` 同时服务两者。
 
 完整学习体系（18 活动知识、阶段到 Skill 矩阵、可复制提示词、四类产品指南、L1–L6 学习路线）见 [docs/learning/START-HERE.md](learning/START-HERE.md)。
 
@@ -43,17 +43,17 @@ Anthropic《AI-Native SDLC Playbook》的六阶段是交付视图，不是第二
 ## CLI
 
 ~~~bash
-node tools/xeng.mjs method                 # 默认打印完整方法文档 overview
-node tools/xeng.mjs method activities      # 列出 8 宏阶段与 18 活动
-node tools/xeng.mjs method activities --json
-node tools/xeng.mjs method A04             # 查看单项活动全部字段
-node tools/xeng.mjs method A04 --json
-node tools/xeng.mjs method --template      # 生成 Markdown 矩阵模板
-node tools/xeng.mjs method matrix          # 11 阶段 × 宏阶段 × 活动
-node tools/xeng.mjs matrix --json
-node tools/xeng.mjs delivery --json        # 交付状态、Loop、Ticket 契约、四路线、AI Overlay、六阶段 crosswalk
-node tools/xeng.mjs route-pack [type] --json # 路线包：开工前检查、11 阶段流程、Gate、负例、Skill 侧重
-node tools/xeng.mjs skills-matrix --json   # 本地/外部 Skills 与验证层
+xander method                 # 默认打印完整方法文档 overview
+xander method activities      # 列出 8 宏阶段与 18 活动
+xander method activities --json
+xander method A04             # 查看单项活动全部字段
+xander method A04 --json
+xander method --template      # 生成 Markdown 矩阵模板
+xander method matrix          # 11 阶段 × 宏阶段 × 活动
+xander matrix --json
+xander delivery --json        # 交付状态、Loop、Ticket 契约、四路线、AI Overlay、六阶段 crosswalk
+xander route-pack [type] --json # 路线包：开工前检查、11 阶段流程、Gate、负例、Skill 侧重
+xander skills-matrix --json   # 本地/外部 Skills 与验证层
 ~~~
 
 ## 每项活动包含什么
@@ -95,7 +95,7 @@ node tools/xeng.mjs skills-matrix --json   # 本地/外部 Skills 与验证层
 
 ## Ticket Harness 契约
 
-`xeng method` / `xeng delivery --json` 暴露字段；契约字段定义在 `src/delivery.mjs`：
+`xander method` / `xander delivery --json` 暴露字段；契约字段定义在 `src/delivery.mjs`：
 
 `ticket_id, spec_id, base_sha, accepted_AC, blocked_by, allowed_files, allowed_commands, forbidden_actions, negative_tests, iteration_budget, time_budget, external_cost_budget, stop_conditions, rollback, evidence_paths, reviewer`
 
@@ -123,7 +123,7 @@ node tools/xeng.mjs skills-matrix --json   # 本地/外部 Skills 与验证层
 ## Skills 选择
 
 - `SKILLS` 是只读能力映射（14 项，`TAXONOMY`），不是已安装或已验证 Skill。
-- 实际执行入口是 `xeng recommend` + `upstream install`：一次任务只选一个固定版本上游工作流（AI Hero / Spec Kit）；专项任务复用项目已有工具。
+- 实际执行入口是 `xander recommend` + `upstream install`：一次任务只选一个固定版本上游工作流（AI Hero / Spec Kit）；专项任务复用项目已有工具。
 - 外部 Skills 仅由用户在 CLI 显式安装；网站不安装、不 Vendor。
 - 许可证未知（`anthropics/skills`、`vercel-labs/agent-skills`）时禁止复制正文。
 - 验证分层：`STATIC_CHECK → INSTALL → AGENT_DISCOVERY → AGENT_INVOCATION → REAL_PROJECT_EFFECT`，不可互相替代。
@@ -136,7 +136,7 @@ node tools/xeng.mjs skills-matrix --json   # 本地/外部 Skills 与验证层
 - 31–90 天：企业业务系统 + Agent 工作流 + 可选小程序分支。
 - 映射：市场需求 → 真实任务 → 能力缺口 → 最小知识学习 → Skill 辅助 → 代码实现 → 测试证据 → 复盘。
 - 已有 Python / FastAPI / RAG / LangGraph 基础不重复学习。
-- `learningPathTickets()` 把 30/60 天优先活动转成可审查的 Ticket 草案（`PROPOSED_NOT_READY` / `NOT_RUN`）；`xeng delivery --json` 输出 `learningPathTickets`。
+- `learningPathTickets()` 把 30/60 天优先活动转成可审查的 Ticket 草案（`PROPOSED_NOT_READY` / `NOT_RUN`）；`xander delivery --json` 输出 `learningPathTickets`。
 
 ## 边界
 

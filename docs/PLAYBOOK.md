@@ -8,7 +8,7 @@
 
 ## 跨会话恢复与单切片纪律
 
-1. **先恢复方向（只读）**：核对目标仓 `AGENTS.md` / `CLAUDE.md`、已批准 Spec/AC、现有 Git（`HEAD` / dirty / 开放 PR）与 `node tools/xeng.mjs status --target <dir>`（读取 AI Hero `.scratch/` 或 Spec Kit `specs/`），不另建第二套任务数据库。
+1. **先恢复方向（只读）**：核对目标仓 `AGENTS.md` / `CLAUDE.md`、已批准 Spec/AC、现有 Git（`HEAD` / dirty / 开放 PR）与 `xander status --target <dir>`（读取 AI Hero `.scratch/` 或 Spec Kit `specs/`），不另建第二套任务数据库。
 2. **明确版本边界**：确认本期最小闭环、Non-goals 与停止条件；新发现的非阻塞想法记入 Backlog，不在当前切片顺手改整套架构。
 3. **一次只推一张卡**：依赖未满足或权限不明时停在 `BLOCKED`，每假设最多两次无新证据修复即停止并汇报。
 
@@ -67,9 +67,9 @@ Ticket 3：真机弱网/失败恢复 → 审核预检查 → 在获授权时提�
 
 ## 工具顺序
 
-1. `node tools/xeng.mjs init <target> --profile <profile-a,profile-b> --dry-run` 预览工程基线。
+1. `xander init <target> --profile <profile-a,profile-b> --dry-run` 预览工程基线（未注册全局 `xander` 时可用 `node <workbench>/tools/xeng.mjs`）。
 2. `node tools/project-probe.mjs` 只读探测已有项目。
-3. `node tools/xeng.mjs recommend --task <id>` 选定唯一主工作流（`direct` / `ai-hero` / `spec-kit` / `specialist`）。
-4. `node tools/xeng.mjs upstream plan ...` 预览；人工审查后再 `upstream install ... --apply --confirm-reviewed`。`direct` 与专项任务不安装通用框架。
-5. `node tools/xeng.mjs audit` / `doctor` 检查工程事实与漂移。
+3. `xander recommend --task <id>` 选定唯一主工作流（`direct` / `ai-hero` / `spec-kit` / `specialist`）。
+4. `xander upstream plan ...` 预览；人工审查后再 `upstream install ... --apply --confirm-reviewed`。`direct` 与专项任务不安装通用框架。
+5. `xander audit` / `doctor` 检查工程事实与漂移。
 6. 真实执行、记录证据、再谈“完成”。

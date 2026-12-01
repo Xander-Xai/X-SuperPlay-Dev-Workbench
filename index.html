@@ -7,8 +7,8 @@
   <meta name="workbench-commit" content="DEV_UNCOMMITTED" />
   <meta name="theme-color" content="#0d1117" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230d1117'/%3E%3Ctext x='8' y='12' font-family='monospace' font-size='11' fill='%2358a6ff' text-anchor='middle'%3EX%3C/text%3E%3C/svg%3E" />
-  <meta name="description" content="X-SuperPlay Dev Workbench：面向 AI Coding Agent 的软件工程工作台，提供工作流选型、存量工程导航、十一阶段路线与交付验证。" />
-  <title>X-SuperPlay · Dev Workbench</title>
+  <meta name="description" content="X-SuperPlay Dev Workbench（Xander CLI）：面向 AI Coding Agent 的软件工程工作台，提供工作流选型、存量工程导航、十一阶段路线与交付验证。" />
+  <title>Xander · X-SuperPlay Dev Workbench</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="module" src="./src/app.mjs"></script>
 </head>
@@ -17,7 +17,7 @@
     <aside class="sidebar" aria-label="主导航">
       <a class="brand" href="#launcher">
         <span class="brand-mark">X<span>·</span></span>
-        <span><strong>DEV WORKBENCH</strong><small id="side-version">Workbench</small></span>
+        <span><strong>DEV WORKBENCH</strong><small id="side-version">Xander</small></span>
       </a>
       <div class="side-label">WORKSPACE</div>
       <nav class="nav" id="nav">
@@ -50,21 +50,22 @@
               <div>
                 <div class="eyebrow"><span class="pulse"></span> 本地优先 · 不联网 · 单一权威工作流</div>
                 <h1>项目启动器</h1>
-                <p class="view-lead">选择交付对象、任务类型与范围风险，立即获得唯一主工作流（<code>direct / ai-hero / spec-kit / specialist</code>）、可执行 CLI 命令、工程阶段路线与交接清单。</p>
+                <p class="view-lead">选择交付对象、任务类型与范围风险，立即获得唯一主工作流（<code>direct / ai-hero / spec-kit / specialist</code>）、可执行 <code>xander</code> CLI 命令、工程阶段路线与交接清单。</p>
               </div>
               <div class="hero-meta" id="hero-facts" aria-live="polite"></div>
             </div>
             <details class="method-disclosure">
-              <summary>开工说明：上游工作流入口与 AI-Native 工程范式（按需展开）</summary>
+              <summary>开工说明：Xander CLI 注册、上游工作流入口与 AI-Native 工程范式（按需展开）</summary>
               <div class="disclosure-grid">
                 <section class="info-panel" id="native-start" aria-label="从上游工作流开始">
                   <strong>从上游工作流开始 · 不需要先读完 11 / 8 / 18</strong>
                   <ul class="inline-points">
-                    <li><b>选型：</b><code>node tools/xeng.mjs recommend --task feature</code>，输出唯一主工作流。</li>
-                    <li><b>安装：</b><code>node tools/xeng.mjs upstream install ... --apply --confirm-reviewed</code>；<code>direct</code> 与专项任务不安装通用框架。</li>
+                    <li><b>注册 CLI：</b>克隆本仓库后在仓库根目录运行 <code>npm link</code>，即可在任意项目目录直接调用 <code>xander</code>（未注册时可用 <code>node &lt;workbench&gt;/tools/xeng.mjs ...</code> 备用）。</li>
+                    <li><b>选型：</b><code>xander recommend --task feature</code>，输出唯一主工作流。</li>
+                    <li><b>安装：</b><code>xander upstream install ... --apply --confirm-reviewed</code>；<code>direct</code> 与专项任务不安装通用框架。</li>
                     <li><b>AI Hero：</b>首次 <code>/setup-matt-pocock-skills</code>；未确认需求先 <code>/grill-with-docs</code>；已确认再 <code>/to-spec</code> → <code>/to-tickets</code> → <code>/implement</code>。</li>
                     <li><b>Spec Kit：</b><code>/speckit-constitution</code> → <code>/speckit-specify</code> →（<code>/speckit-clarify</code>）→ <code>/speckit-plan</code> → <code>/speckit-tasks</code> → <code>/speckit-implement</code>。</li>
-                    <li><b>进度：</b><code>node tools/xeng.mjs status --target &lt;dir&gt;</code>；AI Hero 可用锁恢复，Spec Kit 没有锁恢复，用 Git 或在空目录重新 <code>specify init</code>。</li>
+                    <li><b>进度：</b><code>xander status --target &lt;dir&gt;</code>；AI Hero 可用锁恢复，Spec Kit 没有锁恢复，用 Git 或在空目录重新 <code>specify init</code>。</li>
                   </ul>
                 </section>
                 <section class="info-panel" id="methodology-entry" aria-label="AI 原生开发范式导航">
@@ -125,7 +126,7 @@
 
                 <div class="subpanel">
                   <div class="subpanel-head">
-                    <strong>主工作流选型参数（与 CLI <code>xeng recommend</code> 同一规则）</strong>
+                    <strong>主工作流选型参数（与 CLI <code>xander recommend</code> 同一规则）</strong>
                     <span class="code-status">SYNCED</span>
                   </div>
                   <div class="form-field">
@@ -161,7 +162,7 @@
                   <div class="command-group">
                     <div class="command-label">上游安装 / 执行命令</div>
                     <div class="code-bar"><code id="oss-command"></code><button id="copy-oss" type="button">复制</button></div>
-                    <p class="field-hint">关键词无法唯一识别时返回 <code>BLOCKED</code> 并提示澄清；安装仅在你显式运行 CLI 时发生。</p>
+                    <p class="field-hint">首次使用需先克隆本仓库并运行 <code>npm link</code> 注册全局 <code>xander</code>（未注册可用 <code>node &lt;workbench&gt;/tools/xeng.mjs</code> 备用）。关键词无法唯一识别时返回 <code>BLOCKED</code> 并提示澄清；安装仅在你显式运行 CLI 时发生。</p>
                   </div>
                 </section>
 
@@ -178,8 +179,9 @@
                   <ul class="check-list" id="obligation-list"></ul>
 
                   <div class="command-group">
-                    <div class="command-label">Workbench 基线初始化预览（dry-run）</div>
+                    <div class="command-label">Xander 基线初始化预览（dry-run）</div>
                     <div class="code-bar"><code id="init-command"></code><button id="copy-command" type="button">复制</button></div>
+                    <p class="field-hint">在目标工程上级目录执行；未执行 <code>npm link</code> 注册全局命令时，可用 <code>node &lt;workbench&gt;/tools/xeng.mjs init ...</code> 备用。</p>
                   </div>
 
                   <div class="export-row">

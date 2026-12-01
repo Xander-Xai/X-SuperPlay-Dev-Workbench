@@ -1,9 +1,13 @@
 {
   "name": "x-superplay-dev-workbench",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "AI-native software delivery workbench: upstream workflow selection, routing, profiles, xeng CLI",
+  "description": "AI-native software delivery workbench: upstream workflow selection, routing, profiles, xander CLI",
+  "bin": {
+    "xander": "./bin/xander.mjs",
+    "xeng": "./bin/xander.mjs"
+  },
   "scripts": {
     "dev": "node tools/serve.mjs",
     "test": "node --test",
@@ -14,6 +18,7 @@
     "verify": "npm run check && npm run scan && npm run security && npm test",
     "build": "node tools/build-site.mjs",
     "probe": "node tools/project-probe.mjs",
+    "xander": "node bin/xander.mjs",
     "xeng": "node tools/xeng.mjs"
   },
   "engines": {

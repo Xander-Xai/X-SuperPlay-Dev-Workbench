@@ -24,7 +24,7 @@ const required=[
   "src/evidence.mjs","src/identity.mjs","src/evidence-identity.mjs",
   "src/playbooks.mjs","src/git-workflow.mjs","src/maturity.mjs","src/delivery.mjs",
   "src/collaboration.mjs","src/route-packs.mjs","src/oss-first.mjs","src/brownfield.mjs",
-  "tools/project-probe.mjs","tools/xeng.mjs","tools/oss-install.mjs","tools/security-gate.mjs",
+  "bin/xander.mjs","tools/project-probe.mjs","tools/xeng.mjs","tools/oss-install.mjs","tools/security-gate.mjs",
   "tools/render-route-docs.mjs",
   "README.md","SECURITY.md","docs/ARCHITECTURE.md","docs/MIGRATION.md","docs/AGENT_SKILL_LOAD.md",
   "docs/PLAYBOOKS.md","docs/GIT_WORKFLOW.md","docs/MATURITY.md","docs/METHOD.md",
