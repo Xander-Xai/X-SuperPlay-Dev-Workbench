@@ -548,30 +548,133 @@ function createGitignoreMatcher(root) {
   };
 }
 
+function gitRun(root, args, extra = {}) {
+  return spawnSync("git", ["-C", root, "-c", "core.quotepath=false", ...args], {
+    encoding: "utf8",
+    windowsHide: true,
+    maxBuffer: 32 * 1024 * 1024,
+    ...extra
+  });
+}
+
+function collectStagedDiffEntries(root) {
+  const diff = gitRun(root, ["diff-files", "--name-only", "-z"]);
+  if (diff.status !== 0 || !diff.stdout) return { blobs: [], skippedOversized: 0 };
+  const dirtyPaths = new Set();
+  for (const rawRel of diff.stdout.split("\0")) {
+    if (!rawRel) continue;
+    const rel = rawRel.replace(/\\/g, "/");
+    if (shouldScanFilename(basename(rel), "security")) dirtyPaths.add(rel);
+  }
+  if (!dirtyPaths.size) return { blobs: [], skippedOversized: 0 };
+
+  const stageList = gitRun(root, ["ls-files", "-z", "--stage"]);
+  if (stageList.status !== 0 || !stageList.stdout) return { blobs: [], skippedOversized: 0 };
+  const candidates = [];
+  for (const record of stageList.stdout.split("\0")) {
+    if (!record) continue;
+    const tab = record.indexOf("\t");
+    if (tab < 0) continue;
+    const [fileMode, oid, stage] = record.slice(0, tab).trim().split(/\s+/);
+    const rel = record.slice(tab + 1).replace(/\\/g, "/");
+    if ((fileMode !== "100644" && fileMode !== "100755") || !dirtyPaths.has(rel)) continue;
+    candidates.push({ rel, oid, stage });
+  }
+  if (!candidates.length) return { blobs: [], skippedOversized: 0 };
+
+  const check = gitRun(root, ["cat-file", "--batch-check"], {
+    input: candidates.map(c => c.oid).join("\n") + "\n"
+  });
+  if (check.status !== 0) return { blobs: [], skippedOversized: 0 };
+  const checkLines = check.stdout.split(/\r?\n/);
+  const toRead = [];
+  let skippedOversized = 0;
+  for (let i = 0; i < candidates.length; i++) {
+    const line = checkLines[i] ?? "";
+    const parts = line.trim().split(/\s+/);
+    if (parts[1] !== "blob" || parts.length < 3) continue;
+    const size = Number(parts[2]);
+    if (!Number.isFinite(size)) continue;
+    if (size > MAX_SCAN_BYTES) { skippedOversized++; continue; }
+    toRead.push({ ...candidates[i], size });
+  }
+
+  const blobs = [];
+  const chunkLimit = 16 * 1024 * 1024;
+  for (let i = 0; i < toRead.length;) {
+    const chunk = [];
+    let chunkBytes = 0;
+    while (i < toRead.length) {
+      const nextBytes = toRead[i].size + 128;
+      if (chunk.length && chunkBytes + nextBytes > chunkLimit) break;
+      chunk.push(toRead[i++]);
+      chunkBytes += nextBytes;
+    }
+    const batch = spawnSync("git", ["-C", root, "cat-file", "--batch"], {
+      input: chunk.map(c => c.oid).join("\n") + "\n",
+      encoding: null,
+      windowsHide: true,
+      maxBuffer: chunkLimit + MAX_SCAN_BYTES
+    });
+    if (batch.status !== 0 || !Buffer.isBuffer(batch.stdout)) continue;
+    let offset = 0;
+    for (const entry of chunk) {
+      const nl = batch.stdout.indexOf(0x0a, offset);
+      if (nl < 0) break;
+      const header = batch.stdout.subarray(offset, nl).toString("utf8");
+      offset = nl + 1;
+      const parts = header.trim().split(/\s+/);
+      if (parts[1] !== "blob" || parts.length < 3) break;
+      const sz = Number(parts[2]);
+      if (!Number.isFinite(sz) || offset + sz > batch.stdout.length) break;
+      const text = batch.stdout.subarray(offset, offset + sz).toString("utf8");
+      offset += sz + 1;
+      const label = entry.stage === "0" ? `${entry.rel} (staged)` : `${entry.rel} (staged:${entry.stage})`;
+      blobs.push({ rel: label, text });
+    }
+  }
+  return { blobs, skippedOversized };
+}
+
 function collectRepoFiles(root, { gitInfo = inspectGitRepo(root), mode = "quality" } = {}) {
   let skippedOversized = 0;
   if (gitInfo.isGitTopLevel) {
-    const ls = spawnSync(
-      "git",
-      ["-C", root, "-c", "core.quotepath=false", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-      { encoding: "utf8", windowsHide: true, maxBuffer: 32 * 1024 * 1024 }
-    );
-    if (ls.status === 0) {
-      const files = [];
-      for (const rawRel of ls.stdout.split("\0")) {
-        if (!rawRel) continue;
-        const rel = rawRel.replace(/\\/g, "/");
-        if (isIgnoredRelPath(rel, false)) continue;
-        if (!shouldScanFilename(basename(rel), mode)) continue;
-        const fp = join(root, ...rel.split("/"));
-        let st;
-        try { st = lstatSync(fp); } catch { continue; }
-        if (!st.isFile()) continue;
-        if (st.size > MAX_SCAN_BYTES) { skippedOversized++; continue; }
-        files.push(fp);
+    const files = [];
+    const seen = new Set();
+    const addRel = (rawRel, applyDirIgnores) => {
+      if (!rawRel) return;
+      const rel = rawRel.replace(/\\/g, "/");
+      if (seen.has(rel)) return;
+      if (applyDirIgnores && isIgnoredRelPath(rel, false)) return;
+      if (!shouldScanFilename(basename(rel), mode)) return;
+      seen.add(rel);
+      const fp = join(root, ...rel.split("/"));
+      let st;
+      try { st = lstatSync(fp); } catch { return; }
+      if (!st.isFile()) return;
+      if (st.size > MAX_SCAN_BYTES) { skippedOversized++; return; }
+      files.push(fp);
+    };
+
+    if (mode === "security") {
+      const tracked = gitRun(root, ["ls-files", "-z", "--cached"]);
+      const untracked = gitRun(root, ["ls-files", "-z", "--others", "--exclude-standard"]);
+      if (tracked.status === 0 && untracked.status === 0) {
+        // Tracked files must never be skipped by IGNORED_DIRS/IGNORED_PATHS (e.g. secrets committed to build/dist).
+        for (const rawRel of tracked.stdout.split("\0")) addRel(rawRel, false);
+        for (const rawRel of untracked.stdout.split("\0")) addRel(rawRel, true);
+        files.sort((a, b) => a.localeCompare(b));
+        const staged = collectStagedDiffEntries(root);
+        skippedOversized += staged.skippedOversized;
+        return { files, stagedBlobs: staged.blobs, skippedOversized, gitScoped: true };
       }
-      files.sort((a, b) => a.localeCompare(b));
-      return { files, skippedOversized, gitScoped: true };
+    } else {
+      const ls = gitRun(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+      if (ls.status === 0) {
+        for (const rawRel of ls.stdout.split("\0")) addRel(rawRel, true);
+        files.sort((a, b) => a.localeCompare(b));
+        return { files, stagedBlobs: [], skippedOversized, gitScoped: true };
+      }
     }
   }
 
@@ -599,7 +702,7 @@ function collectRepoFiles(root, { gitInfo = inspectGitRepo(root), mode = "qualit
     }
   };
   walk(root);
-  return { files: out, skippedOversized, gitScoped: false };
+  return { files: out, stagedBlobs: [], skippedOversized, gitScoped: false };
 }
 
 // Each rule reports only its ID, the relative path, the line and a count.
@@ -728,25 +831,38 @@ function buildAudit(root) {
   if (securityExceptions.length)
     add("security.secret_scan_exception", "FAIL", securityExceptions.length + " project exception(s) target security.secret_scan; secret findings cannot be waived", "security.secret_scan");
 
-  const findings = [];
-  let scanned = 0;
-  for (const fp of securityScan.files) {
-    scanned++;
-    const text = readText(fp);
-    if (!text) continue;
-    const rel = relative(root, fp).split(sep).join("/").replace(/[\u0000-\u001f\u007f]/g, "?");
+  function scanTextForSecrets(text, rel, findings) {
+    if (!text) return;
+    const safeRel = rel.replace(/[\u0000-\u001f\u007f]/g, "?");
     for (const rule of SECRET_RULES) {
       rule.rx.lastIndex = 0;
       let m;
       while ((m = rule.rx.exec(text))) {
         const line = text.slice(0, m.index).split(/\r\n|\r|\n/).length;
-        findings.push({ rel, line, ruleId: rule.id });
+        findings.push({ rel: safeRel, line, ruleId: rule.id });
         if (!rule.rx.global) break;
       }
     }
   }
+
+  const findings = [];
+  for (const fp of securityScan.files) {
+    const text = readText(fp);
+    scanTextForSecrets(text, relative(root, fp).split(sep).join("/"), findings);
+  }
+  for (const blob of securityScan.stagedBlobs) {
+    scanTextForSecrets(blob.text, blob.rel, findings);
+  }
   findings.sort((a, b) => a.rel.localeCompare(b.rel) || a.line - b.line || a.ruleId.localeCompare(b.ruleId));
-  const oversizedNote = securityScan.skippedOversized ? "; skipped " + securityScan.skippedOversized + " oversized file(s)" : "";
+  const worktreeCount = securityScan.files.length;
+  const stagedCount = securityScan.stagedBlobs.length;
+  const scopeSummary = stagedCount
+    ? worktreeCount + " working-tree file(s) and " + stagedCount + " staged index entry/entries"
+    : worktreeCount + " files";
+  const coverage = securityScan.gitScoped
+    ? "tracked + staged index + unignored untracked; gitignored untracked excluded, untracked ignored dirs excluded"
+    : "no git index; directory ignores only (staged index not applicable)";
+  const oversizedNote = securityScan.skippedOversized ? "; skipped " + securityScan.skippedOversized + " oversized file(s) (>2 MiB)" : "";
   if (findings.length) {
     const byRule = {};
     for (const f of findings) byRule[f.ruleId] = (byRule[f.ruleId] ?? 0) + 1;
@@ -755,11 +871,15 @@ function buildAudit(root) {
     const listed = findings.slice(0, 10).map(f => f.rel + ":" + f.line + " [" + f.ruleId + "]").join("; ");
     const more = findings.length > 10 ? " (+" + (findings.length - 10) + " more)" : "";
     add("security.secret_scan", "FAIL", findings.length + " finding(s) in " + fileCount + " file(s) [" + ruleCounts + "]: " + listed + more + oversizedNote + "; match text withheld", "security.secret_scan");
+  } else if (securityScan.skippedOversized) {
+    add(
+      "security.secret_scan",
+      "UNKNOWN",
+      "bounded scan: scanned " + scopeSummary + " (" + coverage + ") with no findings, but skipped " + securityScan.skippedOversized + " oversized file(s) (>2 MiB); unscanned content not verified",
+      "security.secret_scan"
+    );
   } else {
-    const coverage = securityScan.gitScoped
-      ? "tracked + unignored; gitignored untracked excluded"
-      : "no git index; directory ignores only";
-    add("security.secret_scan", "PASS", "scanned " + scanned + " files (" + coverage + oversizedNote + "), no secret-shaped findings", "security.secret_scan");
+    add("security.secret_scan", "PASS", "scanned " + scopeSummary + " (" + coverage + "), no secret-shaped findings", "security.secret_scan");
   }
 
   const envKeys = new Set();
@@ -1092,9 +1212,15 @@ function cmdDoctor(argv) {
 
   const envExample = join(root, ".env.example");
   if (isFile(envExample)) {
-    const keys = new Set((readText(envExample) ?? "").split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith("#") && l.includes("=")).map(l => l.split("=")[0].trim()));
+    const parseEnvKeys = text => new Set(
+      (text ?? "").split(/\r?\n/)
+        .filter(l => l.trim() && !l.trim().startsWith("#") && l.includes("="))
+        .map(l => l.split("=")[0].trim().replace(/^export\s+/, ""))
+        .filter(Boolean)
+    );
+    const keys = parseEnvKeys(readText(envExample));
     for (const envf of readdirSync(root).filter(n => n.startsWith(".env") && n !== ".env.example" && n !== ".gitignore" && isFile(join(root, n)))) {
-      const local = new Set((readText(join(root, envf)) ?? "").split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith("#") && l.includes("=")).map(l => l.split("=")[0].trim()));
+      const local = parseEnvKeys(readText(join(root, envf)));
       const missing = [...keys].filter(k => !local.has(k));
       if (missing.length) add("env-drift", envf, "keys in .env.example but missing locally: " + missing.slice(0, 6).join(", "), "copy new keys and set values locally");
     }
