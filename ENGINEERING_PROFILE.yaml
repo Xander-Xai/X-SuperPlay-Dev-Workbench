@@ -1,0 +1,31 @@
+ownership:
+  current_owner: Xander-Xai/X-SuperPlay-Dev-Workbench
+  historical_provenance: Xander-Xai/X-SuperPlay-AI-Engineering-OS@8553124f238ab463d4a50debad34e871ef8de060
+  governance_reference: AI-Native-Work-Learning-OS (reference only)
+  runtime: x-superplay-dev-workbench 0.6.1
+project:
+  name: X-SuperPlay-Dev-Workbench
+  tier: B
+  task: feature
+  mode: existing
+  profiles: [web, cli]
+  classification_gap: Static browser UI (GitHub Pages) + zero-dependency Node CLI toolset; mapped to closest existing profiles [web, cli] (not saas, backend, or mini-program). No package-lock.json is committed because runtime dependencies are intentionally zero.
+lifecycle:
+  spec_required: required
+  plan_required: required
+  adr_required: conditional
+  review_required: required
+quality:
+  unit_tests: required
+  integration_tests: recommended
+  e2e: optional
+  evals: not_applicable
+security:
+  secret_scan: required
+  review: required
+  dependency_audit: required
+operations:
+  observability: recommended
+  rollback_plan: recommended
+  backup: optional
+exceptions: []

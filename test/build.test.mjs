@@ -4,7 +4,7 @@ import {readFile,stat,readdir} from "node:fs/promises";
 import {dirname,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {build,FILES} from "../tools/build-site.mjs";
-import {safeServePath} from "../tools/serve.mjs";
+import {resolvePort,safeServePath} from "../tools/serve.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const BUILD_SHA="b".repeat(40);
 test("dev server blocks backslash, encoded traversal and dotfile paths",()=>{
@@ -14,6 +14,14 @@ test("dev server blocks backslash, encoded traversal and dotfile paths",()=>{
   assert.equal(safeServePath("/.git%5Cconfig"),null);
   assert.equal(safeServePath("/%2e%2e/package.json"),null);
   assert.equal(safeServePath("/..%5Cpackage.json"),null);
+});
+test("dev server resolvePort uses default 4173 and rejects invalid ports",()=>{
+  assert.equal(resolvePort(undefined),4173);
+  assert.equal(resolvePort(""),4173);
+  assert.equal(resolvePort("4180"),4180);
+  assert.equal(resolvePort("65535"),65535);
+  for(const bad of ["0","-1","65536","4173.5","abc"])
+    assert.throws(()=>resolvePort(bad),/Invalid PORT/);
 });
 test("Pages artifact only has allowlisted browser files",async()=>{
   process.env.GITHUB_SHA=BUILD_SHA;
