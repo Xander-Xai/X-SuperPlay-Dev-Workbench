@@ -89,7 +89,7 @@ export function assemble(input = {}) {
   };
 }
 
-export function xengDryRun(plan) {
+export function xanderDryRun(plan) {
   if (!plan?.profiles?.every(x => /^[a-z][a-z-]*$/.test(x))) throw new Error("Invalid profile");
   const parts = [
     RUNTIME.cli, "init", "../" + slugify(plan.config.name),
@@ -134,8 +134,8 @@ export function toMarkdown(plan) {
     ...stages.map(s => "- " + String(s.index).padStart(2, "0") + " " + s.name + "（" + s.focus + "）"),
     "", "跳过阶段：" + (skipped.map(s => s.id).join(", ") || "无"), "",
     "## 工程初始化（先预览）", "",
-    "在本 Workbench 仓库执行（不再需要旧 Engineering OS 克隆）：", "",
-    "~~~bash", xengDryRun(plan), "~~~", "",
+    "已注册全局 `xander` CLI 时在目标上级目录执行（未全局注册时可用 `node <workbench>/tools/xander.mjs init ...`）：", "",
+    "~~~bash", xanderDryRun(plan), "~~~", "",
     "仅在确认目标目录和文件差异后，手动移除 --dry-run 执行。", "",
     "## 阶段与证据门禁", ""
   ];
@@ -233,7 +233,7 @@ export function toManifest(plan) {
       });
       const installAgent = Object.hasOwn(OSS_AGENTS, config.agent) ? config.agent : null;
       return {
-        init: xengDryRun(plan),
+        init: xanderDryRun(plan),
         workflow: recommendation.workflow,
         installWorkflow: installAgent ? (upstreamInstallCommand(recommendation, installAgent, "../" + slug) || null) : null
       };

@@ -25,7 +25,7 @@ Workbench runtime (this repository)
   src/baseline.mjs       browser-safe normalization of the read-only project baseline
   src/app.mjs            browser UI (no network, no filesystem)
         │
-        ├── tools/xeng.mjs          recommend / upstream / status / init / audit / doctor / task
+        ├── bin/xander.mjs + tools/xander.mjs  recommend / upstream / status / init / audit / doctor / task
         ├── tools/oss-install.mjs   official installer adapter; network only after --apply --confirm-reviewed
         ├── tools/project-probe.mjs read-only local baseline
         └── tools/build-site.mjs    dist allowlist
@@ -68,7 +68,7 @@ Workbench runtime (this repository)
 在 11 阶段权威生命周期之上，仓库提供一层**只读兼容视图**，不建立第二套状态机：
 
 - `src/delivery.mjs`：8 宏阶段 G0–G7、18 活动 A01–A18、商业交付状态、有界 Loop、Ticket Harness 契约与 Skills 冲突矩阵。`validateDelivery()` 接入 `validateCatalog()` 与 `npm run check`。
-- `docs/METHOD.md`：上述机器可读视图的人类可读导航；`xeng method / matrix / delivery / skills-matrix` 输出同一份数据。
+- `docs/METHOD.md`：上述机器可读视图的人类可读导航；`xander method / matrix / delivery / skills-matrix` 输出同一份数据。
 
 学习材料位于 `docs/learning/`（START-HERE、18 活动知识、阶段到 Skill 矩阵、可复制提示词、产品指南、L1–L6 与 30+60 天路线、验收清单），完整方法文档位于 `docs/methods/`。两者都是文档层：不安装 Skill、不运行 Loop、不提升证据状态，也不进入 `dist/` 发布产物。8 宏阶段与 18 活动必须映射回 11 权威阶段；`npm run check` 会拒绝孤儿阶段、重复映射或活动缺少主用 Skill。
 
@@ -110,7 +110,7 @@ Tier C/D 只能降低非安全义务；`security` 的 review/test、`release` �
 
 工作区与 Starter 生成器已于 2026-12-01 退役：Spec、Plan、Tickets 由选中的上游工作流原生生成，工作台不再复制第二套模板。
 
-`xeng status` 只读原生文件：AI Hero 的 `.scratch/<feature>/spec.md` 与 `issues/*.md`，Spec Kit 的 `specs/<n>-<feature>/tasks.md`，加上 Git HEAD 与 clean / dirty 状态，输出当前目标、已完成、未完成、阻塞与下一步。它不建任务数据库，也不把 Markdown 摘要提升为权威来源。
+`xander status` 只读原生文件：AI Hero 的 `.scratch/<feature>/spec.md` 与 `issues/*.md`，Spec Kit 的 `specs/<n>-<feature>/tasks.md`，加上 Git HEAD 与 clean / dirty 状态，输出当前目标、已完成、未完成、阻塞与下一步。它不建任务数据库，也不把 Markdown 摘要提升为权威来源。
 
 `identity.mjs` 仍为 Markdown 导出提供同一 `project_id` / `base_sha` 头；所有导出状态为 `DRAFT_NOT_EXECUTED`。
 
@@ -144,7 +144,7 @@ catalog ──► routing ──► engine ──► handoff
 
 ## 版本与漂移
 
-- 运行时版本在 `RUNTIME.version`，当前 `0.6.1`。
+- 运行时版本在 `RUNTIME.version`，当前 `0.7.0`。
 - 目录数据变更必须通过 `validateCatalog()` 与 `npm run verify`。
 - `tools/dependency-scan.mjs` 检查是否存在对旧私有仓的运行时依赖；历史溯源只在显式允许的文件中出现。
 - 旧仓退役不由本仓库自动执行；需要所有者确认、真实项目验证和单独的回滚计划。

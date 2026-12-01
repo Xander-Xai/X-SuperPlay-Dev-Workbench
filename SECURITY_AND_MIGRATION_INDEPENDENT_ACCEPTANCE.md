@@ -241,7 +241,7 @@ npm run verify                            # 131 passed, 1 skipped, 0 failed
 
 ## 11. 证据索引
 
-- 安全扫描实现：[tools/xeng.mjs](tools/xeng.mjs)
+- 安全扫描实现：`tools/xeng.mjs`（2026-12-02 v0.7.0 起迁移为 [tools/xander.mjs](tools/xander.mjs)）
 - 独立安全 gate：[tools/security-gate.mjs](tools/security-gate.mjs)
 - 安全负例测试：[test/security.test.mjs](test/security.test.mjs)
 - 目录对账测试：[test/reconciliation.test.mjs](test/reconciliation.test.mjs)

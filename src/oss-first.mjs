@@ -271,7 +271,7 @@ export function upstreamInstallCommand(recommendation, agent = "claude-code", ta
   if (recommendation.workflow === "direct" || recommendation.workflow === "specialist") return "";
   if (!Object.hasOwn(AGENTS, agent)) return "";
   const context = recommendation.context ?? {};
-  const parts = ["node", "tools/xeng.mjs", "upstream", "install"];
+  const parts = ["xander", "upstream", "install"];
   if (recommendation.task) parts.push("--task", recommendation.task);
   if (context.scope) parts.push("--scope", context.scope);
   if (context.risk) parts.push("--risk", context.risk);

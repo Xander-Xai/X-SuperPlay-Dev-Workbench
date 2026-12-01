@@ -46,4 +46,4 @@ Git/Worktree 有两层权威，不能混为一层：
 - **Codex**：大上下文重构、跨文件机械变更、独立第二意见；不以“能编译”作为完成证据。
 - **OpenCode**：使用项目级 `.opencode/skills`；安装/加载状态单独验证；并行时使用独立 worktree。
 
-详细规则与禁止动作见网站或 `xeng playbook` 之外的 `src/git-workflow.mjs`；生成项目还会收到 `docs/git-workflow.md` 与 `.github/pull_request_template.md`。
+详细规则与禁止动作见网站或 `xander playbook` 之外的 `src/git-workflow.mjs`；生成项目还会收到 `docs/git-workflow.md` 与 `.github/pull_request_template.md`。

@@ -1,5 +1,13 @@
 # Roadmap · Evidence over Features
 
+## 2026-12-02 v0.7.0 Xander CLI Brand Unification & Legacy `xeng` Retirement
+
+目标：确立 `xander`（品牌展示 `Xander`）作为唯一正式 CLI 入口并彻底退役旧 `xeng` 机制（不再保留兼容别名或转发文件），实现跨目录全局调用体验，不引入额外运行时依赖或重构架构。
+
+- [x] `tools/xeng.mjs` → `tools/xander.mjs` 核心实现迁移，`bin/xander.mjs` 作为唯一正式 npm CLI 入口直接复用 `main()`，保留全部子命令、退出码、LF 换行符与 `realpathSync` 符号链接解析；移除 `tools/xeng.mjs` 与 `xengDryRun` 兼容导出。
+- [x] `package.json`：`bin` 仅注册 `xander`（`./bin/xander.mjs`），`scripts` 保留 `npm run xander`（`node bin/xander.mjs`），彻底删除 `bin.xeng` 与 `scripts.xeng`，保持 `private: true` 与零新增运行时依赖。
+- [x] 全项目与前端一致化：`RUNTIME.cli = "xander"`、`RUNTIME.version = "0.7.0"`，Web/Markdown/Manifest/Agent 交接/现行文档统一使用 `xander` 与 `node <workbench>/tools/xander.mjs` 备用入口；历史审计与迁移记录保持原始事实不变。
+
 ## 2026-12-01 v0.6.1 Integration, Diagnostics & Isolated Validation
 
 目标：完成 PR #52 合入后的最终能力补齐、安装器诊断加固、工程契约治理与隔离环境补充验证，然后冻结 Workbench 架构等待真实项目试点。

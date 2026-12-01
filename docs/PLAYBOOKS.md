@@ -4,10 +4,10 @@
 
 | Playbook | 绑定 | 解决的问题 | 入口 |
 |---|---|---|---|
-| `ai-application` | Profile `ai-application` | AI 应用日常 Feature / Bug / 性能 / 事故；接管陌生代码 | 网站「工程 Playbook」/ `xeng playbook ai-application` |
-| `rag` | Profile `rag` | RAG 从业务需求、语料、切分、索引、检索、评测到上线 | 网站「工程 Playbook」/ `xeng playbook rag` |
-| `agent` | Profile `agent` | Agent 任务契约、Tool Schema、权限、状态机、编排、HITL、测试 | 网站「工程 Playbook」/ `xeng playbook agent` |
-| `brownfield` | 任务型（`taskOriented`，不绑定单一 Profile） | 陌生项目接管、架构审计、技术债、行为基线、渐进式重构、遗留现代化、架构迁移与防退化 | 网站「工程 Playbook」/ `xeng playbook brownfield` |
+| `ai-application` | Profile `ai-application` | AI 应用日常 Feature / Bug / 性能 / 事故；接管陌生代码 | 网站「工程 Playbook」/ `xander playbook ai-application` |
+| `rag` | Profile `rag` | RAG 从业务需求、语料、切分、索引、检索、评测到上线 | 网站「工程 Playbook」/ `xander playbook rag` |
+| `agent` | Profile `agent` | Agent 任务契约、Tool Schema、权限、状态机、编排、HITL、测试 | 网站「工程 Playbook」/ `xander playbook agent` |
+| `brownfield` | 任务型（`taskOriented`，不绑定单一 Profile） | 陌生项目接管、架构审计、技术债、行为基线、渐进式重构、遗留现代化、架构迁移与防退化 | 网站「工程 Playbook」/ `xander playbook brownfield` |
 
 ## 权威边界
 
@@ -48,6 +48,6 @@ Profile 专属补充：
 ## 在项目中如何取得
 
 1. 网站「工程 Playbook」直接查看四份手册并切换标签页。
-2. 本地 CLI：`node tools/xeng.mjs playbook <id>` 打印 Markdown；`--json` 输出结构化内容。
+2. 本地 CLI：`xander playbook <id>` 打印 Markdown（未注册全局 CLI 时可用 `node <workbench>/tools/xander.mjs playbook <id>`）；`--json` 输出结构化内容。
 
 手册内容仍是建议性指南（`ADVISORY_PLAYBOOK_NOT_VERIFIED`）；Agent 交接中不得声称其已执行或已验证。

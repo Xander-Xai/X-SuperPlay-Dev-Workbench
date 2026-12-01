@@ -3,11 +3,11 @@
 L0–L6 不再只是旧仓的治理文档，也不再作为通用组织模型；它被保留为 **Workbench 的本地工程诊断能力**，输出缺口而不是分数。
 
 ~~~bash
-node tools/xeng.mjs maturity <path>
-node tools/xeng.mjs maturity <path> --json
+xander maturity <path>
+xander maturity <path> --json
 ~~~
 
-诊断复用 `xeng audit` 的实际检查结果（README、Profile、测试、CI、密钥扫描、回滚、CHANGELOG、AGENTS/CLAUDE、AI evals），因此不会出现“文档声称 L4、审计找不到控制”的静默漂移。
+诊断复用 `xander audit` 的实际检查结果（README、Profile、测试、CI、密钥扫描、回滚、CHANGELOG、AGENTS/CLAUDE、AI evals），因此不会出现“文档声称 L4、审计找不到控制”的静默漂移。
 
 ## 等级
 

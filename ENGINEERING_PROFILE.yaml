@@ -2,7 +2,7 @@ ownership:
   current_owner: Xander-Xai/X-SuperPlay-Dev-Workbench
   historical_provenance: Xander-Xai/X-SuperPlay-AI-Engineering-OS@8553124f238ab463d4a50debad34e871ef8de060
   governance_reference: AI-Native-Work-Learning-OS (reference only)
-  runtime: x-superplay-dev-workbench 0.6.1
+  runtime: x-superplay-dev-workbench 0.7.0
 project:
   name: X-SuperPlay-Dev-Workbench
   tier: B

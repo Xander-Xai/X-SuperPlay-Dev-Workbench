@@ -13,7 +13,7 @@ import {
 } from "../src/delivery.mjs";
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const cli=(...args)=>spawnSync(process.execPath,["tools/xeng.mjs",...args],{cwd:ROOT,encoding:"utf8"});
+const cli=(...args)=>spawnSync(process.execPath,["tools/xander.mjs",...args],{cwd:ROOT,encoding:"utf8"});
 
 test("delivery model validates and never invents a second lifecycle",()=>{
   assert.deepEqual(validateDelivery(),[]);
@@ -146,7 +146,7 @@ test("delivery matrix has a macro stage and activities for every canonical stage
   }
 });
 
-test("xeng method/matrix/delivery/skills-matrix expose JSON and never claim execution",()=>{
+test("xander method/matrix/delivery/skills-matrix expose JSON and never claim execution",()=>{
   const method=cli("method","activities","--json");
   assert.equal(method.status,0,method.stderr);
   const m=JSON.parse(method.stdout);

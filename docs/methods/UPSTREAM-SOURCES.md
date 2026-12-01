@@ -50,7 +50,7 @@ git rev-parse HEAD
 
 ## 2026-11-30 执行入口使用的固定版本
 
-上面的 `5beb35b` 仍是历史阅读 pin，不是 `xeng upstream` 的安装 pin。2026-11-30 从官方 Release 与提交接口核到的执行 pin 是：
+上面的 `5beb35b` 仍是历史阅读 pin，不是 `xander upstream` 的安装 pin。2026-11-30 从官方 Release 与提交接口核到的执行 pin 是：
 
 | 上游 | 固定版本 | 提交 | 许可 | 安装状态 |
 |---|---|---|---|---|

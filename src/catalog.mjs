@@ -42,9 +42,9 @@ export const GOVERNANCE = Object.freeze({
 
 export const RUNTIME = Object.freeze({
   name: "x-superplay-dev-workbench",
-  version: "0.6.1",
+  version: "0.7.0",
   buildSha: "UNKNOWN_UNTIL_BUILT",
-  cli: "node tools/xeng.mjs"
+  cli: "xander"
 });
 
 // Kept for callers that still read the historical source pin.

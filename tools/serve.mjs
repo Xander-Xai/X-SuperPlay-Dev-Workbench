@@ -9,7 +9,7 @@ export function safeServePath(url){
   const pathname=decodeURIComponent(new URL(url,"http://localhost").pathname).replace(/\\/g,"/");
   const safe=pathname==="/"?"index.html":pathname.replace(/^\/+/,"");
   if(!safe||safe.includes("\0"))return null;
-  if(safe.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||x==="node_modules"||x==="test"||x==="tools"))return null;
+  if(safe.split("/").some(x=>!x||x==="."||x===".."||x.startsWith(".")||x==="node_modules"||x==="test"||x==="tools"||x==="bin"))return null;
   if(safe!=="index.html"&&safe!=="styles.css"&&!safe.startsWith("src/"))return null;
   const target=resolve(root,safe);
   if(target!==root&&!target.startsWith(root+sep))return null;

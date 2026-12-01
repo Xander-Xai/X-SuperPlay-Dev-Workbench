@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {TYPES,STAGES,SKILLS,TASKS,PROFILES,OWNER,PROVENANCE,SOURCE,GOVERNANCE,ROUTE_SOPS} from "../src/catalog.mjs";
-import {slugify,normalizeConfig,assemble,xengDryRun,toMarkdown,toManifest,validateCatalog,clampStageIndex} from "../src/engine.mjs";
+import {slugify,normalizeConfig,assemble,xanderDryRun,toMarkdown,toManifest,validateCatalog,clampStageIndex} from "../src/engine.mjs";
 import {PLAYBOOKS,playbookById,playbookMarkdown,validatePlaybooks} from "../src/playbooks.mjs";
 import {GIT_WORKFLOW,validateGitWorkflow} from "../src/git-workflow.mjs";
 import {MATURITY_LEVELS,maturityReport} from "../src/maturity.mjs";
@@ -65,8 +65,8 @@ test("invalid inputs do not create shell injection",()=>{
   assert.equal(p.config.type,"mini-program");
   assert.equal(p.config.tier,"B");
   assert.equal(p.config.agent,"claude-code");
-  assert.match(xengDryRun(p),/^node tools\/xeng\.mjs init \.\.\/[a-z0-9-]+ --profile mini-program,backend --tier B --task feature --mode new --dry-run$/);
-  assert.ok(!xengDryRun(p).includes("rm -rf"));
+  assert.match(xanderDryRun(p),/^xander init \.\.\/[a-z0-9-]+ --profile mini-program,backend --tier B --task feature --mode new --dry-run$/);
+  assert.ok(!xanderDryRun(p).includes("rm -rf"));
 });
 test("filenames are sanitized",()=>{
   assert.equal(slugify("../x\\bye"),"xbye");

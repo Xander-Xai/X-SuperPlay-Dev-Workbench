@@ -54,14 +54,14 @@ Full-stack demonstration → independent review → authorized merge/release →
 | 需求分流与判断 | `src/catalog.mjs`, `src/routing.mjs`, `docs/PLAYBOOK.md` | 选择 SaaS / enterprise / mini-program / mobile、new/existing、task、Tier、AI/RAG/Agent | 已有 |
 | Discovery、Spec、AC | AI Hero `/grill-with-docs`、`/to-spec`；Spec Kit `/speckit-specify` | Scope / Non-goals、Given–When–Then、权限负例及证据计划 | 上游原生 Spec / AC |
 | Tracer Tickets / 架构 | AI Hero `/to-tickets`；Spec Kit `/speckit-plan`、`/speckit-tasks` | 每张卡竖切 UI→API→data、blocked_by、验证/预算/回退 | 上游原生 Tickets / Tasks |
-| Skills 选择与安装 | `src/oss-first.mjs`, `tools/oss-install.mjs`, `xeng upstream` | 阶段路由、固定版本、dry-run、受控安装、锁/恢复 | 已有；不再内置候选 Skill |
+| Skills 选择与安装 | `src/oss-first.mjs`, `tools/oss-install.mjs`, `xander upstream` | 阶段路由、固定版本、dry-run、受控安装、锁/恢复 | 已有；不再内置候选 Skill |
 | Harness 预备 | `tools/project-probe.mjs`, `src/handoff.mjs`, `docs/AGENT_SKILL_LOAD.md` | HEAD/dirty、指令、最小上下文、工具/权限、真实测试命令 | 部分实现；无独立 Harness 守护进程 |
 | Bounded Loop | `src/handoff.mjs`, `docs/PLAYBOOK.md` | 单任务、每假设最多两次无增量修复、双轴审查、STOP | 文档/模板约束；无自动 Loop Runner |
 | 验证与证据身份 | `src/evidence.mjs`, `src/evidence-identity.mjs` | VERIFIED/UNKNOWN 等严格区分、项目/构建身份 | 模型已实现；未接入全部真实 CI/发布链 |
 | RAG/Agent 交付 | `src/playbooks.mjs`, `docs/PLAYBOOKS.md` | Golden Set、Tool/State/Authorization/HITL、真实 Provider Eval | 方法可用；真实试点未验收 |
 | 发布与升级 | `src/git-workflow.mjs`, `docs/CONTRACT_ALIGNMENT.md` | PR、独立 Review、Release/Consumer evidence、跨项目 Pattern 晋级 | 部分实现 |
 
-**使用顺序**：`node tools/xeng.mjs recommend --task <id>`（选出唯一主工作流）→ `node tools/xeng.mjs upstream plan ...` → `node tools/xeng.mjs status --target <dir>`；方法导航可用 `xeng method` / `xeng task` / `xeng playbook`。本方法**不能**绕过 11 阶段路由或再产生一套自定义 Gate。
+**使用顺序**：`xander recommend --task <id>`（选出唯一主工作流）→ `xander upstream plan ...` → `xander status --target <dir>`；方法导航可用 `xander method` / `xander task` / `xander playbook`（未全局注册时可用 `node <workbench>/tools/xander.mjs ...`）。本方法**不能**绕过 11 阶段路由或再产生一套自定义 Gate。
 
 ## 3. Spec → Tickets → Skills → Harness → Loop 操作规程
 
@@ -80,14 +80,14 @@ Full-stack demonstration → independent review → authorized merge/release →
 
 每张卡为**垂直切片**，而不是“先完成全部前端”之类的横向模块。记录 `ticket_id`、`base_sha`、`blocked_by`、AC 对应、文件边界、允许/禁止动作、风险、测试命令、预计证据、预算、停止条件、回滚、Review 责任。一次执行窗口只有一张 Active Ticket；前置依赖不满足不得进入实现。
 
-跨会话恢复优先复用 Git（`HEAD` / dirty / 开放 PR）、项目已有 ADR、`xeng status --target <dir>` 与上游原生目录（AI Hero `.scratch/<feature>/` 或 Spec Kit `specs/<n>-<feature>/`），先对齐**版本目标、Non-goals 与当前唯一切片**，不把偶发改进直接扩成架构重构，也不另建重复的 `NOW.md` 状态系统。
+跨会话恢复优先复用 Git（`HEAD` / dirty / 开放 PR）、项目已有 ADR、`xander status --target <dir>` 与上游原生目录（AI Hero `.scratch/<feature>/` 或 Spec Kit `specs/<n>-<feature>/`），先对齐**版本目标、Non-goals 与当前唯一切片**，不把偶发改进直接扩成架构重构，也不另建重复的 `NOW.md` 状态系统。
 
 ### D. Skills 的明确边界
 
 本仓 `SKILLS` 为只读能力映射（`TAXONOMY`）：
 `project-discovery → specification → implementation-plan → verification → code-review`，按需叠加 `architecture`、`systematic-debugging`、`documentation-sync`。
 
-旧的内置 `skills/` 与 `tools/skill-kit.mjs` 已于 2026-12-01 退役；实际安装只通过 `xeng recommend` + `xeng upstream plan/install` 选用一个固定版本上游工作流（如 AI Hero 的 `grill-with-docs → to-spec → to-tickets → implement / tdd → code-review` 或 Spec Kit `/speckit-*`）。先查看 [固定版本来源](UPSTREAM-SOURCES.md)，核实许可证与供应链边界；文件存在不等于 Agent 已加载（`AGENT_DISCOVERY`）。
+旧的内置 `skills/` 与 `tools/skill-kit.mjs` 已于 2026-12-01 退役；实际安装只通过 `xander recommend` + `xander upstream plan/install` 选用一个固定版本上游工作流（如 AI Hero 的 `grill-with-docs → to-spec → to-tickets → implement / tdd → code-review` 或 Spec Kit `/speckit-*`）。先查看 [固定版本来源](UPSTREAM-SOURCES.md)，核实许可证与供应链边界；文件存在不等于 Agent 已加载（`AGENT_DISCOVERY`）。
 
 ### E. Harness Contract（必须在目标产品仓核对）
 
@@ -135,14 +135,14 @@ end -> STOP/BLOCKED; never auto-promote UNKNOWN to PASS
 **学习原理**：[上游固定版本与许可证边界](UPSTREAM-SOURCES.md)；**产品/Agent 设计**：[AI 原生产品与 Agent 架构设计模板](AI-NATIVE-PRODUCT-AGENT-DESIGN.md)；**技能工厂**：[Skill Engineering Factory 与 Code Expert Skill 示例](SKILL-ENGINEERING-FACTORY.md)；**动手实践**：[真实项目试点指南、模板与验收表](PROJECT-PILOT.md)。其他工程手册 [真项目 SOP](../PLAYBOOK.md)、[RAG/Agent Playbook](../PLAYBOOKS.md)、[Git 工作流](../GIT_WORKFLOW.md)、[治理对齐及未实现项](../CONTRACT_ALIGNMENT.md)。
 
 ```bash
-node tools/xeng.mjs recommend --task feature
-node tools/xeng.mjs method
-node tools/xeng.mjs method sources
-node tools/xeng.mjs method pilot
-node tools/xeng.mjs method design
-node tools/xeng.mjs method skills
-node tools/xeng.mjs task feature --type=saas --tier=B
-node tools/xeng.mjs playbook agent
+xander recommend --task feature
+xander method
+xander method sources
+xander method pilot
+xander method design
+xander method skills
+xander task feature --type=saas --tier=B
+xander playbook agent
 ```
 
 **注意**：`method` 只打印仓库中的本地文档；以上命令均离线只读，不安装外部 Skill，也不启动 Agent 自动开发。

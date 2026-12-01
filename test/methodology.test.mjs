@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { resolve, dirname, join } from "node:path";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const cli = (...args) => spawnSync(process.execPath, ["tools/xeng.mjs", "method", ...args], {
+const cli = (...args) => spawnSync(process.execPath, ["tools/xander.mjs", "method", ...args], {
   cwd: ROOT, encoding: "utf8", timeout: 15000
 });
 const docs = [
@@ -101,7 +101,7 @@ test("method CLI rejects arbitrary paths, URLs, duplicate selectors and unknown 
   ]) {
     const r = cli(...args);
     assert.equal(r.status, 2, JSON.stringify(args) + r.stdout + r.stderr);
-    assert.match(r.stderr, /Usage: xeng method/);
+    assert.match(r.stderr, /Usage: xander method/);
   }
 });
 

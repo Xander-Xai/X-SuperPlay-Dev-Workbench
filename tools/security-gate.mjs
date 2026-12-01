@@ -4,7 +4,7 @@ import {fileURLToPath} from "node:url";
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const target=process.argv[2]?resolve(process.argv[2]):root;
-const result=spawnSync(process.execPath,[resolve(root,"tools","xeng.mjs"),"audit",target,"--json"],{
+const result=spawnSync(process.execPath,[resolve(root,"tools","xander.mjs"),"audit",target,"--json"],{
   cwd:root,encoding:"utf8"
 });
 if(!result.stdout){

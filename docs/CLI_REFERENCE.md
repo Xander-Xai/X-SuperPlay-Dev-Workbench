@@ -1,11 +1,32 @@
 # CLI 参考
 
-> 状态：`CURRENT`（2026-12-01）。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
+> 状态：`CURRENT`（2026-12-02，v0.7.0）。唯一正式 CLI 命令为 `xander`（品牌展示 `Xander`，核心实现 `tools/xander.mjs`）。旧命令 `xeng`、`npm run xeng` 与 `tools/xeng.mjs` 已于 v0.7.0 彻底退役，不再提供兼容入口。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
 
-## 1. `xeng`
+## 1. 安装、更新与卸载（本地全局 `xander`）
+
+需要先在本地克隆 `X-SuperPlay-Dev-Workbench`（本仓库保持 `private: true`，不发布到 npm 公共仓库）。
+
+- **前置检查**（建议先确认没有同名冲突，不覆盖其他全局工具）：
+  - `node -v`（要求 `>=20`）、`npm -v`、`npm prefix -g`
+  - PowerShell：`Get-Command xander -All`（或 Linux / WSL2：`which -a xander`）
+- **注册全局命令**：
+  ```bash
+  git clone https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
+  cd X-SuperPlay-Dev-Workbench
+  npm link
+  ```
+  完成后可从任意工作目录运行 `xander <command>`（目标相对路径与 `.` 均按当前工作目录解析）。
+- **更新**：在 Workbench 仓库目录运行 `git pull && npm run verify`（符号链接直接指向仓库，无需重装）。
+- **卸载**：`npm unlink -g x-superplay-dev-workbench`。
+- **WSL2 与 Windows 独立性**：Windows 与 WSL2 是各自独立的 Node/npm 运行环境，需分别在对应环境中执行 `npm link`。
+- **尚未注册 / 存在同名冲突时的备用入口**：
+  - `node <workbench>/tools/xander.mjs <command>`
+  - `npm run xander -- <command>`（在 Workbench 仓库内）
+
+## 2. `xander`
 
 ```bash
-node tools/xeng.mjs <command> [options]
+xander <command> [options]
 ```
 
 | 命令 | 作用 | 主要参数 |
@@ -43,26 +64,26 @@ node tools/xeng.mjs <command> [options]
 ### 示例
 
 ```bash
-node tools/xeng.mjs init ../my-app --profile saas,web,backend --tier B --dry-run
-node tools/xeng.mjs recommend --task feature --scope large --json
-node tools/xeng.mjs upstream install --task feature --target ../my-app --agent codex --apply --confirm-reviewed
-node tools/xeng.mjs status --target ../my-app --json
-node tools/xeng.mjs task bug --type saas --json
-node tools/xeng.mjs route-pack mini-program --json
-node tools/xeng.mjs recommend --task refactor --scope small --risk low --language python
-node tools/xeng.mjs brownfield --lang python --json
-node tools/xeng.mjs playbook brownfield
+xander init ../my-app --profile saas,web,backend --tier B --dry-run
+xander recommend --task feature --scope large --json
+xander upstream install --task feature --target ../my-app --agent codex --apply --confirm-reviewed
+xander status --target ../my-app --json
+xander task bug --type saas --json
+xander route-pack mini-program --json
+xander recommend --task refactor --scope small --risk low --language python
+xander brownfield --lang python --json
+xander playbook brownfield
 ```
 
-## 2. 原生进度与入口
+## 3. 原生进度与入口
 
 - AI Hero：`.scratch/<feature>/spec.md` 的 Status，`issues/NN-*.md` 的 Status、复选框、`Blocked by`。
 - Spec Kit：`.specify/feature.json` 指向的 `specs/<n>-<feature>/` 中的 `spec.md`、`tasks.md` 复选框。
 - Git：当前 branch、HEAD 与 clean / dirty 状态。
 
-它只读，不写任务数据库，也不把摘要提升为权威来源。输出中的 `next` 是建议，不是自动执行。AI Hero 的 issue 可能配置在 GitHub / GitLab；此时进度看远端 tracker，`xeng status` 只读本地 `.scratch`。
+它只读，不写任务数据库，也不把摘要提升为权威来源。输出中的 `next` 是建议，不是自动执行。AI Hero 的 issue 可能配置在 GitHub / GitLab；此时进度看远端 tracker，`xander status` 只读本地 `.scratch`。
 
-### 原生工作流入口（不属于 xeng）
+### 原生工作流入口（不属于 xander）
 
 - AI Hero：`/setup-matt-pocock-skills`（首次；配置 Issue Tracker、triage 标签、domain docs）→ 需求未确认时 `/grill-with-docs`（或 `/grilling`）→ `/to-spec` → `/to-tickets` → `/implement`（内部调用 `/tdd` 与 `/code-review`）。
 - Spec Kit：`/speckit-constitution` → `/speckit-specify` →（`/speckit-clarify`）→ `/speckit-plan` → `/speckit-tasks` →（`/speckit-analyze`、`/speckit-checklist`）→ `/speckit-implement` → `/speckit-converge`。
@@ -73,7 +94,7 @@ node tools/xeng.mjs playbook brownfield
 - **AI Hero**：有 `skills-lock.json`。`upstream restore` 用官方 `skills install --frozen-lockfile` 把缺失或被改动的 Skill 文件恢复到固定 commit；不升级，默认拒绝覆盖本地修改。
 - **Spec Kit**：没有锁恢复，也没有对应的 `upstream restore`。用 Git 恢复项目，或在空的干净目录重新 `specify init`；不要承诺不存在的恢复能力。
 
-## 3. 验证层级
+## 4. 验证层级
 
 - `FILES_VERIFIED`：官方安装器退出 0，文件、锁、hash 与所选 Agent 目录匹配。
 - `AGENT_DISCOVERY`：Agent 能读取到已安装 Skill。
@@ -83,7 +104,7 @@ node tools/xeng.mjs playbook brownfield
 
 `check-prerequisites` 成功不是 `speckit-converge` 成功；文件存在不是 Agent 已加载。
 
-## 4. 其他工具
+## 5. 其他工具
 
 | 命令 | 作用 |
 |---|---|
