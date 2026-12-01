@@ -269,3 +269,19 @@ test("parseSimpleYaml ignores prototype-pollution keys and status requires --tar
   const missingTarget=cli("status","--target");
   assert.equal(missingTarget.status,2);
 });
+
+test("config.env_pairing skips test fixtures and names runtime env vars when .env.example is missing",()=>withTemp(dir=>{
+  const target=join(dir,"repo");
+  mkdirSync(join(target,"src"),{recursive:true});
+  mkdirSync(join(target,"test"),{recursive:true});
+  writeFileSync(join(target,"README.md"),"# Repo\n");
+  writeFileSync(join(target,"test","fixture.test.mjs"),"const s = \"process.env.FAKE_TEST_ENV_VAR\";\nconst p = \"os.environ.get('IGNORED_TEST_ENV')\";\n");
+  const clean=JSON.parse(cli("audit",target,"--json").stdout);
+  assert.equal(clean.checks.find(c=>c.name==="config.env_pairing"),undefined);
+
+  writeFileSync(join(target,"src","server.mjs"),"export const port = Number(process.env.PORT || 3000);\n");
+  const flagged=JSON.parse(cli("audit",target,"--json").stdout);
+  const pairing=flagged.checks.find(c=>c.name==="config.env_pairing");
+  assert.equal(pairing.status,"UNKNOWN");
+  assert.match(pairing.detail,/1 env vars read \(PORT\)/);
+}));
