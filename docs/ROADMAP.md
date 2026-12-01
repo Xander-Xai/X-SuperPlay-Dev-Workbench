@@ -1,5 +1,14 @@
 # Roadmap · Evidence over Features
 
+## 2026-12-01 v0.6.1 Integration, Diagnostics & Isolated Validation
+
+目标：完成 PR #52 合入后的最终能力补齐、安装器诊断加固、工程契约治理与隔离环境补充验证，然后冻结 Workbench 架构等待真实项目试点。
+
+- [x] 安装器诊断加固（`tools/oss-install.mjs`）：`formatDiagnosticOutput()` 先脱敏再过滤 ANSI/进度条/回车覆写噪声，超长时保留首尾上下文（默认 8000 字符上限），失败摘要保留退出码与脱敏末尾错误行。
+- [x] Workbench 自身工程契约治理：`ENGINEERING_PROFILE.yaml`（`tier: B`、`profiles: [web, cli]`，诚实记录静态站点 + 零依赖 CLI 分类缺口）、`.env.example`（仅记录可选预览端口 `PORT=4173`）、`tools/serve.mjs` `resolvePort()` 范围校验（`1–65535`）。
+- [x] 隔离环境补充验证（`ISOLATED_FIXTURE_VALIDATION`）：Claude Code `2.1.296` 自动发现与原生 `Skill` 工具调用（Spec Kit `/speckit-constitution`、AI Hero `/setup-matt-pocock-skills`）；Codex `0.159.0` 宿主环境有界诊断；Specialist（`container` / `eval` / `incident` / `security` / `web-test` / `release`）最小隔离验证。
+- [ ] 真实业务项目 Dogfood（Issue #3 保持 `OPEN`）：Beauty-Saas 与微信小程序真机试点继续延期，等待所有者单独指定项目与授权。
+
 ## 2026-12-01 Brownfield capability & 0.6.0 convergence
 
 目标：让工作台同时支持 Greenfield 与 Brownfield，收敛信息架构与校验一致性，不新增第五个主工作流。

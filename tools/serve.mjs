@@ -15,7 +15,14 @@ export function safeServePath(url){
   if(target!==root&&!target.startsWith(root+sep))return null;
   return target;
 }
-const port=Number(process.env.PORT||4173);
+export function resolvePort(raw=process.env.PORT){
+  if(raw===undefined||raw===null||String(raw).trim()==="")return 4173;
+  const text=String(raw).trim();
+  if(!/^\d+$/.test(text))throw new Error("Invalid PORT: "+text+" (expected integer 1-65535)");
+  const port=Number(text);
+  if(!Number.isInteger(port)||port<1||port>65535)throw new Error("Invalid PORT: "+text+" (expected integer 1-65535)");
+  return port;
+}
 const server=createServer(async(req,res)=>{
   try{
     if(req.method!=="GET" && req.method!=="HEAD"){res.writeHead(405);res.end();return;}
@@ -30,5 +37,6 @@ const server=createServer(async(req,res)=>{
   }catch{res.writeHead(404);res.end("Not Found");}
 });
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+  const port=resolvePort();
   server.listen(port,"127.0.0.1",()=>console.log("Dev Workbench: http://127.0.0.1:"+port));
 }

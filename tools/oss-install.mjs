@@ -9,12 +9,63 @@ import { AI_HERO_LOCKED_SKILLS, AGENTS, PINS, buildInstallPlan, checkSteps, lock
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-function redact(text) {
+function redactSecrets(text) {
   return String(text ?? "")
     .replace(/github_pat_[A-Za-z0-9_]+/g, "[REDACTED]")
-    .replace(/ghp_[A-Za-z0-9]+/g, "[REDACTED]")
-    .replace(/(^|[^A-Za-z0-9])sk-[A-Za-z0-9]{20,}/g, "$1[REDACTED]")
-    .slice(0, 8000);
+    .replace(/\bgh[pousr]_[A-Za-z0-9_]{16,}/g, "[REDACTED]")
+    .replace(/(^|[^A-Za-z0-9])sk-(?:proj-)?[A-Za-z0-9_-]{20,}/g, "$1[REDACTED]")
+    .replace(/(\bBearer\s+)[A-Za-z0-9._~+/-]{16,}=*/gi, "$1[REDACTED]")
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:)[^/\s@]+@/gi, "$1[REDACTED]@");
+}
+
+function stripProgressNoise(text) {
+  const noAnsi = String(text ?? "")
+    .replace(/\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, "")
+    .replace(/[\u001b\u009b]\[[0-9;?]*[ -/]*[@-~]/g, "");
+  const lines = [];
+  for (const rawLine of noAnsi.replace(/\r\n/g, "\n").split("\n")) {
+    const line = rawLine.includes("\r")
+      ? rawLine.split("\r").filter(part => part.trim()).at(-1) ?? ""
+      : rawLine;
+    if (/^\s*(?:[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⣾⣽⣻⢿⡿⣟⣯⣷|\\/*•●○◐◓◑◒]+\s*|\[?[=#▓▒░█.\-]{4,}\]?\s*\d{1,3}%?\s*)$/.test(line)) {
+      continue;
+    }
+    lines.push(line);
+  }
+  return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export function formatDiagnosticOutput(text, maxChars = 8000) {
+  const cleaned = stripProgressNoise(redactSecrets(text));
+  if (cleaned.length <= maxChars) return cleaned;
+  const headChars = Math.max(0, Math.floor(maxChars * 0.25));
+  const markerTemplate = `\n... [truncated ${cleaned.length} chars total] ...\n`;
+  const tailChars = Math.max(0, maxChars - headChars - markerTemplate.length);
+  const head = headChars > 0 ? cleaned.slice(0, headChars).trimEnd() : "";
+  const tail = tailChars > 0 ? cleaned.slice(-tailChars).trimStart() : "";
+  const omitted = Math.max(0, cleaned.length - head.length - tail.length);
+  const marker = `\n... [truncated ${omitted} chars] ...\n`;
+  return (head + marker + tail).slice(0, maxChars);
+}
+
+function redact(text) {
+  return formatDiagnosticOutput(text, 8000);
+}
+
+function normalizeRun(rawRun) {
+  return {
+    status: rawRun?.status ?? 1,
+    error: rawRun?.error ?? null,
+    stdout: redact(rawRun?.stdout),
+    stderr: redact(rawRun?.stderr)
+  };
+}
+
+function diagnosticTailLine(run) {
+  const combined = [run?.stderr, run?.stdout].filter(Boolean).join("\n");
+  const last = combined.split(/\r?\n/).map(s => s.trim()).filter(Boolean).at(-1) || "";
+  if (!last) return "";
+  return last.length > 220 ? "..." + last.slice(-217) : last;
 }
 
 function readJson(file) {
@@ -315,20 +366,21 @@ export function applyPlan(plan, options = {}) {
         return finish(target, options, { status: "BLOCKED", note: "Spec Kit --force requires a clean Git worktree; no installer invoked", runs: [] });
       }
     }
-    const run = runner(step, target, platform);
-    runs.push({ id: step.id, status: run.status, error: run.error, stdout: run.stdout, stderr: run.stderr });
+    const run = normalizeRun(runner(step, target, platform));
+    runs.push({ id: step.id, ...run });
     if (run.status !== 0) {
+      const tail = diagnosticTailLine(run);
       return finish(target, options, {
         status: run.error === "ENOENT" || run.status === 127 ? "BLOCKED" : "FAILED",
-        note: step.id + " exited " + run.status + (run.error ? " (" + run.error + ")" : ""),
+        note: step.id + " exited " + run.status + (run.error ? " (" + run.error + ")" : "") + (tail ? ": " + tail : ""),
         runs
       });
     }
   }
   if (plan.workflow === "ai-hero") {
     const check = checkSteps()[0];
-    const checked = runner(check, target, platform);
-    runs.push({ id: check.id, status: checked.status, error: checked.error, stdout: checked.stdout, stderr: checked.stderr });
+    const checked = normalizeRun(runner(check, target, platform));
+    runs.push({ id: check.id, ...checked });
     if (checked.status !== 0) {
       return finish(target, options, { status: "FAILED", note: "skills check failed; not marking FILES_VERIFIED", runs });
     }
@@ -560,10 +612,15 @@ function restore(argv, log) {
   const runner = defaultRunner;
   const runs = [];
   for (const step of plan.steps) {
-    const run = runner(step, target, process.platform);
-    runs.push({ id: step.id, status: run.status, error: run.error, stdout: run.stdout, stderr: run.stderr });
+    const run = normalizeRun(runner(step, target, process.platform));
+    runs.push({ id: step.id, ...run });
     if (run.status !== 0) {
-      printResult({ status: run.error === "ENOENT" ? "BLOCKED" : "FAILED", note: step.id + " exited " + run.status, runs }, argv.includes("--json"), log);
+      const tail = diagnosticTailLine(run);
+      printResult({
+        status: run.error === "ENOENT" || run.status === 127 ? "BLOCKED" : "FAILED",
+        note: step.id + " exited " + run.status + (run.error ? " (" + run.error + ")" : "") + (tail ? ": " + tail : ""),
+        runs
+      }, argv.includes("--json"), log);
       return 2;
     }
   }

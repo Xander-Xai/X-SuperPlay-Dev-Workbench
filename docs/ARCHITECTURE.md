@@ -144,7 +144,7 @@ catalog ──► routing ──► engine ──► handoff
 
 ## 版本与漂移
 
-- 运行时版本在 `RUNTIME.version`，当前 `0.6.0`。
+- 运行时版本在 `RUNTIME.version`，当前 `0.6.1`。
 - 目录数据变更必须通过 `validateCatalog()` 与 `npm run verify`。
 - `tools/dependency-scan.mjs` 检查是否存在对旧私有仓的运行时依赖；历史溯源只在显式允许的文件中出现。
 - 旧仓退役不由本仓库自动执行；需要所有者确认、真实项目验证和单独的回滚计划。

@@ -8,7 +8,7 @@ import {
   recommend, buildInstallPlan, reviewInstall, installSteps, restoreSteps, reviewRestore, sameVersion,
   AI_HERO_LOCKED_SKILLS, AI_HERO_WORKFLOW_SKILLS, PINS, upstreamInstallCommand
 } from "../src/oss-first.mjs";
-import { applyPlan, officialCommand, parseSelection, snapshotTarget, specKitIntegrationOk, specKitDiff } from "../tools/oss-install.mjs";
+import { applyPlan, formatDiagnosticOutput, officialCommand, parseSelection, snapshotTarget, specKitIntegrationOk, specKitDiff } from "../tools/oss-install.mjs";
 
 test("Windows resolves npm to the official entry point without shell", () => {
   const npx = officialCommand(["npx", "--yes", "skills@1.9.1", "check"], "win32");
@@ -454,6 +454,54 @@ test("applyPlan respects plan.existingWorktree for Spec Kit on a clean non-empty
     });
     assert.equal(called, true);
     assert.equal(reachedRunner.status, "FAILED");
+    assert.match(reachedRunner.note, /exited 1: mock-stop/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("formatDiagnosticOutput filters progress-bar noise, redacts tokens, and keeps trailing errors within bounds", () => {
+  const secretToken = ["ghp", "1234567890abcdef12345678"].join("_");
+  const openAiToken = "sk-" + "proj-" + "abcdefghijklmnop12345678";
+  const progressFrames = Array.from({ length: 400 }, (_, i) =>
+    `\u001b[32m⠋ Downloading skill ${i} ...\u001b[0m\r\u001b[32m⠙ Downloading skill ${i} ...\u001b[0m\r[=====${"=".repeat(10)}] ${i % 100}%`
+  ).join("\n");
+  const synthetic = [
+    "START installing skills@1.9.1 with " + secretToken,
+    progressFrames,
+    "PADDING " + "x".repeat(9500),
+    "FATAL ETIMEDOUT registry fetch failed with " + openAiToken
+  ].join("\n");
+
+  const formatted = formatDiagnosticOutput(synthetic, 8000);
+  assert.ok(formatted.length <= 8000, "output must stay bounded");
+  assert.equal(formatted.includes(secretToken), false);
+  assert.equal(formatted.includes(openAiToken), false);
+  assert.ok(formatted.includes("[REDACTED]"));
+  assert.match(formatted, /START installing skills@1\.9\.1/);
+  assert.match(formatted, /FATAL ETIMEDOUT registry fetch failed/);
+  assert.equal(formatted.includes("⠋ Downloading"), false);
+  assert.equal(formatted.includes("\u001b["), false);
+});
+
+test("applyPlan preserves exit code and trailing redacted error when progress bars precede failure", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oss-diag-"));
+  try {
+    const plan = buildInstallPlan(recommend({ task: "feature" }), { agent: "claude-code", platform: "linux", target: dir });
+    const noisyErr = "⠋ Installing...\r⠙ Installing...\n" + "log line ".repeat(1400) + "\nError: ECONNRESET while fetching skill #38";
+    const result = applyPlan(plan, {
+      apply: true,
+      confirmReviewed: true,
+      confirmNoPlugin: true,
+      pluginCheck: "ABSENT",
+      target: dir,
+      root: "D:/not-the-target",
+      runner() { return { status: 1, stdout: "", stderr: noisyErr, error: null }; }
+    });
+    assert.equal(result.status, "FAILED");
+    assert.match(result.note, /exited 1: Error: ECONNRESET while fetching skill #38/);
+    assert.ok(result.runs[0].stderr.length <= 8000);
+    assert.match(result.runs[0].stderr, /ECONNRESET while fetching skill #38/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

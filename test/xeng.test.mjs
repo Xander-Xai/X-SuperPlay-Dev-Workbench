@@ -22,7 +22,7 @@ test("help and version are offline and non-destructive",()=>{
   assert.match(help.stdout,/xeng init/);
   const version=cli("version");
   assert.equal(version.status,0);
-  assert.match(version.stdout,/0\.6\.0/);
+  assert.match(version.stdout,/0\.6\.1/);
 });
 
 test("init --dry-run writes nothing",()=>withTemp(dir=>{

@@ -92,4 +92,4 @@ node tools/xeng.mjs playbook brownfield
 | `node tools/dependency-scan.mjs` | 拒绝活跃的旧仓依赖引用 |
 | `node tools/security-gate.mjs` | 密钥扫描；fail-closed、脱敏 |
 | `node tools/build-site.mjs` | 构建并审计 Pages 白名单 |
-| `node tools/serve.mjs` | 本地静态预览（`127.0.0.1:4173`） |
+| `node tools/serve.mjs` | 本地静态预览（默认 `127.0.0.1:4173`，可选 `PORT` 1–65535，见 `.env.example`） |
