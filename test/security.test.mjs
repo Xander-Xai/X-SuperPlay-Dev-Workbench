@@ -268,3 +268,173 @@ test("standalone security gate passes a clean project and fails a planted secret
   assert.match(bad.stdout+bad.stderr,/security\.secret_scan: FAIL/);
   assert.doesNotMatch(bad.stdout+bad.stderr,/NOT_APPLICABLE/);
 }));
+
+test("empty placeholders in .env.example do not false-positive while real values still fail",()=>withTemp(dir=>{
+  const target=makeProject(dir);
+  writeFileSync(join(target,".env.example"),[
+    "VIKUNJA_PASSWORD=",
+    "VIKUNJA_PROJECT_ID=",
+    "FEISHU_APP_SECRET=",
+    "FEISHU_DOMAIN=feishu",
+    "MINIMAX_CN_API_KEY=",
+    "DAILY_OS_ACTORS=owner",
+    "VIKUNJA_TOKEN=",
+    "DAILY_OS_EXIT_AFTER_SENT=0",
+    "EMPTY_DOUBLE_QUOTES=\"\"",
+    "EMPTY_SINGLE_QUOTES=''",
+    "SPACE_ONLY_TOKEN=   ",
+    "COMMENTED_PWD=   # some_long_comment_identifier_12345"
+  ].join("\n")+"\n");
+  const ok=cli("audit",target,"--json");
+  assert.equal(ok.status,0,ok.stdout+ok.stderr);
+  assert.equal(JSON.parse(ok.stdout).checks.find(c=>c.name==="security.secret_scan").status,"PASS");
+
+  const realSecret="Real"+"SecretValue"+"987654321";
+  writeFileSync(join(target,".env.example"),"VIKUNJA_PASSWORD="+realSecret+"\n");
+  const bad=cli("audit",target,"--json");
+  assert.equal(bad.status,2);
+  assertNoLeak(bad,[realSecret]);
+  const scan=JSON.parse(bad.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(scan.status,"FAIL");
+  assert.match(scan.detail,/\.env\.example:1 \[secret\.generic-assignment\]/);
+}));
+
+test("gitignored untracked runtime files are excluded but secrets committed to git still fail",()=>withTemp(dir=>{
+  const repo=join(dir,"git-repo");
+  mkdirSync(join(repo,"tests"),{recursive:true});
+  mkdirSync(join(repo,".github","workflows"),{recursive:true});
+  mkdirSync(join(repo,"data","secrets"),{recursive:true});
+  const git=(...args)=>spawnSync("git",args,{cwd:repo,encoding:"utf8"});
+  assert.equal(git("init","-q").status,0);
+  git("config","user.email","test@example.invalid");
+  git("config","user.name","Test");
+  writeFileSync(join(repo,"README.md"),"# Fixture\n");
+  writeFileSync(join(repo,"AGENTS.md"),"# Agents\n");
+  writeFileSync(join(repo,"CLAUDE.md"),"# Claude\n");
+  writeFileSync(join(repo,".gitignore"),".env\ndata/\n");
+  writeFileSync(join(repo,".env.example"),"API_TOKEN=\n");
+  writeFileSync(join(repo,"tests","smoke.test.mjs"),"import test from 'node:test';\n");
+  writeFileSync(join(repo,".github","workflows","ci.yml"),"name: ci\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n");
+  writeFileSync(join(repo,"ENGINEERING_PROFILE.yaml"),"project:\n  name: fixture\n  tier: B\n  profiles: []\nexceptions: []\n");
+  assert.equal(git("add",".").status,0);
+  assert.equal(git("commit","-qm","init").status,0);
+
+  const localToken=fakeToken("ghp_");
+  writeFileSync(join(repo,".env"),"API_TOKEN="+localToken+"\n");
+  writeFileSync(join(repo,"data","secrets","runtime.txt"),localToken+"\n");
+  const clean=cli("audit",repo,"--json");
+  assert.equal(clean.status,0,clean.stdout+clean.stderr);
+  const cleanScan=JSON.parse(clean.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(cleanScan.status,"PASS");
+  assert.match(cleanScan.detail,/gitignored untracked excluded/);
+
+  // Accidentally force-adding an ignored .env into Git must still be caught.
+  assert.equal(git("add","-f",".env").status,0);
+  assert.equal(git("commit","-qm","accidental env commit").status,0);
+  const leaked=cli("audit",repo,"--json");
+  assert.equal(leaked.status,2);
+  assertNoLeak(leaked,[localToken]);
+  const leakedScan=JSON.parse(leaked.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(leakedScan.status,"FAIL");
+  assert.match(leakedScan.detail,/\.env:1/);
+}));
+
+function makeGitFixture(dir,name="git-fixture"){
+  const repo=join(dir,name);
+  mkdirSync(join(repo,"tests"),{recursive:true});
+  mkdirSync(join(repo,".github","workflows"),{recursive:true});
+  const git=(...args)=>spawnSync("git",args,{cwd:repo,encoding:"utf8"});
+  assert.equal(git("init","-q").status,0);
+  git("config","user.email","test@example.invalid");
+  git("config","user.name","Test");
+  writeFileSync(join(repo,"README.md"),"# Fixture\n");
+  writeFileSync(join(repo,"AGENTS.md"),"# Agents\n");
+  writeFileSync(join(repo,"CLAUDE.md"),"# Claude\n");
+  writeFileSync(join(repo,".gitignore"),".env\n");
+  writeFileSync(join(repo,".env.example"),"APP_MODE=local\n");
+  writeFileSync(join(repo,"tests","smoke.test.mjs"),"import test from 'node:test';\n");
+  writeFileSync(join(repo,".github","workflows","ci.yml"),"name: ci\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n");
+  writeFileSync(join(repo,"ENGINEERING_PROFILE.yaml"),"project:\n  name: fixture\n  tier: B\n  profiles: []\nexceptions: []\n");
+  assert.equal(git("add",".").status,0);
+  assert.equal(git("commit","-qm","init").status,0);
+  return {repo,git};
+}
+
+test("tracked secrets in build/dist fail security scan while untracked build/dist remain excluded",()=>withTemp(dir=>{
+  const {repo,git}=makeGitFixture(dir,"tracked-ignored-dirs");
+  const untrackedToken=fakeToken("ghp_");
+  mkdirSync(join(repo,"build"),{recursive:true});
+  mkdirSync(join(repo,"dist"),{recursive:true});
+  writeFileSync(join(repo,"build","untracked.js"),"const t=\""+untrackedToken+"\";\n");
+  writeFileSync(join(repo,"dist","untracked.js"),"const t=\""+untrackedToken+"\";\n");
+  const clean=cli("audit",repo,"--json");
+  assert.equal(clean.status,0,clean.stdout+clean.stderr);
+  assert.equal(JSON.parse(clean.stdout).checks.find(c=>c.name==="security.secret_scan").status,"PASS");
+
+  const committedToken="ghp_"+"TrackedBuildSecret1234567890";
+  writeFileSync(join(repo,"build","committed.js"),"const t=\""+committedToken+"\";\n");
+  writeFileSync(join(repo,"dist","committed.js"),"const t=\""+committedToken+"\";\n");
+  assert.equal(git("add","-f","build/committed.js","dist/committed.js").status,0);
+  assert.equal(git("commit","-qm","commit build and dist").status,0);
+  const bad=cli("audit",repo,"--json");
+  assert.equal(bad.status,2);
+  assertNoLeak(bad,[committedToken]);
+  const scan=JSON.parse(bad.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(scan.status,"FAIL");
+  assert.match(scan.detail,/build\/committed\.js:1/);
+  assert.match(scan.detail,/dist\/committed\.js:1/);
+}));
+
+test("oversized candidate files downgrade security scan from PASS to UNKNOWN and fail security gate",()=>withTemp(dir=>{
+  const {repo,git}=makeGitFixture(dir,"oversized");
+  writeFileSync(join(repo,"big.json"),"{\"pad\":\""+"a".repeat(2*1024*1024+128)+"\"}\n");
+  assert.equal(git("add","big.json").status,0);
+  assert.equal(git("commit","-qm","add oversized json").status,0);
+  const res=cli("audit",repo,"--json");
+  assert.equal(res.status,1,res.stdout+res.stderr);
+  const scan=JSON.parse(res.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(scan.status,"UNKNOWN");
+  assert.match(scan.detail,/bounded scan:/);
+  assert.match(scan.detail,/skipped 1 oversized file\(s\)/);
+  assert.match(scan.detail,/unscanned content not verified/);
+
+  const g=gate(repo);
+  assert.equal(g.status,2);
+  assert.doesNotMatch(g.stdout,/SECURITY GATE PASS/);
+  assert.match(g.stderr,/security\.secret_scan: UNKNOWN/);
+}));
+
+test("staged secrets in git index fail even when working tree file is cleaned or deleted",()=>withTemp(dir=>{
+  const {repo,git}=makeGitFixture(dir,"staged-secrets");
+  const stagedToken=fakeToken("ghp_");
+  const deletedToken="ghp_"+"StagedDeletedSecret1234567890";
+  writeFileSync(join(repo,"staged.js"),"const t=\""+stagedToken+"\";\n");
+  assert.equal(git("add","staged.js").status,0);
+  writeFileSync(join(repo,"staged.js"),"const t=\"\";\n");
+
+  writeFileSync(join(repo,"staged-deleted.js"),"const t=\""+deletedToken+"\";\n");
+  assert.equal(git("add","staged-deleted.js").status,0);
+  rmSync(join(repo,"staged-deleted.js"));
+
+  const res=cli("audit",repo,"--json");
+  assert.equal(res.status,2);
+  assertNoLeak(res,[stagedToken,deletedToken]);
+  const scan=JSON.parse(res.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(scan.status,"FAIL");
+  assert.match(scan.detail,/staged\.js \(staged\):1/);
+  assert.match(scan.detail,/staged-deleted\.js \(staged\):1/);
+}));
+
+test("doctor env-drift reports only variable names and never leaks secret values",()=>withTemp(dir=>{
+  const target=makeProject(dir);
+  const secretA="SecretValueOne1234567890";
+  const secretB="SecretValueTwo1234567890";
+  writeFileSync(join(target,".env.example"),"MISSING_API_KEY="+secretA+"\nPRESENT_KEY=placeholder\n");
+  writeFileSync(join(target,".env"),"PRESENT_KEY="+secretB+"\n");
+  const doc=cli("doctor",target);
+  assert.equal(doc.status,1);
+  assertNoLeak(doc,[secretA,secretB]);
+  assert.match(doc.stdout,/env-drift/);
+  assert.match(doc.stdout,/MISSING_API_KEY/);
+}));
+

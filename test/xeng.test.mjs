@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
-import {mkdtempSync,writeFileSync,readFileSync,existsSync,rmSync,appendFileSync} from "node:fs";
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,rmSync,appendFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
@@ -200,6 +200,66 @@ test("playbook lists four manuals and prints an advisory one",()=>{
   const unknown=cli("playbook","nope");
   assert.equal(unknown.status,2);
 });
+
+test("audit and doctor recognize git worktrees and respect .gitignore boundaries",()=>withTemp(dir=>{
+  const mainRepo=join(dir,"main-repo");
+  const wtRepo=join(dir,"wt-repo");
+  mkdirSync(mainRepo,{recursive:true});
+  const git=(cwd,...args)=>spawnSync("git",args,{cwd,encoding:"utf8"});
+  assert.equal(git(mainRepo,"init","-q").status,0);
+  git(mainRepo,"config","user.email","test@example.invalid");
+  git(mainRepo,"config","user.name","Test");
+  assert.equal(cli("init",mainRepo,"--profile","saas","--tier","B").status,0);
+  writeFileSync(join(mainRepo,".gitignore"),".env\ndata/\n.venv_custom/\n");
+  writeFileSync(join(mainRepo,".env.example"),"APP_MODE=local\n");
+  writeFileSync(join(mainRepo,"tests","smoke.test.mjs"),"import test from 'node:test';\n");
+  mkdirSync(join(mainRepo,".github","workflows"),{recursive:true});
+  writeFileSync(join(mainRepo,".github","workflows","ci.yml"),"name: ci\non: push\n");
+  assert.equal(git(mainRepo,"add",".").status,0);
+  assert.equal(git(mainRepo,"commit","-qm","init").status,0);
+  assert.equal(git(mainRepo,"worktree","add","-q","-b","wt-branch",wtRepo).status,0);
+
+  // Plant ignored runtime directories, fake tests, env reads, broken links and an oversized file in the worktree.
+  const ignoredBackup=join(wtRepo,"data","backups");
+  const ignoredVenv=join(wtRepo,".venv_custom","lib");
+  mkdirSync(ignoredBackup,{recursive:true});
+  mkdirSync(ignoredVenv,{recursive:true});
+  writeFileSync(join(ignoredBackup,"broken.md"),"[missing](./does-not-exist.md)\n");
+  writeFileSync(join(ignoredBackup,"test_ignored.py"),"def test_ok(): pass\n");
+  writeFileSync(join(ignoredBackup,"huge.json"),"{\"pad\":\""+"x".repeat(2500000)+"\"}\n");
+  writeFileSync(join(ignoredVenv,"pkg.py"),"import os\nos.environ.get('IGNORED_VENV_SECRET_VAR')\n");
+
+  const doc=cli("doctor",wtRepo);
+  assert.equal(doc.status,0,doc.stdout+doc.stderr);
+  assert.match(doc.stdout,/DOCTOR: no drift findings/);
+
+  const res=cli("audit",wtRepo,"--json");
+  assert.equal(res.status,0,res.stdout+res.stderr);
+  const report=JSON.parse(res.stdout);
+  const gitCheck=report.checks.find(c=>c.name==="git.repo");
+  assert.equal(gitCheck.status,"PASS");
+  assert.match(gitCheck.detail,/worktree/i);
+  assert.equal(report.checks.find(c=>c.name==="tests.present").detail,"1 test files found");
+  assert.equal(report.checks.find(c=>c.name==="config.env_pairing").status,"PASS");
+
+  // A broken .git file pointer should not be misreported as a valid repository.
+  const broken=join(dir,"broken-gitdir");
+  mkdirSync(broken,{recursive:true});
+  writeFileSync(join(broken,".git"),"gitdir: ./does-not-exist\n");
+  const brokenReport=JSON.parse(cli("audit",broken,"--json").stdout);
+  assert.equal(brokenReport.checks.find(c=>c.name==="git.repo").status,"WARN");
+
+  // Non-git directories also respect .gitignore for quality scans (doctor / tests / env pairing).
+  const nonGit=join(dir,"non-git");
+  assert.equal(cli("init",nonGit,"--profile","saas","--tier","B").status,0);
+  writeFileSync(join(nonGit,".gitignore"),".env\nruntime/\n");
+  mkdirSync(join(nonGit,"runtime"),{recursive:true});
+  writeFileSync(join(nonGit,"runtime","notes.md"),"[broken](./missing.md)\n");
+  writeFileSync(join(nonGit,"runtime","test_ignored.py"),"def test_x(): pass\n");
+  assert.equal(cli("doctor",nonGit).status,0);
+  const nonGitReport=JSON.parse(cli("audit",nonGit,"--json").stdout);
+  assert.equal(nonGitReport.checks.find(c=>c.name==="tests.present").detail,"0 test files found");
+}));
 
 test("parseSimpleYaml ignores prototype-pollution keys and status requires --target value",async()=>{
   const {parseSimpleYaml}=await import("../tools/xeng.mjs");

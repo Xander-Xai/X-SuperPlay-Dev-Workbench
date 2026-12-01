@@ -34,6 +34,7 @@ const LEVEL_ORDER = { not_applicable: 0, optional: 1, recommended: 2, required: 
 const STATUS_ORDER = { PASS: 0, NOT_APPLICABLE: 1, WARN: 2, UNKNOWN: 3, FAIL: 4 };
 const IGNORED_DIRS = new Set([".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".pytest_cache", "_worktrees"]);
 const IGNORED_PATHS = new Set([".claude/worktrees", ".agents/worktrees", ".opencode/worktrees"]);
+const MAX_SCAN_BYTES = 2 * 1024 * 1024;
 const SCAN_EXTS = new Set([".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".go", ".yaml", ".yml", ".json", ".md", ".toml", ".sh", ".ps1", ".env", ".txt", ".pem", ".key", ".p12", ".pfx"]);
 const SCAN_NAMES = new Set([".env.example", ".npmrc", ".pypirc", ".netrc", ".git-credentials", "Dockerfile", "Makefile", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]);
 
@@ -442,30 +443,272 @@ function cmdInit(argv) {
 
 // ---------------------------------------------------------------- audit
 
-function iterRepoFiles(root) {
+const extnameLower = n => { const i = n.lastIndexOf("."); return i < 0 ? "" : n.slice(i).toLowerCase(); };
+
+function samePath(a, b) {
+  const ra = resolve(a);
+  const rb = resolve(b);
+  return process.platform === "win32" ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
+}
+
+function inspectGitRepo(root) {
+  const dotGit = join(root, ".git");
+  let hasDotGit = false;
+  let worktree = false;
+  if (isDir(dotGit)) {
+    hasDotGit = true;
+  } else if (isFile(dotGit)) {
+    const m = (readText(dotGit) ?? "").match(/^gitdir:\s*(.+)$/m);
+    if (m) {
+      const gitDir = resolve(root, m[1].trim());
+      if (isDir(gitDir)) {
+        hasDotGit = true;
+        worktree = isFile(join(gitDir, "commondir")) || gitDir.replace(/\\/g, "/").includes("/.git/worktrees/");
+      }
+    }
+  }
+  const top = spawnSync("git", ["-C", root, "rev-parse", "--show-toplevel"], { encoding: "utf8", windowsHide: true });
+  const isGitTopLevel = top.status === 0 && samePath(top.stdout.trim(), root);
+  if (isGitTopLevel) {
+    const gd = spawnSync("git", ["-C", root, "rev-parse", "--git-dir", "--git-common-dir"], { encoding: "utf8", windowsHide: true });
+    if (gd.status === 0) {
+      const [gitDirLine, commonDirLine] = gd.stdout.trim().split(/\r?\n/);
+      if (gitDirLine && commonDirLine && !samePath(resolve(root, gitDirLine), resolve(root, commonDirLine))) {
+        worktree = true;
+      }
+    }
+    return {
+      present: true,
+      isGitTopLevel: true,
+      worktree,
+      detail: worktree ? "git worktree present" : "git repository present"
+    };
+  }
+  if (hasDotGit) {
+    return {
+      present: true,
+      isGitTopLevel: false,
+      worktree,
+      detail: worktree ? "git worktree present" : "git repository present"
+    };
+  }
+  return { present: false, isGitTopLevel: false, worktree: false, detail: "no .git" };
+}
+
+function isIgnoredRelPath(rel, isDirEntry = false) {
+  const clean = rel.replace(/\\/g, "/").replace(/\/+$/, "");
+  if (!clean) return false;
+  for (const p of IGNORED_PATHS) {
+    if (clean === p || clean.startsWith(p + "/")) return true;
+  }
+  const parts = clean.split("/");
+  const checkParts = isDirEntry ? parts : parts.slice(0, -1);
+  return checkParts.some(seg => IGNORED_DIRS.has(seg));
+}
+
+function shouldScanFilename(name, mode) {
+  return SCAN_EXTS.has(extnameLower(name)) || SCAN_NAMES.has(name) || (mode === "security" && name.startsWith(".env."));
+}
+
+function compileGitignoreRule(rawLine) {
+  const line = rawLine.replace(/\r$/, "").trim();
+  if (!line || line.startsWith("#")) return null;
+  const negated = line.startsWith("!");
+  let pattern = negated ? line.slice(1) : line;
+  if (!pattern) return null;
+  const dirOnly = pattern.endsWith("/");
+  if (dirOnly) pattern = pattern.slice(0, -1);
+  if (!pattern) return null;
+  const anchored = pattern.startsWith("/") || pattern.includes("/");
+  if (pattern.startsWith("/")) pattern = pattern.slice(1);
+  const body = pattern
+    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+    .replace(/\*\*\//g, "(?:.+/)?")
+    .replace(/\*\*/g, ".*")
+    .replace(/\*/g, "[^/]*")
+    .replace(/\?/g, "[^/]");
+  const rx = anchored
+    ? new RegExp("^" + body + "$")
+    : new RegExp("(?:^|/)" + body + "$");
+  return { negated, dirOnly, rx };
+}
+
+function createGitignoreMatcher(root) {
+  const text = readText(join(root, ".gitignore"));
+  if (!text) return () => false;
+  const rules = text.split("\n").map(compileGitignoreRule).filter(Boolean);
+  if (!rules.length) return () => false;
+  return (rel, isDirEntry) => {
+    let ignored = false;
+    for (const rule of rules) {
+      if (rule.dirOnly && !isDirEntry) continue;
+      if (rule.rx.test(rel)) ignored = !rule.negated;
+    }
+    return ignored;
+  };
+}
+
+function gitRun(root, args, extra = {}) {
+  return spawnSync("git", ["-C", root, "-c", "core.quotepath=false", ...args], {
+    encoding: "utf8",
+    windowsHide: true,
+    maxBuffer: 32 * 1024 * 1024,
+    ...extra
+  });
+}
+
+function collectStagedDiffEntries(root) {
+  const diff = gitRun(root, ["diff-files", "--name-only", "-z"]);
+  if (diff.status !== 0 || !diff.stdout) return { blobs: [], skippedOversized: 0 };
+  const dirtyPaths = new Set();
+  for (const rawRel of diff.stdout.split("\0")) {
+    if (!rawRel) continue;
+    const rel = rawRel.replace(/\\/g, "/");
+    if (shouldScanFilename(basename(rel), "security")) dirtyPaths.add(rel);
+  }
+  if (!dirtyPaths.size) return { blobs: [], skippedOversized: 0 };
+
+  const stageList = gitRun(root, ["ls-files", "-z", "--stage"]);
+  if (stageList.status !== 0 || !stageList.stdout) return { blobs: [], skippedOversized: 0 };
+  const candidates = [];
+  for (const record of stageList.stdout.split("\0")) {
+    if (!record) continue;
+    const tab = record.indexOf("\t");
+    if (tab < 0) continue;
+    const [fileMode, oid, stage] = record.slice(0, tab).trim().split(/\s+/);
+    const rel = record.slice(tab + 1).replace(/\\/g, "/");
+    if ((fileMode !== "100644" && fileMode !== "100755") || !dirtyPaths.has(rel)) continue;
+    candidates.push({ rel, oid, stage });
+  }
+  if (!candidates.length) return { blobs: [], skippedOversized: 0 };
+
+  const check = gitRun(root, ["cat-file", "--batch-check"], {
+    input: candidates.map(c => c.oid).join("\n") + "\n"
+  });
+  if (check.status !== 0) return { blobs: [], skippedOversized: 0 };
+  const checkLines = check.stdout.split(/\r?\n/);
+  const toRead = [];
+  let skippedOversized = 0;
+  for (let i = 0; i < candidates.length; i++) {
+    const line = checkLines[i] ?? "";
+    const parts = line.trim().split(/\s+/);
+    if (parts[1] !== "blob" || parts.length < 3) continue;
+    const size = Number(parts[2]);
+    if (!Number.isFinite(size)) continue;
+    if (size > MAX_SCAN_BYTES) { skippedOversized++; continue; }
+    toRead.push({ ...candidates[i], size });
+  }
+
+  const blobs = [];
+  const chunkLimit = 16 * 1024 * 1024;
+  for (let i = 0; i < toRead.length;) {
+    const chunk = [];
+    let chunkBytes = 0;
+    while (i < toRead.length) {
+      const nextBytes = toRead[i].size + 128;
+      if (chunk.length && chunkBytes + nextBytes > chunkLimit) break;
+      chunk.push(toRead[i++]);
+      chunkBytes += nextBytes;
+    }
+    const batch = spawnSync("git", ["-C", root, "cat-file", "--batch"], {
+      input: chunk.map(c => c.oid).join("\n") + "\n",
+      encoding: null,
+      windowsHide: true,
+      maxBuffer: chunkLimit + MAX_SCAN_BYTES
+    });
+    if (batch.status !== 0 || !Buffer.isBuffer(batch.stdout)) continue;
+    let offset = 0;
+    for (const entry of chunk) {
+      const nl = batch.stdout.indexOf(0x0a, offset);
+      if (nl < 0) break;
+      const header = batch.stdout.subarray(offset, nl).toString("utf8");
+      offset = nl + 1;
+      const parts = header.trim().split(/\s+/);
+      if (parts[1] !== "blob" || parts.length < 3) break;
+      const sz = Number(parts[2]);
+      if (!Number.isFinite(sz) || offset + sz > batch.stdout.length) break;
+      const text = batch.stdout.subarray(offset, offset + sz).toString("utf8");
+      offset += sz + 1;
+      const label = entry.stage === "0" ? `${entry.rel} (staged)` : `${entry.rel} (staged:${entry.stage})`;
+      blobs.push({ rel: label, text });
+    }
+  }
+  return { blobs, skippedOversized };
+}
+
+function collectRepoFiles(root, { gitInfo = inspectGitRepo(root), mode = "quality" } = {}) {
+  let skippedOversized = 0;
+  if (gitInfo.isGitTopLevel) {
+    const files = [];
+    const seen = new Set();
+    const addRel = (rawRel, applyDirIgnores) => {
+      if (!rawRel) return;
+      const rel = rawRel.replace(/\\/g, "/");
+      if (seen.has(rel)) return;
+      if (applyDirIgnores && isIgnoredRelPath(rel, false)) return;
+      if (!shouldScanFilename(basename(rel), mode)) return;
+      seen.add(rel);
+      const fp = join(root, ...rel.split("/"));
+      let st;
+      try { st = lstatSync(fp); } catch { return; }
+      if (!st.isFile()) return;
+      if (st.size > MAX_SCAN_BYTES) { skippedOversized++; return; }
+      files.push(fp);
+    };
+
+    if (mode === "security") {
+      const tracked = gitRun(root, ["ls-files", "-z", "--cached"]);
+      const untracked = gitRun(root, ["ls-files", "-z", "--others", "--exclude-standard"]);
+      if (tracked.status === 0 && untracked.status === 0) {
+        // Tracked files must never be skipped by IGNORED_DIRS/IGNORED_PATHS (e.g. secrets committed to build/dist).
+        for (const rawRel of tracked.stdout.split("\0")) addRel(rawRel, false);
+        for (const rawRel of untracked.stdout.split("\0")) addRel(rawRel, true);
+        files.sort((a, b) => a.localeCompare(b));
+        const staged = collectStagedDiffEntries(root);
+        skippedOversized += staged.skippedOversized;
+        return { files, stagedBlobs: staged.blobs, skippedOversized, gitScoped: true };
+      }
+    } else {
+      const ls = gitRun(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"]);
+      if (ls.status === 0) {
+        for (const rawRel of ls.stdout.split("\0")) addRel(rawRel, true);
+        files.sort((a, b) => a.localeCompare(b));
+        return { files, stagedBlobs: [], skippedOversized, gitScoped: true };
+      }
+    }
+  }
+
   const out = [];
   const relOf = p => relative(root, p).split(sep).join("/");
+  const gitignored = mode === "quality" ? createGitignoreMatcher(root) : null;
   const walk = dir => {
     let entries;
     try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
       const fp = join(dir, e.name);
+      const rel = relOf(fp);
       if (e.isDirectory()) {
-        if (IGNORED_DIRS.has(e.name) || IGNORED_PATHS.has(relOf(fp))) continue;
+        if (isIgnoredRelPath(rel, true)) continue;
+        if (gitignored && gitignored(rel, true)) continue;
         walk(fp);
+      } else if (e.isFile()) {
+        if (!shouldScanFilename(e.name, mode)) continue;
+        if (gitignored && gitignored(rel, false)) continue;
+        let st;
+        try { st = statSync(fp); } catch { continue; }
+        if (st.size > MAX_SCAN_BYTES) { skippedOversized++; continue; }
+        out.push(fp);
       }
-      else if (SCAN_EXTS.has(extnameLower(e.name)) || SCAN_NAMES.has(e.name)) out.push(fp);
     }
   };
   walk(root);
-  return out;
+  return { files: out, stagedBlobs: [], skippedOversized, gitScoped: false };
 }
-const extnameLower = n => { const i = n.lastIndexOf("."); return i < 0 ? "" : n.slice(i).toLowerCase(); };
 
 // Each rule reports only its ID, the relative path, the line and a count.
 // Matched text is never stored or printed.
 const SECRET_RULES = [
-  { id: "secret.generic-assignment", rx: /['"]?(?:api[_-]?key|secret|token|passwd|password|pwd)['"]?\s*[:=]\s*['"]?[A-Za-z0-9_\-/+=]{16,}/gi },
+  { id: "secret.generic-assignment", rx: /['"]?(?:api[_-]?key|secret|token|passwd|password|pwd)['"]?[ \t]*[:=][ \t]*['"]?[A-Za-z0-9_\-/+=]{16,}/gi },
   { id: "secret.private-key", rx: /-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----/g },
   { id: "secret.github-token", rx: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g },
   { id: "secret.openai-token", rx: /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}\b/g },
@@ -529,11 +772,12 @@ function buildAudit(root) {
   for (const [file, rule] of [["AGENTS.md", "governance.agents"], ["CLAUDE.md", "governance.claude"]])
     add(file.toLowerCase(), isFile(join(root, file)) ? "PASS" : "WARN", isFile(join(root, file)) ? "" : file + " missing", rule);
   add("engineering_profile", ep ? "PASS" : "WARN", ep ? "" : "ENGINEERING_PROFILE.yaml missing — tier/profiles unknown", "governance.profile");
-  add("git.repo", isDir(join(root, ".git")) ? "PASS" : "WARN", isDir(join(root, ".git")) ? "git repository present" : "no .git");
+  const gitInfo = inspectGitRepo(root);
+  add("git.repo", gitInfo.present ? "PASS" : "WARN", gitInfo.detail);
 
   const envExample = join(root, ".env.example");
   let envFiles = [];
-  try { envFiles = readdirSync(root).filter(n => n.startsWith(".env") && n !== ".env.example"); } catch {}
+  try { envFiles = readdirSync(root).filter(n => n.startsWith(".env") && n !== ".env.example" && isFile(join(root, n))); } catch {}
   if (isFile(envExample)) add("config.env_example", "PASS");
   else if (envFiles.length) add("config.env_example", "FAIL", ".env files exist but no .env.example", "configuration.env_example");
   else add("config.env_example", "NOT_APPLICABLE", "no env config detected");
@@ -544,8 +788,11 @@ function buildAudit(root) {
     add("git.gitignore", text.includes(".env") ? "PASS" : "WARN", text.includes(".env") ? "" : ".gitignore does not ignore .env");
   } else add("git.gitignore", "WARN", "no .gitignore");
 
+  const qualityFiles = collectRepoFiles(root, { gitInfo, mode: "quality" }).files;
+  const securityScan = collectRepoFiles(root, { gitInfo, mode: "security" });
+
   const testDirs = ["tests", "test", "spec"].filter(d => isDir(join(root, d)));
-  const testFiles = iterRepoFiles(root).filter(p => /(^|[/\\])test_|_test\.|\.test\.|\.spec\./.test(basename(p)));
+  const testFiles = qualityFiles.filter(p => /(^|[/\\])test_|_test\.|\.test\.|\.spec\./.test(basename(p)));
   if (testDirs.length || testFiles.length) add("tests.present", "PASS", testFiles.length + " test files found");
   else {
     const q = contractField(ep, "quality", "unit_tests");
@@ -584,24 +831,38 @@ function buildAudit(root) {
   if (securityExceptions.length)
     add("security.secret_scan_exception", "FAIL", securityExceptions.length + " project exception(s) target security.secret_scan; secret findings cannot be waived", "security.secret_scan");
 
-  const findings = [];
-  let scanned = 0;
-  for (const fp of iterRepoFiles(root)) {
-    scanned++;
-    const text = readText(fp);
-    if (!text) continue;
-    const rel = relative(root, fp).split(sep).join("/").replace(/[\u0000-\u001f\u007f]/g, "?");
+  function scanTextForSecrets(text, rel, findings) {
+    if (!text) return;
+    const safeRel = rel.replace(/[\u0000-\u001f\u007f]/g, "?");
     for (const rule of SECRET_RULES) {
       rule.rx.lastIndex = 0;
       let m;
       while ((m = rule.rx.exec(text))) {
         const line = text.slice(0, m.index).split(/\r\n|\r|\n/).length;
-        findings.push({ rel, line, ruleId: rule.id });
+        findings.push({ rel: safeRel, line, ruleId: rule.id });
         if (!rule.rx.global) break;
       }
     }
   }
+
+  const findings = [];
+  for (const fp of securityScan.files) {
+    const text = readText(fp);
+    scanTextForSecrets(text, relative(root, fp).split(sep).join("/"), findings);
+  }
+  for (const blob of securityScan.stagedBlobs) {
+    scanTextForSecrets(blob.text, blob.rel, findings);
+  }
   findings.sort((a, b) => a.rel.localeCompare(b.rel) || a.line - b.line || a.ruleId.localeCompare(b.ruleId));
+  const worktreeCount = securityScan.files.length;
+  const stagedCount = securityScan.stagedBlobs.length;
+  const scopeSummary = stagedCount
+    ? worktreeCount + " working-tree file(s) and " + stagedCount + " staged index entry/entries"
+    : worktreeCount + " files";
+  const coverage = securityScan.gitScoped
+    ? "tracked + staged index + unignored untracked; gitignored untracked excluded, untracked ignored dirs excluded"
+    : "no git index; directory ignores only (staged index not applicable)";
+  const oversizedNote = securityScan.skippedOversized ? "; skipped " + securityScan.skippedOversized + " oversized file(s) (>2 MiB)" : "";
   if (findings.length) {
     const byRule = {};
     for (const f of findings) byRule[f.ruleId] = (byRule[f.ruleId] ?? 0) + 1;
@@ -609,9 +870,16 @@ function buildAudit(root) {
     const fileCount = new Set(findings.map(f => f.rel)).size;
     const listed = findings.slice(0, 10).map(f => f.rel + ":" + f.line + " [" + f.ruleId + "]").join("; ");
     const more = findings.length > 10 ? " (+" + (findings.length - 10) + " more)" : "";
-    add("security.secret_scan", "FAIL", findings.length + " finding(s) in " + fileCount + " file(s) [" + ruleCounts + "]: " + listed + more + "; match text withheld", "security.secret_scan");
+    add("security.secret_scan", "FAIL", findings.length + " finding(s) in " + fileCount + " file(s) [" + ruleCounts + "]: " + listed + more + oversizedNote + "; match text withheld", "security.secret_scan");
+  } else if (securityScan.skippedOversized) {
+    add(
+      "security.secret_scan",
+      "UNKNOWN",
+      "bounded scan: scanned " + scopeSummary + " (" + coverage + ") with no findings, but skipped " + securityScan.skippedOversized + " oversized file(s) (>2 MiB); unscanned content not verified",
+      "security.secret_scan"
+    );
   } else {
-    add("security.secret_scan", "PASS", "scanned " + scanned + " files, no secret-shaped findings", "security.secret_scan");
+    add("security.secret_scan", "PASS", "scanned " + scopeSummary + " (" + coverage + "), no secret-shaped findings", "security.secret_scan");
   }
 
   const envKeys = new Set();
@@ -619,7 +887,7 @@ function buildAudit(root) {
     const m = line.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)=/); if (m) envKeys.add(m[1]);
   }
   const readVars = new Set();
-  for (const fp of iterRepoFiles(root)) {
+  for (const fp of qualityFiles) {
     if (![".py", ".go", ".ts", ".js", ".mjs", ".ps1", ".sh"].includes(extnameLower(fp))) continue;
     const text = readText(fp); if (!text) continue;
     const rx = /(?:os\.environ(?:\.get)?|os\.getenv|getenv)\(\s*['"]([A-Z][A-Z0-9_]{2,})['"]|process\.env\.([A-Z][A-Z0-9_]{2,})|\$env:([A-Z][A-Z0-9_]{2,})/g;
@@ -644,7 +912,7 @@ function buildAudit(root) {
   else add("db.migrations", "NOT_APPLICABLE", "no migrations directory found (verify DB usage manually)");
 
   const rollbackHits = [];
-  for (const fp of iterRepoFiles(root)) {
+  for (const fp of qualityFiles) {
     if (extnameLower(fp) !== ".md") continue;
     if (/rollback|回滚/i.test(readText(fp) ?? "")) { rollbackHits.push(relative(root, fp).split(sep).join("/")); if (rollbackHits.length >= 3) break; }
   }
@@ -898,7 +1166,7 @@ function cmdDoctor(argv) {
   const findings = [];
   const add = (kind, location, evidence, recommendation) => findings.push({ kind, location, evidence, recommendation });
 
-  for (const fp of iterRepoFiles(root)) {
+  for (const fp of collectRepoFiles(root, { mode: "quality" }).files) {
     if (extnameLower(fp) !== ".md") continue;
     const text = readText(fp); if (!text) continue;
     const rel = relative(root, fp).split(sep).join("/");
@@ -944,9 +1212,15 @@ function cmdDoctor(argv) {
 
   const envExample = join(root, ".env.example");
   if (isFile(envExample)) {
-    const keys = new Set((readText(envExample) ?? "").split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith("#") && l.includes("=")).map(l => l.split("=")[0].trim()));
-    for (const envf of readdirSync(root).filter(n => n.startsWith(".env") && n !== ".env.example" && n !== ".gitignore")) {
-      const local = new Set((readText(join(root, envf)) ?? "").split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith("#") && l.includes("=")).map(l => l.split("=")[0].trim()));
+    const parseEnvKeys = text => new Set(
+      (text ?? "").split(/\r?\n/)
+        .filter(l => l.trim() && !l.trim().startsWith("#") && l.includes("="))
+        .map(l => l.split("=")[0].trim().replace(/^export\s+/, ""))
+        .filter(Boolean)
+    );
+    const keys = parseEnvKeys(readText(envExample));
+    for (const envf of readdirSync(root).filter(n => n.startsWith(".env") && n !== ".env.example" && n !== ".gitignore" && isFile(join(root, n)))) {
+      const local = parseEnvKeys(readText(join(root, envf)));
       const missing = [...keys].filter(k => !local.has(k));
       if (missing.length) add("env-drift", envf, "keys in .env.example but missing locally: " + missing.slice(0, 6).join(", "), "copy new keys and set values locally");
     }
@@ -1060,12 +1334,6 @@ function cmdRoutePack(argv) {
 }
 
 // ---------------------------------------------------------------- assemble
-
-// Windows drive letters are case-insensitive but path.resolve preserves the
-// case it is given, so `d:\repo` and `D:\repo` compare unequal without this.
-const samePath = (a, b) => process.platform === "win32"
-  ? a.replace(/^([a-z]):/, (_, drive) => drive.toUpperCase() + ":") === b.replace(/^([a-z]):/, (_, drive) => drive.toUpperCase() + ":")
-  : a === b;
 
 function targetRepoState(target) {
   const git = (args) => spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
