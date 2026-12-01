@@ -200,3 +200,12 @@ test("playbook lists four manuals and prints an advisory one",()=>{
   const unknown=cli("playbook","nope");
   assert.equal(unknown.status,2);
 });
+
+test("parseSimpleYaml ignores prototype-pollution keys and status requires --target value",async()=>{
+  const {parseSimpleYaml}=await import("../tools/xeng.mjs");
+  const parsed=parseSimpleYaml("__proto__:\n  polluted: true\nconstructor:\n  bad: 1\nproject:\n  tier: A\n");
+  assert.equal(({}).polluted,undefined);
+  assert.equal(parsed.project.tier,"A");
+  const missingTarget=cli("status","--target");
+  assert.equal(missingTarget.status,2);
+});

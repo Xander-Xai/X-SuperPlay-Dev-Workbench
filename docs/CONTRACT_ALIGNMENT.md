@@ -2,12 +2,14 @@
 
 本文件是对治理仓 PR #57 中公开安全契约的**独立摘要与实现对账**，不是该文件的副本，也不构成运行时依赖。契约原文由 AI-Native Work Learning OS 拥有；Workbench 只按自己的语义实现，并在此记录采用、部分采用与未实现的部分。
 
+> **2026-12-01 补充说明**：本文件主体保留 `0.5.0`（2026-10-31）的合同对账快照；2026-12-01 的目录迁移已退役下表中的 `src/starter.mjs`、`src/workspace.mjs`、`test/starter.test.mjs`、`test/workspace.test.mjs`，改为由 `src/oss-first.mjs`、`src/handoff.mjs` 与 `tools/xeng.mjs status` 对接上游原生 Spec / Tickets。
+
 - 对账日期：2026-10-31
 - 契约版本：`v1` / revision `1.1`
 - 契约来源：AI-Native PR #57 @ `5a990745f155523bc212969c222b7c596a525c48`（contract blob `592bea79de5f5b5f9b883fb89d65af30186b542e`，size 13823）
 - 契约 PR 状态（2026-10-31 观测）：`MERGED`（merge commit `15beebf955d1f2a515e2791dc8b375806598d36a`，2026-10-31T05:51:20Z）；合并后 blob 未变
 - 观测到的 head 漂移：`2b3013ca` → `41f27219` → `5a990745`；只固定最新观测，不追随移动 PR
-- Workbench 版本：`0.5.0`
+- Workbench 版本：对账基线 `0.5.0`（当前运行时 `0.6.0`）
 - 结论：**6 项均为部分实现**；状态词汇兼容已采用；Review Convergence 与 Knowledge Promotion 存在明确的未实现子项；无运行时依赖。
 
 ## 1. Task Contract（任务契约）

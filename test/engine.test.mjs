@@ -82,6 +82,10 @@ test("manifest separates ownership and does not claim verification or installati
   assert.ok(m.route.stages.every(s=>s.state==="NOT_RUN"));
   assert.ok(m.skills.every(s=>s.status==="TAXONOMY" && !("installed" in s)));
   assert.equal(m.ownership.historicalProvenance.commit,SOURCE.commit);
+  assert.equal(m.commands.workflow,"ai-hero");
+  assert.match(m.commands.installWorkflow,/--agent claude-code/);
+  assert.equal(toManifest(assemble({task:"bug"})).commands.installWorkflow,null);
+  assert.equal(toManifest(assemble({agent:"opencode"})).commands.installWorkflow,null);
 });
 test("Markdown outputs the task route and safety caveats",()=>{
   const plan=assemble({type:"enterprise",name:"Test",description:"hello\nworld"});

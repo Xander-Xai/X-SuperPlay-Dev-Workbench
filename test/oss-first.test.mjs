@@ -119,6 +119,7 @@ test("the generated install command re-derives the workflow the site showed", ()
   const risky = upstreamInstallCommand(recommend({ task: "bug", risk: "high" }), "claude-code");
   assert.match(risky, /--risk high/);
   assert.match(risky, /--workflow ai-hero/);
+  assert.equal(upstreamInstallCommand(recommend({ task: "feature" }), "opencode"), "");
 });
 
 test("a pinned workflow that matches the rules is a confirmation, not an override", () => {

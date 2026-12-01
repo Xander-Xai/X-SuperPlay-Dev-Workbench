@@ -212,8 +212,8 @@ export function defaultRunner(step, target, platform = process.platform) {
 }
 
 function detectGitWorktree(target) {
-  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: target, encoding: "utf8" });
-  const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8" });
+  const inside = spawnSync("git", ["rev-parse", "--is-inside-work-tree"], { cwd: target, encoding: "utf8", windowsHide: true });
+  const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8", windowsHide: true });
   return {
     isWorktree: inside.status === 0 && inside.stdout.trim() === "true",
     clean: status.status === 0 && !status.stdout.trim(),
@@ -272,7 +272,7 @@ export function specKitIntegrationOk(target, agent = "claude-code", platform = p
 export function specKitDiff(target, agent) {
   const mapped = AGENTS[agent];
   if (!mapped) return { ok: false, unexpected: ["unsupported agent " + agent] };
-  const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8" });
+  const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8", windowsHide: true });
   if (status.status !== 0) return { ok: false, unexpected: ["git status exited " + status.status] };
   const allowed = [".specify", mapped.skillDir];
   const unexpected = [];
@@ -572,7 +572,7 @@ function restore(argv, log) {
 }
 
 function workbenchSha() {
-  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+  const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8", windowsHide: true });
   return result.status === 0 ? result.stdout.trim() : "UNKNOWN";
 }
 

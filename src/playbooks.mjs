@@ -604,10 +604,6 @@ export function playbookById(id) {
   return PLAYBOOKS.find(p => p.id === id) ?? null;
 }
 
-export function playbooksForProfiles(profiles = []) {
-  return PLAYBOOKS.filter(p => profiles.includes(p.profile));
-}
-
 export function playbookMarkdown(playbook) {
   if (!playbook || !PLAYBOOK_IDS.includes(playbook.id)) throw new Error("Unknown playbook");
   const block = (title, values) => ["## " + title, "", ...values.map(x => "- " + x), ""];
