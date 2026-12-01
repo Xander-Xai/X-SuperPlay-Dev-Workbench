@@ -6,7 +6,7 @@
 
 - Node.js ≥ 20（CI 使用 22，本地 24 也通过）。
 - 零运行时依赖；不要运行 `npm install` 添加依赖。
-- 代码面向 Windows、macOS、Linux。已验证 Windows 11 本地与 Ubuntu CI；macOS 与 WSL2 实机未在本轮验证。Windows 本地夹具存在时为 0 skip；CI 的 6 项 skip 为 5 项缺失的本地上游夹具加 1 项仅 Windows 运行的测试，跳过的测试不计为通过。
+- 代码面向 Windows、macOS、Linux。已验证 Windows 11 本地与 Ubuntu CI；macOS 未实机验证。WSL2 Ubuntu-22.04 于 2026-12-02 尝试，但只有 Windows 侧 Node/npm，没有 Linux 原生 Node ≥20，因此未注册，保持 `NOT_RUN`。Windows 本地夹具存在时为 0 skip；CI 的 6 项 skip 为 5 项缺失的本地上游夹具加 1 项仅 Windows 运行的测试，跳过的测试不计为通过。
 
 ## 2. 分支与提交
 
@@ -78,7 +78,7 @@ node --test --test-name-pattern="catalog contains" test/engine.test.mjs
 
 ## 9. 许可证与贡献边界
 
-本仓库公开可见，但不是开源软件：当前没有 `LICENSE` 文件，也未授予复制、修改或再分发权利。提交贡献不代表获得再分发授权；需要在许可证范围内使用、分发或再发布时，请先取得所有者明确许可。第三方上游项目的许可证不适用于本仓库。
+本仓库采用 [MIT License](LICENSE)。允许商业使用、修改与再分发，但须保留版权与许可声明。提交贡献即表示你有权提供该内容，并同意它按本仓的 MIT License 分发；不要提交无权重新授权的企业资产或第三方内容。第三方上游项目各自保留其许可证，不因本仓的 MIT 许可而改变。
 
 ## 10. 提交前检查
 

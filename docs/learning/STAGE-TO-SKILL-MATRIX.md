@@ -18,7 +18,7 @@
 
 ## 1. 本地候选 Skills（14 个，全部 CANDIDATE）
 
-来源：`src/catalog.mjs` 的冻结快照语义重写；许可证 `UNLICENSED-PROPRIETARY`；未在真实项目执行。
+来源：`src/catalog.mjs` 的冻结快照语义重写；许可证 `MIT`；未在真实项目执行。
 
 | Skill | 阶段 | 依赖 | 状态 | 与外部的关系 |
 |---|---|---|---|---|

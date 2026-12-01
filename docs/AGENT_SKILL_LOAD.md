@@ -28,6 +28,8 @@
 | `codex` | `0.159.0` | 支持 | 支持（`.agents/skills/`） | `PARTIAL`（干净 `CODEX_HOME` 可独立加载 `.agents/skills`，但仍扫描 `%USERPROFILE%\.agents\skills`） | `BLOCKED`（Windows 沙箱 `orchestrator_helper_exit_nonzero`；WSL2 包装器禁用运行） | 属于宿主环境沙箱与全局 Skill 治理问题，非 Workbench 目录映射缺陷 |
 | `opencode` | `1.19.0` | 仅导航/交接（`catalog.mjs`） | 不支持（`oss-first.mjs` 未注册官方安装） | `NOT_RUN`（本轮不宣称上游工作流） | `NOT_RUN` | UI 明确提示仅输出阶段交接文案 |
 
+> 2026-12-02 的有限完整工作流尝试见 §7；WSL2 注册尝试见 §8。
+
 ## 3. Claude Code 隔离原生验证（2026-12-01）
 
 > 本节命令记录中的 `xeng` 是当时的真实入口。v0.7.0 起等价命令统一为 `xander`（`bin/xander.mjs` + `tools/xander.mjs`）。以下回执保留原始命令与结果，不重写历史事实。
@@ -99,3 +101,36 @@ Specialist 职责是推荐与导航复用项目已有工具，不安装通用框
 
 - **历史研究资产长期归档**：3 个历史研究分支 Git Bundle 已归档至本机受控备份体系 `D:\Archives\git-branches\X-SuperPlay-Dev-Workbench\legacy-experiments\`（遵循本机 `D:\AgentGovernance` 策略允许根 `D:\Archives`，而非未纳入策略的 `D:\Backups`），并附 `MANIFEST.tsv` 与 `README.md`；SHA256 与 `D:\Temp\Workbench-Backups\` 完全一致，`git bundle verify` 与临时克隆恢复校验 `HEAD` 全部匹配；五项历史实验能力已正式核销为 `RETIRED_AND_SUPERSEDED`，不提交至本公开仓库。
 - **仍未验证（保持开放）**：真实 SaaS（含租户隔离与 PostgreSQL RLS）与微信小程序（含真机开发者工具与平台审核）业务试点均保持 `NOT_RUN` / 延期，Issue #3 保持 `OPEN`。
+
+## 7. 完整原生工作流有限尝试（2026-12-02）
+
+环境：Windows 11，Node `v24.16.0`，Claude Code `2.1.296`；`CLAUDE_CODE_SIMPLE` 未设置。两套夹具均为独立 Git 仓库，未修改真实项目。
+
+### 7.1 AI Hero（`D:\Temp\Workbench-Validation\aihero-native`）
+
+- 基线：`768ae7fec4d02da88823242bde4adc728d62c33c`（tiny calculator with `add`）；`skills-lock.json` v2，39/39 Skills；证据提交 `777f030`。
+- `/to-spec`：原生斜杠命令入口，退出 `0`；产物 `.scratch/subtract-operation/spec.md`；日志 `.x-superplay/validation-aihero-to-spec.jsonl`。未读取任何 `SKILL.md` 冒充调用。
+- `/to-tickets`：首次因 Git Bash 路径转换把 `/to-tickets` 变成 Windows 路径而失败；改用字面命令后退出 `0`。Skill 在发布前请求确认，追加批准后生成 `.scratch/subtract-operation/issues/01-subtract-operation.md`。日志 `validation-aihero-to-tickets-2.jsonl`、`validation-aihero-to-tickets-3.jsonl`。
+- `/implement`：`--permission-mode auto` 被宿主安全分类器拒绝；`manual` 模式下 TDD Skill 已加载并尝试写入与运行 `node`，均被权限拒绝。`src/`、`bin/`、`test/` 无改动，`node --test` 仍为基线 1 passed，`node bin/calc.mjs subtract 7 2` 打印用法并退出 `2`。日志 `validation-aihero-implement-manual.jsonl`。
+- 结论：`NATIVE_INVOCATION` 已在 `to-spec` / `to-tickets` 取得回执；`implement` 与最终验收为 `BLOCKED`，**未达到 `WORKFLOW_VERIFIED`**。
+
+### 7.2 Spec Kit（`D:\Temp\Workbench-Validation\speckit-native`）
+
+- 基线：`e8929f7706dd88aef6cefbdf52109d709c36ce91`；`specify-cli==1.4.5`；9/9 Skills；`.specify/memory/constitution.md` 复用 2026-12-01 的 constitution 原生调用证据；证据提交 `0c889b7`。
+- `/speckit-specify`：`--permission-mode auto` 在启动前被宿主安全分类器拒绝；`manual` 重试需要运行 `.specify/scripts/powershell/resolve-template.ps1`，该 Bash 调用被权限拒绝并持续等待，已停止。未生成 `specs/` 产物。日志 `.x-superplay/validation-speckit-specify-manual.jsonl`。
+- 结论：Spec Kit 完整链路在 `specify` 步骤 `BLOCKED`；不宣称新增 `NATIVE_INVOCATION` 或 `WORKFLOW_VERIFIED` 完成项。
+
+### 7.3 边界
+
+- 上述结果为隔离夹具验证，不是真实业务项目验收。
+- 未禁用沙箱、未使用 `--dangerously-skip-permissions`、未扩大宿主权限。
+- 两套工作流未同时驱动同一任务：AI Hero 使用 `subtract`，Spec Kit 使用 `multiply`。
+
+## 8. WSL2 实机 CLI 注册尝试（2026-12-02）
+
+- 发行版：Ubuntu-22.04（WSL2，`dev` 用户）。
+- Linux 工具：`git 2.34.1` 存在；`node` / `nodejs` 不存在；`npm` 解析到 `/mnt/c/Program Files/nodejs/npm`（Windows 侧）。
+- 可用 `xander`：`/mnt/d/Toolchains/npm-global/xander`（Windows 全局），不是 Linux 安装。
+- 干净 PATH 测试确认：`NO_LINUX_NODE`、`NO_LINUX_NPM`。
+- 未执行 `npm link`，避免把 Windows Node/npm 与 Linux 环境混用。WSL2 注册保持 `NOT_RUN`。
+- 最小安装需求：Linux 原生 Node.js ≥20 与 npm（例如 NodeSource 22 LTS 或 nvm），确认 `/usr/bin/node` 优先于 `/mnt/*`，然后在 Linux checkout 中执行 `npm link`。

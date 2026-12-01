@@ -123,7 +123,7 @@ xander status --target ../your-project
 
 - **当前可用功能**：选择并固定安装一个上游工作流、原生进度读取与恢复；旧的受管候选 Skills 与 `skill-kit` 已在 2026-11-30 退役。验证层级见 [Agent load](../AGENT_SKILL_LOAD.md)。
 - **明确未实现**：Code Expert Skill 自动生成器、从自然语言自动注册 Skill、自动跨项目评测/晋级、第三方 Matt Pocock Skills 直接安装和运行证明。以上需另立设计与安全 Gate；文档无法充当执行回执。
-- **License**：仓库仍为 `UNLICENSED-PROPRIETARY`；示例中 `OWNER_TO_DECIDE` 是待定占位，未获得许可证决定前不得发布该示例为正式可再分发 Skill。
+- **License**：本仓库采用 MIT License；示例中 `OWNER_TO_DECIDE` 仍是待定占位，未获得许可证决定前不得把该示例声明为可再分发。第三方上游内容各自保留其许可证。
 
 ## 6. 与完整范式的回流
 

@@ -13,4 +13,5 @@
 
 - 文中出现的 `xeng`、`tools/xeng.mjs`、`src/workspace.mjs`、`src/starter.mjs`、`src/orchestration.mjs`、内置 `skills/` 等，都是**当时**的真实系统组成。它们已于 2026-11-30 至 2026-12-02 退役，当前唯一正式 CLI 是 `xander`（`bin/xander.mjs` + `tools/xander.mjs`）。
 - 文中提到的旧仓库名称与 commit 只作历史溯源，不构成本仓的运行时依赖或同步承诺。
+- 2026-12-02 起本仓库采用 MIT License；本目录历史回执中的许可证描述（如 `UNLICENSED-PROPRIETARY`）保持当时事实，不随后续变更改写。
 - 2026-12-02 的仓库治理只移动了这两个文件的位置（根目录 → `docs/history/`），并同步了因移动而失效的相对链接；事实、结论与验证数据均未改写。原始内容可通过 Git 历史核对。
