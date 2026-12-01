@@ -3,7 +3,7 @@
 [![Release](https://img.shields.io/github/v/release/Xander-Xai/X-SuperPlay-Dev-Workbench)](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/releases)
 [![verify](https://img.shields.io/github/actions/workflow/status/Xander-Xai/X-SuperPlay-Dev-Workbench/ci.yml?label=verify)](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/actions/workflows/ci.yml)
 ![Node](https://img.shields.io/badge/node-%3E%3D20-339933)
-![License](https://img.shields.io/badge/license-unlicensed-lightgrey)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 面向 AI Coding Agent 的工程工作台：用一个 CLI 完成工程诊断、唯一主工作流选型、固定版本上游安装、原生进度读取与交付证据校验。
 
@@ -32,10 +32,10 @@
 
 ### B. 安装稳定版 Xander CLI（推荐）
 
-当前稳定版本：`v0.7.0`。本仓保持 `private: true`，**不发布到 npm 公共仓库**；安装来源是固定 Git 标签。
+当前稳定版本：`v0.7.1`。本仓保持 `private: true`，**不发布到 npm 公共仓库**；安装来源是固定 Git 标签。
 
 ```bash
-git clone --branch v0.7.0 --depth 1 https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
+git clone --branch v0.7.1 --depth 1 https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
 cd X-SuperPlay-Dev-Workbench
 npm link
 xander version
@@ -123,11 +123,11 @@ xander status --target .
 
 | Agent | 安装计划 | 文件安装 | 原生发现 | 原生工作流 | 说明 |
 |---|---|---|---|---|---|
-| Claude Code | 支持 | 支持（`.claude/skills/`） | `PASS`（9/9 Spec Kit，39/39 AI Hero） | `PARTIAL`（已验证单命令调用；完整交互流程待人工确认） | `CLAUDE_CODE_SIMPLE=1` 会隐藏 `Skill` 工具与项目级 Skills |
+| Claude Code | 支持 | 支持（`.claude/skills/`） | `PASS`（9/9 Spec Kit，39/39 AI Hero） | `PARTIAL`（2026-12-02：AI Hero `to-spec`/`to-tickets` 原生成功；`implement` 被宿主权限阻断；Spec Kit `specify` 被阻断） | `CLAUDE_CODE_SIMPLE=1` 会隐藏 `Skill` 工具与项目级 Skills |
 | Codex | 支持 | 支持（`.agents/skills/`） | `PARTIAL` | `BLOCKED`（Windows 沙箱） | 宿主环境问题，不是目录映射缺陷 |
 | OpenCode | 仅导航与交接 | 不支持 | `NOT_RUN` | `NOT_RUN` | 不宣称上游工作流已加载 |
 
-平台：Windows 11 本地已验证；Linux CI 通过；macOS 与 WSL2 实机未验证，WSL2 实机注册保持 `NOT_RUN`。
+平台：Windows 11 本地已验证；Linux CI 通过；macOS 未实机验证。WSL2 Ubuntu-22.04 于 2026-12-02 尝试，但只有 Windows 侧 Node/npm，没有 Linux 原生 Node ≥20，因此未注册，保持 `NOT_RUN`；最小需求见 [AGENT_SKILL_LOAD.md](docs/AGENT_SKILL_LOAD.md)。
 
 ## 系统架构
 
@@ -174,13 +174,14 @@ X-SuperPlay-Dev-Workbench/
 
 ## 版本与发布
 
-- 运行时版本在 `package.json` 与 `src/catalog.mjs` 的 `RUNTIME.version`，当前 `0.7.0`。
+- 运行时版本在 `package.json` 与 `src/catalog.mjs` 的 `RUNTIME.version`，当前 `0.7.1`。
+- `v0.7.0` 标签的发布提交早于 MIT LICENSE，从该标签安装的副本不包含 LICENSE；`v0.7.1` 起稳定标签包含 LICENSE。
 - 版本追溯以 [GitHub Releases](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/releases) 为唯一权威来源；本仓不维护第二份 `CHANGELOG.md`。
 - 发布即 `main` 合并后由 [Pages 工作流](.github/workflows/pages.yml) 部署静态站点；没有 npm 包发布或服务端部署。
 
 ## 验证边界
 
-- **本地**：2026-12-02 在 Windows 11 / Node 24 运行 `npm run verify`，202 passed / 0 failed / 0 skipped。
+- **本地**：2026-12-02 在 Windows 11 / Node 24 运行 `npm run verify`，203 passed / 0 failed / 0 skipped。
 - **CI**：`check → scan → security → test → build`，再启动静态站点并断言 `tools/check.mjs` 不被提供。CI 会跳过 6 项：5 项依赖本地 AI Hero / Spec Kit 夹具，1 项仅 Windows 运行；**跳过不计为通过**。
 - **不代表**：CI 绿灯与 Pages 部署只证明本仓的构建、测试与静态发布；不代表上游原生调用（`NATIVE_INVOCATION` / `WORKFLOW_VERIFIED`）、真实设备、真实 SaaS 租户隔离、微信小程序审核或客户验收已完成。
 - **未验证项**保持显式记录，不以静态检查或 CI 通过代替真实回执。
@@ -189,4 +190,4 @@ X-SuperPlay-Dev-Workbench/
 
 - 贡献流程、分支与 PR 规则：[CONTRIBUTING.md](CONTRIBUTING.md)；仓库治理的权威规则是 [AGENTS.md](AGENTS.md)。
 - 漏洞披露与密钥扫描边界：[SECURITY.md](SECURITY.md)。不要在公开 Issue / PR 中提交凭据或私有数据。
-- **许可**：本仓库公开可见，但**不是开源软件**；当前没有 `LICENSE` 文件，也未授予复制、修改或再分发权利。需要这些权利时，请先取得所有者明确许可。第三方上游项目各自的许可证不适用于本仓库。
+- **许可**：本仓库采用 [MIT License](LICENSE)。允许商业使用、修改与再分发，但须保留版权与许可声明。第三方上游项目各自保留其许可证，不因本仓的 MIT 许可而改变。MIT 仅覆盖本仓库自有代码、文档与能力映射，不自动覆盖已退役 Skills 或第三方 Skill 实现。

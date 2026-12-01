@@ -1,5 +1,15 @@
 # Roadmap · Evidence over Features
 
+## 2026-12-02 v0.7.1 License Publication & CLI Packaging
+
+目标：让 MIT LICENSE 随 Pages 静态产物发布，并把 v0.7.1 作为首个携带许可证的稳定补丁版本。
+
+- [x] `tools/build-site.mjs`：`LICENSE` 纳入 `FILES` 白名单与产物校验；`dist/LICENSE` 与仓库根 `LICENSE` 字节一致。
+- [x] `tools/serve.mjs`：本地开发服务器精确允许 `/LICENSE`，以 `text/plain; charset=utf-8` 返回；`tools/`、`bin/`、`test/`、`package.json` 与点文件仍拒绝。
+- [x] `index.html` 页脚增加 MIT License 链接；`test/build.test.mjs` 增加许可发布、字节一致性与 Content-Type 断言。
+- [x] 版本同步：`package.json`、`src/catalog.mjs`、`ENGINEERING_PROFILE.yaml`、README、`docs/CLI_REFERENCE.md` 统一为 `0.7.1`。
+- [ ] `v0.7.1` Tag / Release：等待所有者对新 Head 的合并批准与独立发布授权后创建。
+
 ## 2026-12-02 v0.7.0 Xander CLI Brand Unification & Legacy `xeng` Retirement
 
 目标：确立 `xander`（品牌展示 `Xander`）作为唯一正式 CLI 入口并彻底退役旧 `xeng` 机制（不再保留兼容别名或转发文件），实现跨目录全局调用体验，不引入额外运行时依赖或重构架构。

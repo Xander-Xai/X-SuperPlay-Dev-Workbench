@@ -48,7 +48,7 @@ const A = (o) => Object.freeze({
   brownfield: o.brownfield
 });
 
-const LOCAL_SKILL_NOTE = "本地候选 Skill：来源=冻结快照语义重写（src/catalog.mjs），许可=UNLICENSED-PROPRIETARY，状态=CANDIDATE；未在真实项目执行，安装≠调用≠验证。";
+const LOCAL_SKILL_NOTE = "本地候选 Skill：来源=冻结快照语义重写（src/catalog.mjs），许可=MIT，状态=CANDIDATE；未在真实项目执行，安装≠调用≠验证。";
 const EXTERNAL_SKILL_NOTE = "外部 Skill 仅作候选：需用户显式触发、核对许可证与 pin 后由目标项目自行安装，本仓库不 Vendor。";
 
 export const ACTIVITIES = Object.freeze([
@@ -762,7 +762,7 @@ export function validateDelivery() {
       errors.push("delivery: activity " + a.id + " has an empty coverageException");
     for (const alt of a.alternateSkills) if (!SKILL_IDS.includes(alt)) errors.push("delivery: activity " + a.id + " alternate skill unknown: " + alt);
     if (a.alternateSkills.includes(a.primarySkill)) errors.push("delivery: activity " + a.id + " repeats its primary skill as alternate");
-    if (!a.skillNote.includes("UNLICENSED-PROPRIETARY") || !a.skillNote.includes("CANDIDATE"))
+    if (!a.skillNote.includes("许可=MIT") || !a.skillNote.includes("CANDIDATE"))
       errors.push("delivery: activity " + a.id + " skillNote lacks source/license/status provenance");
   });
   for (const s of STAGE_IDS) if (!activityCovered.has(s)) errors.push("delivery: canonical stage " + s + " has no activity (orphan)");

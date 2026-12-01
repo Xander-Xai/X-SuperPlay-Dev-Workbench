@@ -26,7 +26,7 @@ const required=[
   "src/collaboration.mjs","src/route-packs.mjs","src/oss-first.mjs","src/brownfield.mjs",
   "bin/xander.mjs","tools/project-probe.mjs","tools/xander.mjs","tools/oss-install.mjs","tools/security-gate.mjs",
   "tools/render-route-docs.mjs",
-  "README.md","SECURITY.md","docs/ARCHITECTURE.md","docs/MIGRATION.md","docs/AGENT_SKILL_LOAD.md",
+  "README.md","LICENSE","SECURITY.md","docs/ARCHITECTURE.md","docs/MIGRATION.md","docs/AGENT_SKILL_LOAD.md",
   "docs/PLAYBOOKS.md","docs/GIT_WORKFLOW.md","docs/MATURITY.md","docs/METHOD.md",
   "docs/COLLABORATION.md","docs/ROUTE_COMPLIANCE.md",
   "docs/routes/saas.md","docs/routes/enterprise.md","docs/routes/mini-program.md","docs/routes/app.md",

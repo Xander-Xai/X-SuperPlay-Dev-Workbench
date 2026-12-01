@@ -1,6 +1,6 @@
 # Engineering OS → Workbench 语义迁移
 
-> 状态：`HISTORICAL_RECORD`（2026-10-31 迁移回执）。本文件保留当时的模块、命令与结论，不随后续演进改写。当前架构见 [ARCHITECTURE.md](ARCHITECTURE.md)；当前唯一正式 CLI 是 `xander`，见 [CLI_REFERENCE.md](CLI_REFERENCE.md)；已退役机制见 [ROADMAP.md](ROADMAP.md)。
+> 状态：`HISTORICAL_RECORD`（2026-10-31 迁移回执）。本文件保留当时的模块、命令与结论，不随后续演进改写。当前架构见 [ARCHITECTURE.md](ARCHITECTURE.md)；当前唯一正式 CLI 是 `xander`，见 [CLI_REFERENCE.md](CLI_REFERENCE.md)；已退役机制见 [ROADMAP.md](ROADMAP.md)。2026-12-02 起本仓库采用 MIT License；文中许可证描述为当时事实。
 
 - 迁移 ID：`eng-os-split-20261031`
 - 机器可读清单：[migration/eng-os-split-20261031.json](../migration/eng-os-split-20261031.json)
