@@ -469,7 +469,8 @@ export function reviewInstall(plan, snapshot, options = {}) {
       return refuse("BLOCKED", "a different Spec Kit integration is already present; use a separate worktree for another agent");
     }
     if (!snapshot.empty) {
-      if (!options.existingWorktree) {
+      const existingWorktree = options.existingWorktree ?? plan.existingWorktree === true;
+      if (!existingWorktree) {
         return refuse("BLOCKED", "non-empty target needs --existing-worktree on a clean Git worktree; --force is not the default");
       }
       return { ok: true, status: "CANDIDATE", runSteps: plan.steps, note: "existing worktree merge requested; installation performs its own clean-worktree check" };

@@ -394,11 +394,66 @@ test("Spec Kit existing-project check accepts a clean repo and flags an unexpect
     assert.equal(snap.cleanWorktree, true);
     mkdirSync(join(dir, ".specify"), { recursive: true });
     writeFileSync(join(dir, ".specify", "feature.json"), "{}\n");
+    mkdirSync(join(dir, ".claude", "skills", "speckit-specify"), { recursive: true });
+    writeFileSync(join(dir, ".claude", "skills", "speckit-specify", "SKILL.md"), "# specify\n");
     assert.equal(specKitDiff(dir, "claude-code").ok, true);
+    writeFileSync(join(dir, ".claude", "unexpected.txt"), "x\n");
+    const nestedUnexpected = specKitDiff(dir, "claude-code");
+    assert.equal(nestedUnexpected.ok, false);
+    assert.deepEqual(nestedUnexpected.unexpected, [".claude/unexpected.txt"]);
+    rmSync(join(dir, ".claude", "unexpected.txt"));
     writeFileSync(join(dir, "outside.txt"), "x\n");
     const diff = specKitDiff(dir, "claude-code");
     assert.equal(diff.ok, false);
     assert.deepEqual(diff.unexpected, ["outside.txt"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("applyPlan respects plan.existingWorktree for Spec Kit on a clean non-empty repo and blocks dirty ones", () => {
+  const dir = mkdtempSync(join(tmpdir(), "oss-existing-"));
+  try {
+    const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    assert.equal(git("init", "-q").status, 0);
+    git("config", "user.email", "test@example.invalid");
+    git("config", "user.name", "Test");
+    writeFileSync(join(dir, "README.md"), "# existing\n");
+    git("add", "README.md");
+    assert.equal(git("commit", "-qm", "init").status, 0);
+
+    const plan = buildInstallPlan(recommend({ task: "feature", scope: "large", traceability: true }), {
+      agent: "claude-code",
+      target: dir,
+      platform: "linux",
+      existingWorktree: true
+    });
+    let called = false;
+    const failedDirtyCheck = (() => {
+      writeFileSync(join(dir, "uncommitted.txt"), "dirty\n");
+      return applyPlan(plan, {
+        apply: true,
+        confirmReviewed: true,
+        target: dir,
+        root: "D:/not-the-target",
+        runner() { called = true; return { status: 0 }; }
+      });
+    })();
+    assert.equal(called, false);
+    assert.equal(failedDirtyCheck.status, "BLOCKED");
+    assert.match(failedDirtyCheck.note, /clean Git worktree/);
+
+    rmSync(join(dir, "uncommitted.txt"));
+    rmSync(join(dir, ".x-superplay"), { recursive: true, force: true });
+    const reachedRunner = applyPlan(plan, {
+      apply: true,
+      confirmReviewed: true,
+      target: dir,
+      root: "D:/not-the-target",
+      runner() { called = true; return { status: 1, stdout: "", stderr: "mock-stop", error: null }; }
+    });
+    assert.equal(called, true);
+    assert.equal(reachedRunner.status, "FAILED");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

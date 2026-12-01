@@ -272,7 +272,7 @@ export function specKitIntegrationOk(target, agent = "claude-code", platform = p
 export function specKitDiff(target, agent) {
   const mapped = AGENTS[agent];
   if (!mapped) return { ok: false, unexpected: ["unsupported agent " + agent] };
-  const status = spawnSync("git", ["status", "--porcelain"], { cwd: target, encoding: "utf8", windowsHide: true });
+  const status = spawnSync("git", ["status", "--porcelain", "-uall"], { cwd: target, encoding: "utf8", windowsHide: true });
   if (status.status !== 0) return { ok: false, unexpected: ["git status exited " + status.status] };
   const allowed = [".specify", mapped.skillDir];
   const unexpected = [];
@@ -503,6 +503,7 @@ function install(argv, log) {
     apply: argv.includes("--apply"),
     confirmReviewed: argv.includes("--confirm-reviewed"),
     confirmNoPlugin: argv.includes("--confirm-no-plugin"),
+    existingWorktree: built.existingWorktree,
     target,
     workbenchSha: workbenchSha()
   });

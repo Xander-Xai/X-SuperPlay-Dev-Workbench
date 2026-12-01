@@ -886,8 +886,13 @@ function buildAudit(root) {
   if (isFile(envExample)) for (const line of (readText(envExample) ?? "").split(/\r?\n/)) {
     const m = line.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)=/); if (m) envKeys.add(m[1]);
   }
+  const isTestSource = fp => {
+    const rel = relative(root, fp).split(sep).join("/");
+    return /(?:^|\/)(?:test|tests|spec)\//.test(rel) || /(?:^test_|_test\.|\.test\.|\.spec\.)/.test(basename(fp));
+  };
   const readVars = new Set();
   for (const fp of qualityFiles) {
+    if (isTestSource(fp)) continue;
     if (![".py", ".go", ".ts", ".js", ".mjs", ".ps1", ".sh"].includes(extnameLower(fp))) continue;
     const text = readText(fp); if (!text) continue;
     const rx = /(?:os\.environ(?:\.get)?|os\.getenv|getenv)\(\s*['"]([A-Z][A-Z0-9_]{2,})['"]|process\.env\.([A-Z][A-Z0-9_]{2,})|\$env:([A-Z][A-Z0-9_]{2,})/g;
@@ -898,7 +903,10 @@ function buildAudit(root) {
     const undocumented = [...readVars].filter(v => !envKeys.has(v)).sort();
     if (undocumented.length) add("config.env_pairing", "WARN", "read but absent from .env.example: " + undocumented.slice(0, 8).join(", "), "configuration.env_example");
     else add("config.env_pairing", "PASS", envKeys.size + " documented vars consistent with " + readVars.size + " read");
-  } else if (readVars.size) add("config.env_pairing", "UNKNOWN", readVars.size + " env vars read but no .env.example to compare", "configuration.env_example");
+  } else if (readVars.size) {
+    const listed = [...readVars].sort().slice(0, 8).join(", ");
+    add("config.env_pairing", "UNKNOWN", readVars.size + " env vars read (" + listed + ") but no .env.example to compare", "configuration.env_example");
+  }
 
   const changelog = join(root, "CHANGELOG.md");
   if (tier === "A") {

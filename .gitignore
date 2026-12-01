@@ -9,3 +9,7 @@ node_modules/
 *.p12
 *.pfx
 dist/
+.claude/worktrees/
+.claude/settings.local.json
+.claude/sessions/
+.claude/session-env/
