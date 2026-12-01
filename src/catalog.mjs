@@ -42,7 +42,7 @@ export const GOVERNANCE = Object.freeze({
 
 export const RUNTIME = Object.freeze({
   name: "x-superplay-dev-workbench",
-  version: "0.7.0",
+  version: "0.7.1",
   buildSha: "UNKNOWN_UNTIL_BUILT",
   cli: "xander"
 });

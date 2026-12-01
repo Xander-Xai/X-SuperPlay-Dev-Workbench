@@ -105,7 +105,7 @@ test("bin/xander.mjs and tools/xander.mjs execute cleanly through a symlink or j
   }
   const viaBin = spawnSync(process.execPath, [join(linkDir, "bin", "xander.mjs"), "version"], { cwd: dir, encoding: "utf8" });
   assert.equal(viaBin.status, 0, viaBin.stderr);
-  assert.match(viaBin.stdout, /x-superplay-dev-workbench 0\.7\.0/);
+  assert.match(viaBin.stdout, /x-superplay-dev-workbench 0\.7\.1/);
 
   const viaCore = spawnSync(process.execPath, [join(linkDir, "tools", "xander.mjs"), "version"], { cwd: dir, encoding: "utf8" });
   assert.equal(viaCore.status, 0, viaCore.stderr);

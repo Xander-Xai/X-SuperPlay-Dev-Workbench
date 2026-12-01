@@ -20,6 +20,8 @@
 
 来源：`src/catalog.mjs` 的冻结快照语义重写；许可证 `MIT`；未在真实项目执行。
 
+> 本仓的 MIT License 覆盖这些本地候选 Skill 的文本、能力映射与相关文档；不表示已退役 Skills 或第三方 Skill 实现的许可证发生变化。
+
 | Skill | 阶段 | 依赖 | 状态 | 与外部的关系 |
 |---|---|---|---|---|
 | `project-discovery` | intake, discovery | — | CANDIDATE | 语义借鉴 `grill-with-docs`，非功能等同 |

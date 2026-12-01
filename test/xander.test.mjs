@@ -22,7 +22,7 @@ test("help and version are offline and non-destructive",()=>{
   assert.match(help.stdout,/xander init/);
   const version=cli("version");
   assert.equal(version.status,0);
-  assert.match(version.stdout,/0\.7\.0/);
+  assert.match(version.stdout,/0\.7\.1/);
 });
 
 test("init --dry-run writes nothing",()=>withTemp(dir=>{

@@ -16,7 +16,7 @@ export const FILES=[
   "src/baseline.mjs","src/oss-first.mjs","src/brownfield.mjs",
   "src/handoff.mjs","src/evidence.mjs","src/identity.mjs","src/evidence-identity.mjs",
   "src/playbooks.mjs","src/git-workflow.mjs","src/maturity.mjs","src/delivery.mjs","src/collaboration.mjs",
-  "src/route-packs.mjs"
+  "src/route-packs.mjs","LICENSE"
 ];
 export async function build(){
   const html=await readFile(resolve(root,"index.html"),"utf8");
@@ -43,7 +43,7 @@ export async function build(){
   await writeFile(distCatalog,catalogText.replace('buildSha: "UNKNOWN_UNTIL_BUILT"','buildSha: "'+commit+'"'));
   await writeFile(join(output,".nojekyll"),"");
   const names=await readdir(output);
-  if(names.some(x=>!["index.html","styles.css","src",".nojekyll"].includes(x)))
+  if(names.some(x=>!["index.html","styles.css","src",".nojekyll","LICENSE"].includes(x)))
     throw Error("Unexpected public artifact");
   const published=await readdir(join(output,"src"));
   if(published.some(x=>!FILES.includes("src/"+x)))throw Error("Unexpected published module");

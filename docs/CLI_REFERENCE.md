@@ -1,6 +1,6 @@
 # CLI 参考
 
-> 状态：`CURRENT`（2026-12-02，v0.7.0）。唯一正式 CLI 命令为 `xander`（品牌展示 `Xander`，核心实现 `tools/xander.mjs`）。旧命令 `xeng`、`npm run xeng` 与 `tools/xeng.mjs` 已于 v0.7.0 彻底退役，不再提供兼容入口。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
+> 状态：`CURRENT`（2026-12-02，v0.7.1）。唯一正式 CLI 命令为 `xander`（品牌展示 `Xander`，核心实现 `tools/xander.mjs`）。旧命令 `xeng`、`npm run xeng` 与 `tools/xeng.mjs` 已于 v0.7.0 彻底退役，不再提供兼容入口。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
 
 ## 1. 安装、更新与卸载（本地全局 `xander`）
 
@@ -11,7 +11,7 @@
   - PowerShell：`Get-Command xander -All`（或 Linux / WSL2：`which -a xander`）
 - **注册全局命令**（稳定版固定 Git 标签，不经过 npm 公共仓库）：
   ```bash
-  git clone --branch v0.7.0 --depth 1 https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
+  git clone --branch v0.7.1 --depth 1 https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
   cd X-SuperPlay-Dev-Workbench
   npm link
   xander version

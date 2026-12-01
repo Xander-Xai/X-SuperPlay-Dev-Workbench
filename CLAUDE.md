@@ -100,5 +100,5 @@ A new module in the browser bundle needs four coordinated edits; missing any one
 - Do not add client-side tokens, remote installers or deployment actions.
 - Project-local rules in a target repository win over the advisory Git/playbook guidance.
 - `main` accepts changes only through PRs whose required `verify` check is green on the head commit; never force-push or bypass the check. Merge Dependabot PRs one at a time.
-- `docs/` is never published — the public artifact is only `index.html`, `styles.css`, `src/`, `.nojekyll`.
+- `docs/` is never published — the public artifact is only `index.html`, `styles.css`, `src/`, `.nojekyll` and `LICENSE`.
 - Run `npm run verify` and review mobile layout (screenshots at desktop and ~390px, not code-reading) before claiming UI changes are complete.

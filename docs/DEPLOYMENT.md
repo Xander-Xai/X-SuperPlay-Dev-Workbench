@@ -17,10 +17,11 @@ dist/
   index.html
   styles.css
   .nojekyll
+  LICENSE
   src/*.mjs
 ```
 
-任何白名单外文件都会导致构建失败。`docs/`、`tools/`、`test/` 不发布。
+任何白名单外文件都会导致构建失败。`LICENSE` 是唯一额外公开的根级文件，以 `text/plain; charset=utf-8` 提供；`docs/`、`tools/`、`bin/`、`test/`、`package.json` 与点文件不发布。
 
 构建会把 `index.html` 的 `workbench-commit` meta 与 `src/catalog.mjs` 的 `buildSha` 替换为当前 SHA。
 
@@ -32,7 +33,7 @@ npm run build
 npm run dev          # http://127.0.0.1:4173
 ```
 
-`npm run dev` 只监听 `127.0.0.1`，并拒绝 `tools/`、`test/` 与点文件。
+`npm run dev` 只监听 `127.0.0.1`，精确允许 `/LICENSE`，并拒绝 `tools/`、`bin/`、`test/`、`package.json` 与点文件。
 
 ## 4. 发布流程
 

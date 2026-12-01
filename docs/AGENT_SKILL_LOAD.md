@@ -129,8 +129,30 @@ Specialist 职责是推荐与导航复用项目已有工具，不安装通用框
 ## 8. WSL2 实机 CLI 注册尝试（2026-12-02）
 
 - 发行版：Ubuntu-22.04（WSL2，`dev` 用户）。
-- Linux 工具：`git 2.34.1` 存在；`node` / `nodejs` 不存在；`npm` 解析到 `/mnt/c/Program Files/nodejs/npm`（Windows 侧）。
-- 可用 `xander`：`/mnt/d/Toolchains/npm-global/xander`（Windows 全局），不是 Linux 安装。
-- 干净 PATH 测试确认：`NO_LINUX_NODE`、`NO_LINUX_NPM`。
-- 未执行 `npm link`，避免把 Windows Node/npm 与 Linux 环境混用。WSL2 注册保持 `NOT_RUN`。
-- 最小安装需求：Linux 原生 Node.js ≥20 与 npm（例如 NodeSource 22 LTS 或 nvm），确认 `/usr/bin/node` 优先于 `/mnt/*`，然后在 Linux checkout 中执行 `npm link`。
+- 首次检查（可用）：Linux `git 2.34.1` 存在；默认 PATH 中没有 Linux 原生 `node` / `nodejs`；`npm` 解析到 `/mnt/c/Program Files/nodejs/npm`（Windows 侧）；Windows 全局 `xander` 位于 `/mnt/d/Toolchains/npm-global`，不是 Linux 安装。
+- 版本管理器（可用）：`nvm 0.39.7` 已在 `/home/dev/.nvm`，已安装 `v20.20.2` 与 `v24.16.0`，`default -> 24`。执行 `nvm use 24` 后得到 Node `v24.16.0`、npm `11.13.0`；`command -v node` 与 `npm prefix -g` 均指向 `/home/dev/.nvm/versions/node/v24.16.0`，不是 `/mnt/c` 或 `/mnt/d`。因此本轮不需要重新下载 Node。
+- 非交互登录 shell 不会加载 nvm（`.bashrc` 有交互式保护），这是默认 `command -v node` 为空的原因。计划的最小修复是在 `~/.profile` 追加一个仅在 `node` 缺失时 source nvm 的块；修改前已备份 `~/.profile`。该修改未能执行。
+- 阻塞：本轮后段所有 `wsl.exe --exec` 调用均返回 `Wsl/Service/0x8007274c`（WSAETIMEDOUT），连 `/bin/echo` 也失败，因此无法在 Linux checkout 中执行 `npm link`、`xander version` 或隔离目录调用。未重启或终止 WSL 发行版，避免影响其中可能运行的其他会话。
+- 结论：WSL2 注册保持 `BLOCKED` / `NOT_RUN`。已确认 Linux 原生 Node 24 与 npm 11 可用，但 CLI 注册与验证未取得回执。
+
+### 8.1 最小人工步骤（在 WSL2 终端中执行）
+
+```bash
+export NVM_DIR="$HOME/.nvm"
+. "$NVM_DIR/nvm.sh"
+nvm use 24
+mkdir -p "$HOME/src" && cd "$HOME/src"
+git clone --branch main --depth 1 https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
+cd X-SuperPlay-Dev-Workbench
+npm link
+command -v xander
+xander version
+xander --help
+xander recommend --task feature
+xander audit .
+xander upstream plan --task feature --target . --agent claude-code
+xander status --target .
+cd /tmp && xander version
+```
+
+`v0.7.1` 标签发布后，把 `--branch main` 换成 `--branch v0.7.1`。若 WSL 服务仍不可用，先人工确认没有活动会话，再由所有者决定是否重启发行版；不要用 `--dangerously-skip-permissions` 或关闭沙箱绕过。
