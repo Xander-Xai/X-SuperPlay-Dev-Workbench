@@ -558,7 +558,7 @@
     },
     "independent_review": "NOT_RUN"
   },
-  "final_audit": "FINAL_ENGINEERING_MIGRATION_AUDIT.md",
+  "final_audit": "docs/history/FINAL_ENGINEERING_MIGRATION_AUDIT.md",
   "merge_receipt": {
     "pull_request": 19,
     "merge_commit": "b2e29aee037f3d51f6c3c59697eba08179f4c2c9",

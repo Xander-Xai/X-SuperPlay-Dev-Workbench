@@ -2,7 +2,7 @@
 
 本文件是对治理仓 PR #57 中公开安全契约的**独立摘要与实现对账**，不是该文件的副本，也不构成运行时依赖。契约原文由 AI-Native Work Learning OS 拥有；Workbench 只按自己的语义实现，并在此记录采用、部分采用与未实现的部分。
 
-> **2026-12-01 补充说明**：本文件主体保留 `0.5.0`（2026-10-31）的合同对账快照；2026-12-01 的目录迁移已退役下表中的 `src/starter.mjs`、`src/workspace.mjs`、`test/starter.test.mjs`、`test/workspace.test.mjs`，改为由 `src/oss-first.mjs`、`src/handoff.mjs` 与 `xander status`（v0.7.0 起唯一 CLI 实现为 `tools/xander.mjs`；旧 `xeng` / `tools/xeng.mjs` 已退役）对接上游原生 Spec / Tickets。
+> **2026-12-01 补充说明**：本文件主体保留 `0.5.0`（2026-10-31）的合同对账快照；2026-12-01 的目录迁移已退役下表中的 `src/starter.mjs`、`src/workspace.mjs`、`test/starter.test.mjs`、`test/workspace.test.mjs`，改为由 `src/oss-first.mjs`、`src/handoff.mjs` 与 `xander status`（v0.7.0 起唯一 CLI 实现为 `tools/xander.mjs`；旧 `xeng` / `tools/xeng.mjs` 已退役）对接上游原生 Spec / Tickets。下表正文中的 `xeng` 命令同属该历史快照；当前等价命令统一为 `xander`。
 
 - 对账日期：2026-10-31
 - 契约版本：`v1` / revision `1.1`
