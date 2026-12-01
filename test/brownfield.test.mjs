@@ -8,6 +8,7 @@ import {
   BROWNFIELD_SOP, FITNESS_FUNCTIONS, BROWNFIELD_STATUS, capabilityFor,
   brownfieldGuidance, toolingFor, fitnessFor, normalizeLanguage, validateBrownfield
 } from "../src/brownfield.mjs";
+import { validateCatalog } from "../src/engine.mjs";
 import { recommend } from "../src/oss-first.mjs";
 import { PLAYBOOKS, playbookById, playbookMarkdown, validatePlaybooks } from "../src/playbooks.mjs";
 import { STAGE_IDS } from "../src/catalog.mjs";
@@ -199,6 +200,17 @@ test("CLI brownfield is read-only navigation and filters by language", () => {
   assert.equal(text.status, 0, text.stderr);
   assert.match(text.stdout, /Brownfield navigation/);
   assert.match(text.stdout, /installs nothing/);
+});
+
+test("validateCatalog integrates validateBrownfield", () => {
+  assert.deepEqual(validateCatalog(), []);
+  CAPABILITIES[0].tasks.push("nonexistent-task");
+  try {
+    const errors = validateCatalog();
+    assert.ok(errors.some(e => e.includes("nonexistent-task")), "expected validateCatalog to report brownfield error");
+  } finally {
+    CAPABILITIES[0].tasks.pop();
+  }
 });
 
 test("CLI playbook prints the brownfield manual", () => {

@@ -3,6 +3,7 @@
 // helper tools, and states evidence/stop conditions. It installs nothing, scans
 // nothing, executes nothing, and never promotes evidence. The 11-stage lifecycle
 // and the selected upstream workflow remain authoritative.
+import { STAGE_IDS, TASK_IDS } from "./catalog.mjs";
 
 export const BROWNFIELD_STATUS = "BROWNFIELD_NAVIGATION_NOT_EXECUTED";
 
@@ -652,6 +653,7 @@ export function validateBrownfield() {
     for (const key of ["id", "name", "nameZh", "when"])
       if (typeof c[key] !== "string" || !c[key].trim()) errors.push((c.id ?? "?") + " missing " + key);
     if (!Array.isArray(c.tasks) || !c.tasks.length) errors.push(c.id + " has no tasks");
+    else for (const t of c.tasks) if (!TASK_IDS.includes(t)) errors.push(c.id + " references unknown task " + t);
     if (!Array.isArray(c.upstreamSkills) || !c.upstreamSkills.length) errors.push(c.id + " has no upstream skills");
     if (!Array.isArray(c.evidence) || !c.evidence.length) errors.push(c.id + " has no evidence");
     if (!Array.isArray(c.stopConditions) || !c.stopConditions.length) errors.push(c.id + " has no stop conditions");
@@ -671,12 +673,11 @@ export function validateBrownfield() {
   }
   for (const l of ["python", "javascript", "java", "go"])
     if (!FITNESS_FUNCTIONS.some(f => f.lang === l)) errors.push("no fitness function for " + l);
-  const stages = ["intake", "discovery", "specification", "architecture", "planning", "implementation", "verification", "review", "release", "operation", "postmortem"];
   for (const step of BROWNFIELD_SOP) {
     for (const key of ["id", "title", "question", "minimal"])
       if (typeof step[key] !== "string" || !step[key].trim()) errors.push("sop " + (step.id ?? "?") + " missing " + key);
     if (!Array.isArray(step.mapsTo) || !step.mapsTo.length) errors.push("sop " + step.id + " has no stage mapping");
-    for (const s of step.mapsTo) if (!stages.includes(s)) errors.push("sop " + step.id + " maps to unknown stage " + s);
+    for (const s of step.mapsTo) if (!STAGE_IDS.includes(s)) errors.push("sop " + step.id + " maps to unknown stage " + s);
     if (!Array.isArray(step.exitEvidence) || !step.exitEvidence.length) errors.push("sop " + step.id + " has no exit evidence");
   }
   return errors;

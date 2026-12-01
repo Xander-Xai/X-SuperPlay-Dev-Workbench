@@ -1,6 +1,6 @@
 # 部署与 GitHub Pages
 
-> 状态：`CURRENT`（2026-11-01）。本文件描述本仓的静态站点发布，不描述用户项目的部署。
+> 状态：`CURRENT`（2026-12-01）。本文件描述本仓的静态站点发布，不描述用户项目的部署。
 
 ## 1. 触发条件
 
@@ -20,7 +20,7 @@ dist/
   src/*.mjs
 ```
 
-任何白名单外文件都会导致构建失败。`docs/`、`skills/`、`tools/`、`test/` 不发布。
+任何白名单外文件都会导致构建失败。`docs/`、`tools/`、`test/` 不发布。
 
 构建会把 `index.html` 的 `workbench-commit` meta 与 `src/catalog.mjs` 的 `buildSha` 替换为当前 SHA。
 

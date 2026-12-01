@@ -56,35 +56,38 @@ Full-stack demonstration → independent review → authorized merge/release →
 | Tracer Tickets / 架构 | AI Hero `/to-tickets`；Spec Kit `/speckit-plan`、`/speckit-tasks` | 每张卡竖切 UI→API→data、blocked_by、验证/预算/回退 | 上游原生 Tickets / Tasks |
 | Skills 选择与安装 | `src/oss-first.mjs`, `tools/oss-install.mjs`, `xeng upstream` | 阶段路由、固定版本、dry-run、受控安装、锁/恢复 | 已有；不再内置候选 Skill |
 | Harness 预备 | `tools/project-probe.mjs`, `src/handoff.mjs`, `docs/AGENT_SKILL_LOAD.md` | HEAD/dirty、指令、最小上下文、工具/权限、真实测试命令 | 部分实现；无独立 Harness 守护进程 |
-| Bounded Loop | `src/handoff.mjs`, `src/workspace.mjs`, `docs/PLAYBOOK.md` | 单任务、每假设最多两次无增量修复、双轴审查、STOP | 文档/模板约束；无自动 Loop Runner |
+| Bounded Loop | `src/handoff.mjs`, `docs/PLAYBOOK.md` | 单任务、每假设最多两次无增量修复、双轴审查、STOP | 文档/模板约束；无自动 Loop Runner |
 | 验证与证据身份 | `src/evidence.mjs`, `src/evidence-identity.mjs` | VERIFIED/UNKNOWN 等严格区分、项目/构建身份 | 模型已实现；未接入全部真实 CI/发布链 |
 | RAG/Agent 交付 | `src/playbooks.mjs`, `docs/PLAYBOOKS.md` | Golden Set、Tool/State/Authorization/HITL、真实 Provider Eval | 方法可用；真实试点未验收 |
 | 发布与升级 | `src/git-workflow.mjs`, `docs/CONTRACT_ALIGNMENT.md` | PR、独立 Review、Release/Consumer evidence、跨项目 Pattern 晋级 | 部分实现 |
 
-**使用顺序**：`node tools/xeng.mjs method`（本指南）→ `method sources`（原始来源）→ `method pilot`（实战步骤）→ `xeng task/assemble/playbook`（现有工具）。本方法**不能**绕过 11 阶段路由或再产生一套自定义 Gate。
+**使用顺序**：`node tools/xeng.mjs recommend --task <id>`（选出唯一主工作流）→ `node tools/xeng.mjs upstream plan ...` → `node tools/xeng.mjs status --target <dir>`；方法导航可用 `xeng method` / `xeng task` / `xeng playbook`。本方法**不能**绕过 11 阶段路由或再产生一套自定义 Gate。
 
 ## 3. Spec → Tickets → Skills → Harness → Loop 操作规程
 
-### A. Demand / Discovery（借鉴 grill-with-docs）
+### A. Demand / Discovery（借鉴 grill-with-docs / Spec Kit clarify）
 
 - 写清：谁遇到什么问题、真实证据是什么、当前流程、成功指标、关键约束、业务负责人及数据/代码授权。
 - 区分：已验证客户需求 / 未验证市场信号 / 招聘 JD 推断 / 个人学习题材。后二者标 `ENGINEERING_HYPOTHESIS`，不冒充客户验收。
 - 只追问会阻断本张任务卡的事实；无法核实就保留 `UNKNOWN`，不自动扩大作用域。
+- **需求质询（Grill Me）与上游映射**：明确、低风险的小任务直接走 `direct`；复杂、模糊或高风险任务先只读核实仓库现状、已有证据与约束，挑战未证明的假设，每轮聚焦一个阻断问题并给出推荐方案与取舍，待目标、非目标、AC、权限、风险、预算与停止条件确认后再实施。在原生工作流中，**AI Hero** 对应 `/grill-with-docs`（或 `/grilling`），**Spec Kit** 对应 `/speckit-specify` 后按需执行 `/speckit-clarify`（不额外重建独立需求状态机）。
 
 ### B. Spec / AC（借鉴 to-spec）
 
 至少明确 Goal、Non-goals、数据/权限边界、主流程、负例、可运行验证与通过阈值。AC 要逐项写明 Given/When/Then；对于模型功能另列真实 Provider/数据集版本、指标与不可验证项。未经 Owner 授权不更改批准的 AC。
 
-### C. Tracer Tickets（借鉴 to-tickets）
+### C. Tracer Tickets 与跨会话对齐（借鉴 to-tickets）
 
 每张卡为**垂直切片**，而不是“先完成全部前端”之类的横向模块。记录 `ticket_id`、`base_sha`、`blocked_by`、AC 对应、文件边界、允许/禁止动作、风险、测试命令、预计证据、预算、停止条件、回滚、Review 责任。一次执行窗口只有一张 Active Ticket；前置依赖不满足不得进入实现。
 
+跨会话恢复优先复用 Git（`HEAD` / dirty / 开放 PR）、项目已有 ADR、`xeng status --target <dir>` 与上游原生目录（AI Hero `.scratch/<feature>/` 或 Spec Kit `specs/<n>-<feature>/`），先对齐**版本目标、Non-goals 与当前唯一切片**，不把偶发改进直接扩成架构重构，也不另建重复的 `NOW.md` 状态系统。
+
 ### D. Skills 的明确边界
 
-按真实任务挑选最少数量的 Workbench 自有候选 Skills：
+本仓 `SKILLS` 为只读能力映射（`TAXONOMY`）：
 `project-discovery → specification → implementation-plan → verification → code-review`，按需叠加 `architecture`、`systematic-debugging`、`documentation-sync`。
 
-可研究 Matt Pocock 的 `grill-with-docs → to-spec → to-tickets → implement / tdd → code-review`，但**这些名称不能等同于本仓库的 14 个自有候选 Skills**。先查看 [固定版本来源](UPSTREAM-SOURCES.md)，验证许可证、实现方式、可用 Agent 和供应链风险；安装/执行第三方代码需明确授权。`skill-kit` 的安装回执仅证明受管文件存在，Agent 实际加载须独立探针证明。
+旧的内置 `skills/` 与 `tools/skill-kit.mjs` 已于 2026-12-01 退役；实际安装只通过 `xeng recommend` + `xeng upstream plan/install` 选用一个固定版本上游工作流（如 AI Hero 的 `grill-with-docs → to-spec → to-tickets → implement / tdd → code-review` 或 Spec Kit `/speckit-*`）。先查看 [固定版本来源](UPSTREAM-SOURCES.md)，核实许可证与供应链边界；文件存在不等于 Agent 已加载（`AGENT_DISCOVERY`）。
 
 ### E. Harness Contract（必须在目标产品仓核对）
 
@@ -132,17 +135,17 @@ end -> STOP/BLOCKED; never auto-promote UNKNOWN to PASS
 **学习原理**：[上游固定版本与许可证边界](UPSTREAM-SOURCES.md)；**产品/Agent 设计**：[AI 原生产品与 Agent 架构设计模板](AI-NATIVE-PRODUCT-AGENT-DESIGN.md)；**技能工厂**：[Skill Engineering Factory 与 Code Expert Skill 示例](SKILL-ENGINEERING-FACTORY.md)；**动手实践**：[真实项目试点指南、模板与验收表](PROJECT-PILOT.md)。其他工程手册 [真项目 SOP](../PLAYBOOK.md)、[RAG/Agent Playbook](../PLAYBOOKS.md)、[Git 工作流](../GIT_WORKFLOW.md)、[治理对齐及未实现项](../CONTRACT_ALIGNMENT.md)。
 
 ```bash
+node tools/xeng.mjs recommend --task feature
 node tools/xeng.mjs method
 node tools/xeng.mjs method sources
 node tools/xeng.mjs method pilot
 node tools/xeng.mjs method design
 node tools/xeng.mjs method skills
 node tools/xeng.mjs task feature --type=saas --tier=B
-node tools/xeng.mjs assemble --target ../your-project --type saas --task feature --tier B --agent codex
 node tools/xeng.mjs playbook agent
 ```
 
-**注意**：`method` 只打印仓库中的本地文档；`assemble` 默认为 dry-run；以上命令不运行外部 Skill、不启动 Agent 自动开发。
+**注意**：`method` 只打印仓库中的本地文档；以上命令均离线只读，不安装外部 Skill，也不启动 Agent 自动开发。
 
 ## 4.5 2026-11 对齐补充
 

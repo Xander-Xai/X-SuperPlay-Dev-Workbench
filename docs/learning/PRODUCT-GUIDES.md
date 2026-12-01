@@ -177,3 +177,19 @@ AI 能力（LLM / RAG / Agent / 多 Agent / 自动化工作流 / AI-native UX）
 | 监控告警 | OpenTelemetry / Sentry / 平台告警 |
 
 Skill 负责“过程知识”，工具负责“确定性执行”。两者不能互相替代。
+
+---
+
+## 其他产品形态与宿主工程要点（只读参考，非运行时 Route Pack）
+
+> 状态：`REFERENCE_ONLY / NOT_RUNTIME_ROUTE`（整理自 PR #40 研究草案）。以下形态**不**作为 `xeng --type` 运行时路线，也**不**强行注册 14 套校验器；实际项目仍由 `xeng recommend` 选出唯一主工作流（`direct / ai-hero / spec-kit / specialist`），并复用本仓 11 阶段与 `SKILLS` 能力导航，按宿主各自完成真实环境与审核回执。
+
+| 形态 / 宿主 | 必选边界（不得混用） | 关键负例与不可替代 Gate |
+|---|---|---|
+| **静态 Web / PWA** | 静态站点可裁剪认证/迁移，但保留安全负例；PWA 需单独明确离线缓存策略与 Service Worker 更新失效边界 | XSS、依赖审计、CSP、离线降级回滚；静态托管回执不可替代真实业务验收 |
+| **桌面应用**（Electron / Tauri / 原生） | 择一主栈；Tauri 需最小 capability 权限，Electron 需主/渲染进程与 IPC 隔离，不混用各栈签名与自动更新机制 | 恶意文件路径、IPC 越权、更新包签名校验失败、多 OS 安装/卸载残留；需真机打包签名回执 |
+| **浏览器扩展**（Chrome MV3 / Edge） | 分别向 Chrome Web Store 与 Edge Add-ons 提审；遵守 MV3 无远程代码策略 | `host_permissions` 过宽、content script 注入、Service Worker 被回收；需真实浏览器加载与商店审核回执 |
+| **消息平台机器人**（飞书 / 钉钉 Stream / Slack / Discord） | 按宿主区分事件协议与验签（飞书事件订阅、钉钉 Stream、Slack 请求签名校验） | 重放攻击、签名校验失败、消息幂等与权限越界；需对应平台沙箱/真实会话回执 |
+| **生态插件**（VS Code / Figma / WordPress） | 锁定单一宿主 manifest、沙箱权限与激活钩子，不以单平台证据替代多平台 | 宿主机权限越界、第三方页面/编辑器注入、卸载清理；需各自市场审核回执 |
+| **CLI / API-SDK / 自动化工作流** | CLI 关注非 TTY、退出码与 `--dry-run`；API/SDK 关注向后兼容契约与限流（OWASP API Top 10）；自动化关注幂等与死信恢复 | 密钥误入命令行参数/日志、破坏性版本变更、重复触发与无限重试；需真实子进程/契约测试回执 |
+| **非微信平台小程序**（抖音 / 支付宝） | 主体资质、隐私协议与审核机制按抖音 / 支付宝各自官方流程独立留证，不借用微信小程序回执 | 未备案/隐私未声明驳回、非法域名、跨宿主登录态混淆；需对应平台真机与审核回执 |

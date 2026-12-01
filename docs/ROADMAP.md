@@ -1,16 +1,16 @@
 # Roadmap · Evidence over Features
 
-## 2026-12-01 Brownfield capability (P0 delivered)
+## 2026-12-01 Brownfield capability & 0.6.0 convergence
 
-目标：让工作台同时支持 Greenfield 与 Brownfield，新增能力而不是新增第五个主工作流。
+目标：让工作台同时支持 Greenfield 与 Brownfield，收敛信息架构与校验一致性，不新增第五个主工作流。
 
-- [x] `src/brownfield.mjs`：10 个能力分类、6 类变更、按技术栈的工具矩阵、fitness functions、8 步 SOP（映射 11 权威阶段）。
-- [x] `src/oss-first.mjs`：`refactor` 细分（small+低风险→direct，其余→ai-hero，可追溯/大范围→spec-kit）；推荐结果附着 brownfield 导航；高风险不因范围小而降级验证。
+- [x] `src/brownfield.mjs`：10 个能力分类、6 类变更、按技术栈的工具矩阵、fitness functions、8 步 SOP（映射 11 权威阶段）；已通过 `validateBrownfield()` 接入 `validateCatalog()`。
+- [x] `src/oss-first.mjs`：`refactor` 细分（small+低风险→direct，其余→ai-hero，可追溯/大范围→spec-kit）；推荐结果附着 brownfield 导航；修复 `upstreamInstallCommand` 与 `toManifest` 对 `opencode` / `direct` / `specialist` 的命令一致性。
 - [x] `src/playbooks.mjs`：新增任务型 `brownfield` 手册（`taskOriented`，不绑定单一 Profile）。
-- [x] CLI：只读 `xeng brownfield [--lang] [--json]`；`recommend` 文本/JSON 输出能力、上游 Skills、停止条件；`playbook brownfield`。
-- [x] Web：推荐面板显示 brownfield 能力；工作流浏览器「存量工程」页；Playbook「存量工程」页；技术栈选择。
-- [x] 文档：[methods/BROWNFIELD-ENGINEERING.md](methods/BROWNFIELD-ENGINEERING.md) 为唯一方法入口；[research/2026-12-01-brownfield-capability.md](research/2026-12-01-brownfield-capability.md) 记录案例核验与工具取舍。
-- [x] 验证：`npm run verify`（177 tests）、`npm run build`、dev server HTTP 冒烟、桌面/移动截图（390/1440）。
+- [x] CLI：只读 `xeng brownfield [--lang] [--json]`、`recommend`、`playbook brownfield`、`status`（含 Windows 盘符大小写一致性与 `--target` 参数校验）。
+- [x] Web：重组项目启动器信息架构（项目类型 → 统一任务/范围/风险配置 → 实时主工作流决策与命令 → 阶段路线与交接），折叠方法说明，补齐键盘 tablist 支持与导入错误反馈。
+- [x] 安全与冗余清理：修复 `tools/serve.mjs` 反斜杠路径绕过、加固 `parseSimpleYaml` 原型污染防护、移除未引用导出并收敛 README 与方法文档。
+- [x] 文档：[methods/BROWNFIELD-ENGINEERING.md](methods/BROWNFIELD-ENGINEERING.md) 为唯一方法入口；[research/2026-12-01-brownfield-capability.md](research/2026-12-01-brownfield-capability.md) 记录案例核验与工具取舍；吸收 PR #46（需求质询协议）、PR #45（跨会话目标对齐）、PR #40（多宿主参考要点）。
 - [ ] P1 候选（未实现）：静态诊断工具自动接入、Git 热点分析导航、真实目标仓库的只读工具发现、跨会话恢复增强。
 - [ ] P2（仅登记，不实现）：全语言自动重构执行、企业级集中扫描平台、大规模迁移执行集群。
 - [ ] 参考案例 `Customer-Service-AI-Agent` 的审计分支尚未并入其 `main`；本仓未重跑其评测（`NOT_RUN`），仅复用已记录的静态事实。

@@ -5,9 +5,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="workbench-commit" content="DEV_UNCOMMITTED" />
-  <meta name="theme-color" content="#0a121b" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230a121b'/%3E%3Ctext x='8' y='12' font-family='monospace' font-size='11' fill='%2366e0c2' text-anchor='middle'%3EX%3C/text%3E%3C/svg%3E" />
-  <meta name="description" content="X-SuperPlay Dev Workbench：选择项目类型与任务，组合 Profiles 与能力映射，生成十一阶段工程路线与可审查的 Agent 交接。" />
+  <meta name="theme-color" content="#0d1117" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230d1117'/%3E%3Ctext x='8' y='12' font-family='monospace' font-size='11' fill='%2358a6ff' text-anchor='middle'%3EX%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="X-SuperPlay Dev Workbench：面向 AI Coding Agent 的软件工程工作台，提供工作流选型、存量工程导航、十一阶段路线与交付验证。" />
   <title>X-SuperPlay · Dev Workbench</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="module" src="./src/app.mjs"></script>
@@ -17,7 +17,7 @@
     <aside class="sidebar" aria-label="主导航">
       <a class="brand" href="#launcher">
         <span class="brand-mark">X<span>·</span></span>
-        <span><strong>SUPERPLAY</strong><small>DEV WORKBENCH / LAB</small></span>
+        <span><strong>DEV WORKBENCH</strong><small id="side-version">Workbench</small></span>
       </a>
       <div class="side-label">WORKSPACE</div>
       <nav class="nav" id="nav">
@@ -26,127 +26,205 @@
         <button class="nav-item" data-view="playbooks" type="button"><span>☰</span> 工程 Playbook <small>03</small></button>
         <button class="nav-item" data-view="evidence" type="button"><span>◉</span> 证据与改进 <small>04</small></button>
       </nav>
-      <div class="side-label side-label-second">OWNERSHIP</div>
-      <div class="source-tile">
-        <span class="tiny-dot"></span><strong>Workbench 0.5.0</strong>
-        <p>本仓库是当前工程运行时所有者。旧 Engineering OS 仅为历史来源，运行时不依赖它。</p>
-        <a href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench" target="_blank" rel="noopener noreferrer">当前工程所有者 ↗</a>
-      </div>
       <div class="sidebar-bottom">
-        <span class="status-dot"></span> LOCAL FIRST · NO NETWORK
-        <p>不连接你的本地项目、不执行安装、不自动部署。所有证据默认 NOT_RUN。</p>
+        <div class="status-badge"><span class="status-dot"></span> LOCAL FIRST · NO NETWORK</div>
+        <p>仅做本地只读方案与规则导航，不联网安装、不上传数据。所有证据默认 <code>NOT_RUN</code>。</p>
+        <a class="sidebar-repo" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench" target="_blank" rel="noopener noreferrer">X-SuperPlay-Dev-Workbench ↗</a>
       </div>
     </aside>
+
     <div class="workspace">
       <header class="topbar">
-        <div class="breadcrumb">X-SUPERPLAY <span>/</span> ENGINEERING <span>/</span> <strong id="breadcrumb">LAUNCHER</strong></div>
-        <div class="top-actions"><span class="build-marker" id="build-marker">RUNTIME 0.5.0</span><a href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench" target="_blank" rel="noopener noreferrer" class="github-link">GitHub ↗</a></div>
+        <div class="breadcrumb">WORKBENCH <span>/</span> <strong id="breadcrumb">LAUNCHER</strong></div>
+        <div class="top-actions">
+          <span class="build-marker" id="build-marker">RUNTIME</span>
+          <a href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench" target="_blank" rel="noopener noreferrer" class="github-link">GitHub ↗</a>
+        </div>
       </header>
+
       <main>
         <!-- 01 · PROJECT LAUNCHER -->
         <section class="view active" id="view-launcher">
-          <div class="hero">
-            <div class="eyebrow"><span class="pulse"></span> AI-NATIVE SOFTWARE DELIVERY SYSTEM</div>
-            <h1>从项目类型到可执行路线，<br /><em>一次装配完成。</em></h1>
-            <p>选择项目类型、项目状态与任务类型，组合工程 Profiles 与能力映射，生成十一阶段路线和可审查的 Agent 交接。先验证，再交付。</p>
-            <div class="hero-meta"><span>4 类交付对象</span><i></i><span>11 个工程阶段</span><i></i><span>13 种任务路由</span><i></i><span>14 项能力映射</span><i></i><span>3 份工程 Playbook</span></div>
-            <div class="hero-decoration" aria-hidden="true"><div class="globe">◈</div><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div></div>
+          <div class="view-header">
+            <div class="view-header-top">
+              <div>
+                <div class="eyebrow"><span class="pulse"></span> 本地优先 · 不联网 · 单一权威工作流</div>
+                <h1>项目启动器</h1>
+                <p class="view-lead">选择交付对象、任务类型与范围风险，立即获得唯一主工作流（<code>direct / ai-hero / spec-kit / specialist</code>）、可执行 CLI 命令、工程阶段路线与交接清单。</p>
+              </div>
+              <div class="hero-meta" id="hero-facts" aria-live="polite"></div>
+            </div>
+            <details class="method-disclosure">
+              <summary>开工说明：上游工作流入口与 AI-Native 工程范式（按需展开）</summary>
+              <div class="disclosure-grid">
+                <section class="info-panel" id="native-start" aria-label="从上游工作流开始">
+                  <strong>从上游工作流开始 · 不需要先读完 11 / 8 / 18</strong>
+                  <ul class="inline-points">
+                    <li><b>选型：</b><code>node tools/xeng.mjs recommend --task feature</code>，输出唯一主工作流。</li>
+                    <li><b>安装：</b><code>node tools/xeng.mjs upstream install ... --apply --confirm-reviewed</code>；<code>direct</code> 与专项任务不安装通用框架。</li>
+                    <li><b>AI Hero：</b>首次 <code>/setup-matt-pocock-skills</code>；未确认需求先 <code>/grill-with-docs</code>；已确认再 <code>/to-spec</code> → <code>/to-tickets</code> → <code>/implement</code>。</li>
+                    <li><b>Spec Kit：</b><code>/speckit-constitution</code> → <code>/speckit-specify</code> →（<code>/speckit-clarify</code>）→ <code>/speckit-plan</code> → <code>/speckit-tasks</code> → <code>/speckit-implement</code>。</li>
+                    <li><b>进度：</b><code>node tools/xeng.mjs status --target &lt;dir&gt;</code>；AI Hero 可用锁恢复，Spec Kit 没有锁恢复，用 Git 或在空目录重新 <code>specify init</code>。</li>
+                  </ul>
+                </section>
+                <section class="info-panel" id="methodology-entry" aria-label="AI 原生开发范式导航">
+                  <strong>AI-Native Spec-Driven Harness &amp; Loop Engineering</strong>
+                  <p>需求发现 → Spec/AC → Tracer Tickets → Skills → Harness → 有界 Loop（实现 / 测试 / 双轴评审）→ 可演示切片 → 授权发布与复盘。</p>
+                  <p class="disclosure-links">
+                    <a id="methodology-overview" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md" target="_blank" rel="noopener noreferrer">完整方法 ↗</a>
+                    <a id="methodology-sources" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/UPSTREAM-SOURCES.md" target="_blank" rel="noopener noreferrer">固定上游来源 ↗</a>
+                    <a id="methodology-design" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/AI-NATIVE-PRODUCT-AGENT-DESIGN.md" target="_blank" rel="noopener noreferrer">产品与 Agent 设计 ↗</a>
+                    <a id="methodology-skills" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/SKILL-ENGINEERING-FACTORY.md" target="_blank" rel="noopener noreferrer">Skill 工程方法 ↗</a>
+                    <a id="methodology-pilot" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/PROJECT-PILOT.md" target="_blank" rel="noopener noreferrer">灯塔项目 SOP ↗</a>
+                  </p>
+                  <p class="disclosure-note">边界：网站不安装任何东西，CLI 只在你确认后安装固定版本的上游工作流；自动 Skill Factory 与独立 Harness/Loop Runner 未实现，所有真实项目验证仍以目标仓测试回执为准。</p>
+                </section>
+              </div>
+            </details>
           </div>
+
           <div class="content-inner">
-            <section class="info-panel" id="native-start" aria-label="从上游工作流开始">
-              <strong>从上游工作流开始 · 不需要先理解 11 阶段 / 8 宏阶段 / 18 活动</strong>
-              <ul class="inline-points">
-                <li><b>选型：</b><code>node tools/xeng.mjs recommend --task feature</code>，得到这次任务唯一的主工作流。</li>
-                <li><b>安装：</b><code>node tools/xeng.mjs upstream install ... --apply --confirm-reviewed</code>；`direct` 与专项任务不安装通用框架。</li>
-                <li><b>AI Hero 首次：</b>在目标项目运行 <code>/setup-matt-pocock-skills</code> 配置 Issue Tracker、triage 标签与 domain docs。需求未确认先 <code>/grill-with-docs</code>；已确认再 <code>/to-spec</code> → <code>/to-tickets</code> → <code>/implement</code>。</li>
-                <li><b>Spec Kit：</b><code>/speckit-constitution</code> → <code>/speckit-specify</code> → <code>/speckit-plan</code> → <code>/speckit-tasks</code> → <code>/speckit-implement</code>；<code>/speckit-clarify</code>、<code>/speckit-analyze</code>、<code>/speckit-checklist</code> 可选。</li>
-                <li><b>进度：</b><code>node tools/xeng.mjs status --target &lt;dir&gt;</code>。AI Hero 可用锁恢复；Spec Kit 没有锁恢复，用 Git 或在空的干净目录重新 <code>specify init</code>。</li>
-              </ul>
-              <p>下面的 11 阶段、8 宏阶段、18 活动、路线包与 Playbook 是可选工程知识导航，不是开始开发的先决条件。</p>
-            </section>
-            <section class="info-panel" id="methodology-entry" aria-label="AI 原生开发范式导航">
-              <strong>AI-Native Spec-Driven Harness &amp; Loop Engineering · 全栈开发范式</strong>
-              <p>业务问题 → AI 原生产品设计 → Spec/AC → Tracer Tickets → Skills → Harness → 有界 Loop（实现/真实测试/双轴 Review）→ 可演示全栈产品 → 授权发布与复盘。</p>
-              <p>本工作台维护该范式的本地综合方法：<a id="methodology-overview" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md" target="_blank" rel="noopener noreferrer">完整方法</a> · <a id="methodology-sources" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/UPSTREAM-SOURCES.md" target="_blank" rel="noopener noreferrer">Matt Pocock / Harness / Ralph 固定上游</a> · <a id="methodology-design" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/AI-NATIVE-PRODUCT-AGENT-DESIGN.md" target="_blank" rel="noopener noreferrer">AI 产品与 Agent 设计</a> · <a id="methodology-skills" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/SKILL-ENGINEERING-FACTORY.md" target="_blank" rel="noopener noreferrer">Skill 工厂与代码专家案例</a> · <a id="methodology-pilot" href="https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/blob/main/docs/methods/PROJECT-PILOT.md" target="_blank" rel="noopener noreferrer">灯塔项目 SOP</a>。</p>
-              <p>证据边界：以上是方法文档和候选机制；网站不安装任何东西，CLI 只在你确认后安装固定版本的上游工作流。自动 Skill Factory、独立 Harness/Loop Runner 未实现，真实项目与消费者验收未执行。对实际项目仍以本地规则、权限和真实测试为准。</p>
-            </section>
-            <div class="section-heading"><span class="index">01 / CONFIGURE</span><h2>新建开发方案</h2><p>根据交付对象与任务性质组合规范，而不是套一份通用模板。</p></div>
-            <div class="section-subtitle">选择项目类型 <span>REQUIRED</span></div>
-            <div class="route-grid" id="route-grid"></div>
-            <div class="config-layout">
-              <section class="card config-card" aria-label="项目配置">
-                <div class="card-title"><strong>项目配置</strong><span>PROJECT SETUP</span></div>
-                <div class="form-field"><label for="project-name">项目名称</label><input id="project-name" maxlength="100" value="微信预约服务小程序" placeholder="输入项目名称" /></div>
-                <div class="form-field"><label for="project-description">需求描述</label><textarea id="project-description" rows="4" maxlength="2000" placeholder="谁在什么场景下，需要解决什么问题？">用户登录、选择服务时间段、提交预约并在管理后台查询记录；需校验重复预约和越权访问。</textarea></div>
+            <!-- Step 1: Project Type -->
+            <div class="section-block">
+              <div class="section-bar">
+                <span class="index">01 / TARGET &amp; WORKFLOW</span>
+                <span class="section-hint">选择交付对象后配置任务、范围与风险，右侧实时推导主工作流与 CLI 命令</span>
+              </div>
+              <div class="route-grid" id="route-grid" role="group" aria-label="项目交付类型"></div>
+            </div>
+
+            <!-- Step 2: Config + Live Workflow & Assembly -->
+            <div class="workbench-grid">
+              <section class="card config-card" aria-label="项目与任务配置">
+                <div class="card-title"><strong>项目与任务配置</strong><span>INPUTS</span></div>
+
                 <div class="form-row">
-                  <div class="form-field"><label for="project-mode">项目状态</label><select id="project-mode"><option value="new">从零开发</option><option value="existing">接手 / 继续迭代</option></select></div>
-                  <div class="form-field"><label for="project-task">任务类型</label><select id="project-task"></select></div>
+                  <div class="form-field"><label for="project-name">项目名称</label><input id="project-name" maxlength="100" value="微信预约服务小程序" placeholder="输入项目名称" /></div>
+                  <div class="form-field"><label for="project-mode">项目状态</label><select id="project-mode"><option value="new">从零开发 (new)</option><option value="existing">接手 / 存量迭代 (existing)</option></select></div>
                 </div>
+
+                <div class="form-row">
+                  <div class="form-field"><label for="project-task">路线任务类型</label><select id="project-task"></select></div>
+                  <div class="form-field"><label for="project-tier">工程等级 (Tier)</label><select id="project-tier"><option value="A">A · 生产级</option><option value="B" selected>B · 实验与交付验证</option><option value="C">C · 学习实验</option><option value="D">D · 探索 / 一次性</option></select></div>
+                </div>
+
                 <div class="form-row">
                   <div class="form-field"><label for="project-agent">AI Coding Agent</label><select id="project-agent"></select></div>
-                  <div class="form-field"><label for="project-tier">工程等级</label><select id="project-tier"><option value="A">A · 生产级</option><option value="B" selected>B · 实验与交付验证</option><option value="C">C · 学习实验</option><option value="D">D · 探索 / 一次性</option></select></div>
-                </div>
-                <div class="form-row">
                   <div class="form-field" id="app-stack-field" hidden><label for="project-stack">APP / 小程序技术路线</label><select id="project-stack"></select></div>
-                  <div class="form-field"><label>扩展工程能力 <small>可选 · 叠加 Profile</small></label><div class="addon-list" id="addon-list"></div></div>
                 </div>
-                <div class="form-field"><label for="baseline-file">导入本地工程基线（可选） <small>已有项目 · 纯浏览器解析，不上传</small></label><input id="baseline-file" type="file" accept=".json,application/json" /><p id="baseline-state" class="install-disclaimer">先在本地执行 project-probe.mjs，选择 JSON 报告导入。未导入时所有运行证据保持 NOT_RUN。</p></div>
-                <div class="config-foot"><span>默认仅生成方案，任何本地写入与安装都需另外确认。</span><button class="primary-button" id="generate" type="button">生成开发方案 <span>↗</span></button></div>
-              </section>
-              <section class="card result-card" aria-label="项目装配摘要">
-                <div class="card-title"><strong>工程装配摘要</strong><span>LIVE PREVIEW</span></div>
-                <div class="summary-type" id="summary-type">微信小程序</div>
-                <p class="summary-acceptance" id="summary-acceptance"></p>
-                <div class="result-kicker">TASK ROUTE</div><p class="route-line" id="summary-task"></p>
-                <div class="result-kicker">SELECTED PROFILES</div><div class="chips" id="profile-chips"></div>
-                <div class="result-kicker">PROFILE OBLIGATIONS</div><ul class="check-list" id="obligation-list"></ul>
-                <div class="note-block"><span>!</span><p>能力映射 ≠ 已安装 Skill，生成方案 ≠ 已完成真实项目。所有证据默认 NOT_RUN。</p></div>
-              </section>
-            </div>
-            <div class="section-heading pipeline-heading"><span class="index">02 / EXECUTE</span><h2>任务路线与工程阶段</h2><p>点击任一阶段，查看角色、目标、交付物、Skills 与验收 Gate。</p></div>
-            <div class="pipeline-layout">
-              <div class="stage-list" id="stage-list"></div>
-              <section class="card stage-inspector" id="stage-inspector" aria-live="polite"></section>
-            </div>
-            <div class="section-heading">
-              <span class="index">03 / HANDOFF</span><h2>生成可移交的工程资产</h2><p>交给 Claude Code / Codex / OpenCode 继续执行；不自动越权安装。</p>
-            </div>
-            <section class="card export-card">
-              <div class="export-heading"><div><strong>工程初始化命令（Workbench 自带 CLI）</strong><p>只读 dry-run 预览；无需私有仓本地克隆。</p></div><span class="code-status">SAFE PREVIEW</span></div>
-              <div class="code-bar"><code id="init-command"></code><button id="copy-command" type="button">复制</button></div>
-              <div class="install-preview">
-                <div class="export-heading"><div><strong>Open Source First 选型（与 CLI 同一规则）</strong><p>描述目标或选择任务；推荐来自 src/oss-first.mjs，网站与 CLI 共用同一套规则。</p></div><span class="code-status">READ ONLY</span></div>
-                <div class="form-field"><label for="oss-text">自然语言目标（可选）</label><textarea id="oss-text" rows="2" placeholder="例如：给现有项目加登录功能；做 Docker Compose 部署"></textarea></div>
-                <div class="skill-toolbar">
-                  <div class="form-field inline"><label for="oss-task">任务类型</label><select id="oss-task"></select></div>
-                  <div class="form-field inline"><label for="oss-scope">范围</label><select id="oss-scope"><option value="">未指定</option><option value="small">small</option><option value="feature">feature</option><option value="large">large</option></select></div>
-                  <div class="form-field inline"><label for="oss-risk">风险</label><select id="oss-risk"><option value="">未指定</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></div>
-                  <div class="form-field inline"><label for="oss-language">技术栈</label><select id="oss-language"></select></div>
-                  <button class="outline-button" id="oss-recommend" type="button">推荐主工作流</button>
+
+                <div class="form-field">
+                  <label for="project-description">需求描述</label>
+                  <textarea id="project-description" rows="3" maxlength="2000" placeholder="谁在什么场景下，需要解决什么问题？">用户登录、选择服务时间段、提交预约并在管理后台查询记录；需校验重复预约和越权访问。</textarea>
                 </div>
-                <div id="oss-result" class="oss-result" aria-live="polite"></div>
-                <div class="code-bar"><code id="oss-command"></code><button id="copy-oss" type="button">复制</button></div>
-                <p class="install-disclaimer">关键词无法准确识别时会返回 BLOCKED 并提示澄清，不猜测参数。安装只在你显式运行 CLI 时发生。</p>
+
+                <div class="form-field">
+                  <label>扩展工程能力 <small>可选 · 叠加 Profile</small></label>
+                  <div class="addon-list" id="addon-list"></div>
+                </div>
+
+                <div class="subpanel">
+                  <div class="subpanel-head">
+                    <strong>主工作流选型参数（与 CLI <code>xeng recommend</code> 同一规则）</strong>
+                    <span class="code-status">SYNCED</span>
+                  </div>
+                  <div class="form-field">
+                    <label for="oss-text">自然语言目标（可选；留空则直接使用任务类型）</label>
+                    <input id="oss-text" placeholder="例如：给现有项目加登录功能；做 Docker Compose 部署" />
+                  </div>
+                  <div class="skill-toolbar">
+                    <div class="form-field inline"><label for="oss-task">选型任务</label><select id="oss-task"></select></div>
+                    <div class="form-field inline"><label for="oss-scope">改动范围</label><select id="oss-scope"><option value="">未指定</option><option value="small">small</option><option value="feature">feature</option><option value="large">large</option></select></div>
+                    <div class="form-field inline"><label for="oss-risk">变更风险</label><select id="oss-risk"><option value="">未指定</option><option value="low">low</option><option value="medium">medium</option><option value="high">high</option></select></div>
+                    <div class="form-field inline"><label for="oss-language">存量技术栈</label><select id="oss-language"></select></div>
+                    <button class="outline-button" id="oss-recommend" type="button">重新判定</button>
+                  </div>
+                </div>
+
+                <div class="form-field baseline-field">
+                  <label for="baseline-file">导入本地只读工程基线 <small>可选 · <code>npm run probe</code> 输出 JSON，纯浏览器解析</small></label>
+                  <input id="baseline-file" type="file" accept=".json,application/json" />
+                  <p id="baseline-state" class="field-hint">未导入基线。可本地运行 <code>node tools/project-probe.mjs</code> 并选择 JSON；不会上传。</p>
+                </div>
+
+                <div class="config-foot">
+                  <span>仅做静态装配与选型预览，不写入或安装任何文件。</span>
+                  <button class="primary-button" id="generate" type="button">查看路线阶段 <span>↓</span></button>
+                </div>
+              </section>
+
+              <div class="decision-column">
+                <!-- Primary Workflow Decision Card -->
+                <section class="card decision-card" aria-label="唯一主工作流推荐">
+                  <div class="card-title"><strong>唯一主工作流决策</strong><span class="code-status">READ ONLY</span></div>
+                  <div id="oss-result" class="oss-result" aria-live="polite"></div>
+                  <div class="command-group">
+                    <div class="command-label">上游安装 / 执行命令</div>
+                    <div class="code-bar"><code id="oss-command"></code><button id="copy-oss" type="button">复制</button></div>
+                    <p class="field-hint">关键词无法唯一识别时返回 <code>BLOCKED</code> 并提示澄清；安装仅在你显式运行 CLI 时发生。</p>
+                  </div>
+                </section>
+
+                <!-- Assembly & Export Card -->
+                <section class="card result-card" aria-label="工程装配摘要与导出">
+                  <div class="card-title"><strong>工程装配与交付资产</strong><span>MANIFEST</span></div>
+                  <div class="summary-type" id="summary-type">微信小程序</div>
+                  <p class="summary-acceptance" id="summary-acceptance"></p>
+                  <div class="result-kicker">TASK ROUTE</div>
+                  <p class="route-line" id="summary-task"></p>
+                  <div class="result-kicker">SELECTED PROFILES</div>
+                  <div class="chips" id="profile-chips"></div>
+                  <div class="result-kicker">PROFILE OBLIGATIONS</div>
+                  <ul class="check-list" id="obligation-list"></ul>
+
+                  <div class="command-group">
+                    <div class="command-label">Workbench 基线初始化预览（dry-run）</div>
+                    <div class="code-bar"><code id="init-command"></code><button id="copy-command" type="button">复制</button></div>
+                  </div>
+
+                  <div class="export-row">
+                    <span id="export-state">所有生成产物与证据默认 NOT_RUN。</span>
+                    <div class="export-buttons">
+                      <button class="outline-button" id="download-json" type="button">↓ JSON Manifest</button>
+                      <button class="outline-button" id="download-md" type="button">↓ Markdown 方案</button>
+                    </div>
+                  </div>
+                </section>
               </div>
-              <div class="export-row"><span id="export-state">编辑配置后生成最新方案。</span><div class="export-buttons"><button class="outline-button" id="download-json" type="button">↓ JSON Manifest</button><button class="outline-button" id="download-md" type="button">↓ Markdown 方案</button></div></div>
-            </section>
+            </div>
+
+            <!-- Step 3: Stage Route & Inspector -->
+            <div class="section-block">
+              <div class="section-bar pipeline-heading">
+                <span class="index">02 / STAGE ROUTE</span>
+                <span class="section-hint">当前任务路线按需裁剪自 11 个工程阶段；点击阶段查看交付物、Gate 与复制 Agent 交接</span>
+              </div>
+              <div class="pipeline-layout">
+                <div class="stage-list" id="stage-list"></div>
+                <section class="card stage-inspector" id="stage-inspector" aria-live="polite"></section>
+              </div>
+            </div>
           </div>
         </section>
 
         <!-- 02 · WORKFLOW EXPLORER -->
         <section class="view" id="view-workflow">
-          <div class="plain-hero"><span class="index">02 / WORKFLOW EXPLORER</span><h1>工作流浏览器</h1><p>查看 11 个唯一阶段、13 种任务路由和 17 个 Profile 的组合规则。路线由任务与项目状态共同决定。</p></div>
+          <div class="view-header">
+            <div class="eyebrow">02 / WORKFLOW EXPLORER</div>
+            <h1>工作流浏览器</h1>
+            <p class="view-lead">查看 11 个唯一阶段、4 条交付路线与路线包、13 种任务路由、17 个 Profile、Git 建议、成熟度缺口、协作模式与存量工程导航。</p>
+          </div>
           <div class="content-inner">
-            <div class="tabs" id="workflow-tabs" role="tablist">
-              <button class="tab active" data-tab="stages" type="button" role="tab">阶段 · 11</button>
-              <button class="tab" data-tab="routes" type="button" role="tab">路线与路线包 · 4</button>
-              <button class="tab" data-tab="tasks" type="button" role="tab">任务 · 13</button>
-              <button class="tab" data-tab="profiles" type="button" role="tab">Profiles · 17</button>
-              <button class="tab" data-tab="git" type="button" role="tab">Git 工作流</button>
-              <button class="tab" data-tab="maturity" type="button" role="tab">成熟度 · L0–L6</button>
-              <button class="tab" data-tab="collaboration" type="button" role="tab">Agent 协作</button>
-              <button class="tab" data-tab="brownfield" type="button" role="tab">存量工程 · Brownfield</button>
-              <button class="tab" data-tab="tiers" type="button" role="tab">等级 · A/B/C/D</button>
+            <div class="tabs" id="workflow-tabs" role="tablist" aria-label="工作流参考分类">
+              <button class="tab active" data-tab="stages" type="button" role="tab" aria-selected="true" tabindex="0">阶段 · 11</button>
+              <button class="tab" data-tab="routes" type="button" role="tab" aria-selected="false" tabindex="-1">路线与路线包 · 4</button>
+              <button class="tab" data-tab="tasks" type="button" role="tab" aria-selected="false" tabindex="-1">任务 · 13</button>
+              <button class="tab" data-tab="profiles" type="button" role="tab" aria-selected="false" tabindex="-1">Profiles · 17</button>
+              <button class="tab" data-tab="git" type="button" role="tab" aria-selected="false" tabindex="-1">Git 工作流</button>
+              <button class="tab" data-tab="maturity" type="button" role="tab" aria-selected="false" tabindex="-1">成熟度 · L0–L6</button>
+              <button class="tab" data-tab="collaboration" type="button" role="tab" aria-selected="false" tabindex="-1">Agent 协作</button>
+              <button class="tab" data-tab="brownfield" type="button" role="tab" aria-selected="false" tabindex="-1">存量工程 · Brownfield</button>
+              <button class="tab" data-tab="tiers" type="button" role="tab" aria-selected="false" tabindex="-1">等级 · A/B/C/D</button>
             </div>
             <div id="workflow-body" class="workflow-body" aria-live="polite"></div>
           </div>
@@ -154,13 +232,17 @@
 
         <!-- 03 · ENGINEERING PLAYBOOKS -->
         <section class="view" id="view-playbooks">
-          <div class="plain-hero"><span class="index">03 / ENGINEERING PLAYBOOKS</span><h1>工程 Playbook</h1><p>四份操作手册：AI 应用日常研发、企业 RAG、企业 Agent 与存量工程（Brownfield）。它们复用 11 阶段，不新增生命周期。</p></div>
+          <div class="view-header">
+            <div class="eyebrow">03 / ENGINEERING PLAYBOOKS</div>
+            <h1>工程 Playbook</h1>
+            <p class="view-lead">四份操作手册：AI 应用日常研发、企业 RAG、企业 Agent 与存量工程（Brownfield）。均复用 11 阶段，不新增状态机。</p>
+          </div>
           <div class="content-inner">
-            <div class="tabs" id="playbook-tabs" role="tablist">
-              <button class="tab active" data-playbook="ai-application" type="button" role="tab">AI 应用日常</button>
-              <button class="tab" data-playbook="rag" type="button" role="tab">RAG 从零</button>
-              <button class="tab" data-playbook="agent" type="button" role="tab">Agent 从零</button>
-              <button class="tab" data-playbook="brownfield" type="button" role="tab">存量工程</button>
+            <div class="tabs" id="playbook-tabs" role="tablist" aria-label="工程操作手册">
+              <button class="tab active" data-playbook="ai-application" type="button" role="tab" aria-selected="true" tabindex="0">AI 应用日常</button>
+              <button class="tab" data-playbook="rag" type="button" role="tab" aria-selected="false" tabindex="-1">RAG 从零</button>
+              <button class="tab" data-playbook="agent" type="button" role="tab" aria-selected="false" tabindex="-1">Agent 从零</button>
+              <button class="tab" data-playbook="brownfield" type="button" role="tab" aria-selected="false" tabindex="-1">存量工程</button>
             </div>
             <div id="playbook-body" class="workflow-body" aria-live="polite"></div>
           </div>
@@ -168,11 +250,19 @@
 
         <!-- 04 · EVIDENCE & IMPROVEMENT -->
         <section class="view" id="view-evidence">
-          <div class="plain-hero"><span class="index">04 / EVIDENCE &amp; IMPROVEMENT</span><h1>证据与改进</h1><p>把“文档准备好”和“真实系统已验证”区分开。导入的本地报告默认 IMPORTED_NOT_TRUSTED，不会自动升级任何阶段。</p></div>
+          <div class="view-header">
+            <div class="eyebrow">04 / EVIDENCE &amp; IMPROVEMENT</div>
+            <h1>证据与改进</h1>
+            <p class="view-lead">区分“方案已生成”与“真实环境已验证”。导入的本地报告固定为 <code>IMPORTED_NOT_TRUSTED</code>，不会自动晋级任何阶段。</p>
+          </div>
           <div class="content-inner" id="evidence-body"></div>
         </section>
       </main>
-      <footer class="footer"><span>© X-SuperPlay · Dev Workbench</span><span>Generated is not verified · No private source content bundled</span></footer>
+
+      <footer class="footer">
+        <span>X-SuperPlay · Dev Workbench</span>
+        <span>Generated is not verified · No private source content bundled</span>
+      </footer>
     </div>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

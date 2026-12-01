@@ -47,8 +47,7 @@ Profile 专属补充：
 
 ## 在项目中如何取得
 
-1. 网站「项目启动器」选择对应扩展（AI Application / RAG / Agent）。
-2. 「项目工作区」会生成 `<slug>-engineering-playbook.md`（按所选 Profiles 附带手册）。
-3. 本地 CLI：`node tools/xeng.mjs playbook <id>` 打印 Markdown；`--json` 输出结构化内容。
+1. 网站「工程 Playbook」直接查看四份手册并切换标签页。
+2. 本地 CLI：`node tools/xeng.mjs playbook <id>` 打印 Markdown；`--json` 输出结构化内容。
 
-生成的手册仍是草案；Agent 交接中不得声称其已执行或已验证。
+手册内容仍是建议性指南（`ADVISORY_PLAYBOOK_NOT_VERIFIED`）；Agent 交接中不得声称其已执行或已验证。

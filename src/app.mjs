@@ -1,12 +1,12 @@
 import {
-  TYPES, STACKS, AGENTS, ADDONS, STAGES, TASKS, PROFILES, TIERS,
+  TYPES, STACKS, AGENTS, ADDONS, STAGES, TASKS, TASK_IDS, PROFILES, TIERS, SKILLS,
   EVIDENCE_STATES, EVIDENCE_LAYERS, RUNTIME, ROUTE_SOPS
 } from "./catalog.mjs";
 import { assemble, xengDryRun, toMarkdown, toManifest, clampStageIndex } from "./engine.mjs";
 import { normalizeBaseline } from "./baseline.mjs";
 import { stageHandoff } from "./handoff.mjs";
 import { requiredEvidenceByStage } from "./routing.mjs";
-import { recommend, OSS_TASKS, upstreamInstallCommand } from "./oss-first.mjs";
+import { recommend, OSS_TASKS, upstreamInstallCommand, AGENTS as OSS_AGENTS } from "./oss-first.mjs";
 import {
   CAPABILITIES, CHANGE_CLASSES, BROWNFIELD_SOP, TOOLING, FITNESS_FUNCTIONS,
   TOOL_REJECTIONS, LANGUAGES, BROWNFIELD_BOUNDARY
@@ -34,6 +34,7 @@ let generatedAt = "";
 let toastTimeout;
 let localBaseline = null;
 let evidenceReport = emptyEvidenceReport();
+let evidenceError = "";
 let activeWorkflowTab = "stages";
 let activePlaybook = PLAYBOOKS[0]?.id ?? "ai-application";
 
@@ -59,6 +60,9 @@ function readConfig() {
     tier: one("#project-tier").value,
     mode: one("#project-mode").value,
     task: one("#project-task").value,
+    scope: one("#oss-scope")?.value || undefined,
+    risk: one("#oss-risk")?.value || undefined,
+    language: one("#oss-language")?.value || undefined,
     baseline: localBaseline && localBaseline.projectType === kind && one("#project-mode").value === "existing" ? localBaseline : null
   };
 }
@@ -89,10 +93,9 @@ function renderRoutes() {
     const btn = newElement("button", "route-card" + (id === kind ? " selected" : ""));
     btn.type = "button";
     btn.setAttribute("aria-pressed", String(id === kind));
-    btn.append(newElement("span", "route-icon", item.icon));
-    btn.append(newElement("strong", "route-title", item.name));
-    btn.append(newElement("span", "route-subtitle", item.tagline));
-    btn.append(newElement("span", "route-selection", id === kind ? "已选择 ●" : "选择路线 ↗"));
+    const top = newElement("span", "route-top");
+    top.append(newElement("span", "route-icon", item.icon), newElement("span", "route-selection", id === kind ? "已选择" : "选择"));
+    btn.append(top, newElement("strong", "route-title", item.name), newElement("span", "route-subtitle", item.tagline));
     btn.addEventListener("click", () => {
       const oldName = one("#project-name").value;
       if (Object.values(names).includes(oldName)) one("#project-name").value = names[id];
@@ -179,7 +182,9 @@ function renderSummary(p) {
     li.append(newElement("span", "check-marker", "○"), newElement("span", "", label + "：" + (values.join("；") || "无")));
     list.append(li);
   }
-  one("#baseline-state").textContent = p.config.baseline
+  const baselineState = one("#baseline-state");
+  baselineState.classList.remove("error");
+  baselineState.textContent = p.config.baseline
     ? "已导入只读基线：" + p.config.baseline.name + " · HEAD " + p.config.baseline.headSha.slice(0, 12) + " · 测试 NOT_RUN"
     : "未导入基线。可本地运行 project-probe.mjs 并选择 JSON；不会上传。";
 }
@@ -204,6 +209,9 @@ function renderStages(p) {
     });
     list.append(btn);
   });
+  if (p.skipped?.length) {
+    list.append(newElement("div", "skipped-box", "已按任务裁剪跳过（未视作完成）：" + p.skipped.map(s => s.id).join(", ")));
+  }
 
   const s = p.stages[activeStage];
   const ins = one("#stage-inspector");
@@ -313,6 +321,7 @@ function renderOssSelects() {
     node.textContent = task;
     select.append(node);
   }
+  select.value = one("#project-task")?.value || "feature";
   const lang = one("#oss-language");
   if (!lang) return;
   lang.replaceChildren();
@@ -334,57 +343,90 @@ function renderOss() {
     text: one("#oss-text").value.trim() || undefined,
     scope: one("#oss-scope").value || undefined,
     risk: one("#oss-risk").value || undefined,
+    mode: one("#project-mode").value || undefined,
     language: one("#oss-language")?.value || undefined
   };
   const result = recommend(input);
   const root = one("#oss-result");
   root.replaceChildren();
+  const cmdEl = one("#oss-command");
+  const copyBtn = one("#copy-oss");
   if (result.status === "BLOCKED") {
-    root.append(newElement("p", "install-disclaimer", "无法唯一确定主工作流：" + result.reason + "。请明确任务类型，或把目标交给 Coding Agent 做需求澄清；不猜测参数。"));
-    one("#oss-command").textContent = "";
+    const banner = newElement("div", "workflow-banner");
+    banner.append(newElement("span", "workflow-pill blocked", "BLOCKED · 需澄清任务"));
+    root.append(banner, newElement("p", "install-disclaimer", "无法唯一确定主工作流：" + result.reason + "。请明确任务类型，或先做需求澄清；不猜测参数。"));
+    cmdEl.textContent = "— 需先明确任务类型后再生成命令 —";
+    copyBtn.disabled = true;
     return;
   }
   const detail = WORKFLOW_DETAIL[result.workflow];
-  root.append(newElement("p", "inspector-goal", "推荐：" + result.workflow + " · 置信度 " + result.confidence));
-  root.append(newElement("p", "", "为什么：" + result.reason));
+  const banner = newElement("div", "workflow-banner");
+  banner.append(
+    newElement("span", "workflow-pill", "WORKFLOW: " + result.workflow),
+    newElement("span", "workflow-conf", "confidence=" + result.confidence + " · task=" + result.task)
+  );
+  root.append(banner);
+
+  const kv = newElement("div", "oss-kv");
+  const addLine = (label, value) => {
+    const p = document.createElement("p");
+    p.append(newElement("b", "", label + "："), document.createTextNode(value));
+    kv.append(p);
+  };
+  addLine("选型依据", result.reason);
   if (result.specialist) {
-    root.append(newElement("p", "", "专项方案：" + result.specialist.id + " · " + result.specialist.status));
-    root.append(newElement("p", "install-disclaimer", SPECIALIST_HINT[result.specialist.id] || result.specialist.note));
+    addLine("专项工具", result.specialist.id + " · " + result.specialist.status + "（" + (SPECIALIST_HINT[result.specialist.id] || result.specialist.note) + "）");
   }
-  root.append(newElement("p", "", "完整方案：" + (result.workflow === "ai-hero"
-    ? "安装固定 commit 的全部 39 个 Skill（AI Hero）"
+  addLine("安装策略", result.workflow === "ai-hero"
+    ? "仅 CLI --apply 时安装固定 commit 的全部 39 个 Skill（AI Hero）"
     : result.workflow === "spec-kit"
-      ? "安装 specify-cli 1.4.5 的所选 Agent integration（Spec Kit）"
+      ? "仅 CLI --apply 时安装 specify-cli 1.4.5 的所选 Agent integration（Spec Kit）"
       : result.workflow === "direct"
-        ? "不安装任何框架"
-        : "不安装通用框架；只使用已有专项工具")));
-  root.append(newElement("p", "", "需要安装：" + (result.workflow === "direct" || result.workflow === "specialist" ? "无" : "所选上游方案（CLI --apply 时）")));
-  root.append(newElement("p", "", "明确不安装：" + result.doNotInstall.join(", ")));
+        ? "不安装任何框架，直接复用项目已有测试"
+        : "不安装通用框架，按需复用已有专项工具");
+  addLine("明确不安装", result.doNotInstall.join(", "));
+  root.append(kv);
+
+  const sub = newElement("div", "oss-kv oss-subblock");
   if (result.brownfield) {
     const b = result.brownfield;
-    root.append(newElement("p", "inspector-eyebrow", "BROWNFIELD · " + b.capability.id + " · " + b.capability.nameZh));
-    root.append(newElement("p", "", "能力：" + b.capability.when));
-    root.append(newElement("p", "", "上游 Skills：" + b.capability.upstreamSkills.join(", ")));
-    root.append(newElement("p", "", "唯一执行路线：" + b.nativeEntry));
-    if (b.readOnlyBoundary) root.append(newElement("p", "install-disclaimer", "只读边界：" + b.readOnlyBoundary));
-    root.append(newElement("p", "", "安装说明：" + b.installationNote));
-    if (b.helperTools?.length) root.append(newElement("p", "", "按技术栈的辅助工具：" + b.helperTools.map(t => t.id).join(", ")));
-    if (b.riskNote) root.append(newElement("p", "install-disclaimer", "风险：" + b.riskNote));
-    root.append(newElement("p", "", "停止条件：" + b.stopConditions.join("；")));
-    root.append(newElement("p", "", "首次 setup：" + detail.setup));
-    root.append(newElement("p", "", "进度与配置：" + detail.tracker));
-    root.append(newElement("p", "", "恢复：" + detail.recovery));
+    sub.append(newElement("div", "inspector-eyebrow", "BROWNFIELD · " + b.capability.id + " · " + b.capability.nameZh));
+    const addSub = (label, value) => {
+      const p = document.createElement("p");
+      p.append(newElement("b", "", label + "："), document.createTextNode(value));
+      sub.append(p);
+    };
+    addSub("唯一执行路线", b.nativeEntry);
+    addSub("上游 Skills", b.capability.upstreamSkills.join(", "));
+    if (b.helperTools?.length) addSub("辅助工具", b.helperTools.map(t => t.id).join(", "));
+    if (b.riskNote) addSub("风险约束", b.riskNote);
+    addSub("停止条件", b.stopConditions.join("；"));
   } else {
-    root.append(newElement("p", "", "如何执行：" + detail.native));
-    root.append(newElement("p", "", "首次 setup：" + detail.setup));
-    root.append(newElement("p", "", "需求未确认：" + detail.unconfirmed));
-    root.append(newElement("p", "", "需求已确认：" + detail.confirmed));
-    root.append(newElement("p", "", "进度与配置：" + detail.tracker));
-    root.append(newElement("p", "", "恢复：" + detail.recovery));
-    root.append(newElement("p", "", "下一步：" + detail.next));
+    const addSub = (label, value) => {
+      const p = document.createElement("p");
+      p.append(newElement("b", "", label + "："), document.createTextNode(value));
+      sub.append(p);
+    };
+    addSub("原生入口", detail.native);
+    addSub("未确认需求", detail.unconfirmed);
+    addSub("已确认需求", detail.confirmed);
+    addSub("恢复机制", detail.recovery);
   }
-  root.append(newElement("p", "install-disclaimer", "网站只展示规则，不安装、不联网；验证状态仍为 NOT_RUN。"));
-  one("#oss-command").textContent = upstreamInstallCommand(result, one("#project-agent").value || "claude-code");
+  root.append(sub);
+
+  const agent = one("#project-agent").value || "claude-code";
+  const cmd = upstreamInstallCommand(result, agent);
+  if (cmd) {
+    cmdEl.textContent = cmd;
+    copyBtn.disabled = false;
+  } else if ((result.workflow === "ai-hero" || result.workflow === "spec-kit") && !Object.hasOwn(OSS_AGENTS, agent)) {
+    cmdEl.textContent = "—";
+    copyBtn.disabled = true;
+    root.append(newElement("p", "install-disclaimer", "提示：当前选择的 " + agent + " 仅支持下方阶段交接文案；官方 pinned 安装器目前支持 claude-code 与 codex。"));
+  } else {
+    cmdEl.textContent = "无需安装框架（直接执行或使用项目专项工具）";
+    copyBtn.disabled = true;
+  }
 }
 
 function renderOutput(p) {
@@ -392,6 +434,24 @@ function renderOutput(p) {
   one("#export-state").textContent = generatedAt
     ? "当前页面展示最新装配预览；上次生成：" + generatedAt
     : "尚未导出。所有结果默认为 NOT_RUN。";
+}
+
+function renderHeroFacts() {
+  const facts = [
+    Object.keys(TYPES).length + " 类交付对象",
+    STAGES.length + " 个工程阶段",
+    TASKS.length + " 种任务路由",
+    PROFILES.length + " 个 Profile",
+    SKILLS.length + " 项能力映射",
+    PLAYBOOKS.length + " 份工程 Playbook"
+  ];
+  const root = one("#hero-facts");
+  if (!root) return;
+  root.replaceChildren();
+  facts.forEach((fact, i) => {
+    if (i) root.append(newElement("i"));
+    root.append(newElement("span", "", fact));
+  });
 }
 
 function render() {
@@ -425,8 +485,17 @@ function table(headers, rows) {
   return el;
 }
 
+function setActiveTabState(tabs, isActive) {
+  tabs.forEach(t => {
+    const active = isActive(t);
+    t.classList.toggle("active", active);
+    t.setAttribute("aria-selected", String(active));
+    t.setAttribute("tabindex", active ? "0" : "-1");
+  });
+}
+
 function renderWorkflow() {
-  all("#workflow-tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.tab === activeWorkflowTab));
+  setActiveTabState(all("#workflow-tabs .tab"), t => t.dataset.tab === activeWorkflowTab);
   const body = one("#workflow-body");
   body.replaceChildren();
   if (activeWorkflowTab === "stages") {
@@ -601,7 +670,7 @@ function renderWorkflow() {
 // ------------------------------------------------------------ engineering playbooks
 
 function renderPlaybooks() {
-  all("#playbook-tabs .tab").forEach(t => t.classList.toggle("active", t.dataset.playbook === activePlaybook));
+  setActiveTabState(all("#playbook-tabs .tab"), t => t.dataset.playbook === activePlaybook);
   const body = one("#playbook-body");
   body.replaceChildren();
   const p = PLAYBOOKS.find(x => x.id === activePlaybook) ?? PLAYBOOKS[0];
@@ -748,15 +817,19 @@ function renderEvidence() {
     try {
       if (file.size > 65536) throw new Error("文件过大：证据报告最多 64KB");
       evidenceReport = normalizeEvidenceReport(JSON.parse(await file.text()));
+      evidenceError = "";
       renderEvidence();
       toast("已本地导入证据报告；状态为 IMPORTED_NOT_TRUSTED，未提升任何阶段。");
     } catch (e) {
-      toast("证据导入失败：" + e.message);
+      evidenceError = "证据导入失败：" + e.message;
+      renderEvidence();
+      toast(evidenceError);
     } finally {
       input.value = "";
     }
   });
   importPanel.append(input);
+  if (evidenceError) importPanel.append(newElement("p", "field-hint error", evidenceError));
   root.append(importPanel);
 
   const currentPlan = plan();
@@ -830,7 +903,11 @@ function switchView(view) {
 
 function init() {
   const commit = one('meta[name="workbench-commit"]')?.content || "DEV_UNCOMMITTED";
-  one("#build-marker").textContent = "RUNTIME " + RUNTIME.version + " · " + commit.slice(0, 10);
+  const commitTag = commit === "DEV_UNCOMMITTED" ? "DEV" : commit.slice(0, 7);
+  one("#build-marker").textContent = "v" + RUNTIME.version + " · " + commitTag;
+  const sideVersion = one("#side-version");
+  if (sideVersion) sideVersion.textContent = "v" + RUNTIME.version;
+  renderHeroFacts();
   renderSelects();
   renderAddons();
   renderOssSelects();
@@ -855,10 +932,14 @@ function init() {
       activeStage = 0;
       renderStackSelect();
       render();
+      renderOss();
       toast("已本地导入只读基线；并未运行测试或上传数据。");
     } catch (e) {
       localBaseline = null;
       render();
+      const baselineState = one("#baseline-state");
+      baselineState.classList.add("error");
+      baselineState.textContent = "基线导入失败：" + e.message;
       toast("基线导入失败：" + e.message);
     } finally {
       input.value = "";
@@ -870,15 +951,39 @@ function init() {
   for (const id of ["#project-mode", "#project-agent", "#project-tier", "#project-task", "#project-stack"])
     one(id).addEventListener("change", () => {
       if (id === "#project-task" || id === "#project-mode") activeStage = 0;
+      if (id === "#project-task") {
+        one("#oss-text").value = "";
+        one("#oss-task").value = one("#project-task").value;
+      }
+      if (id === "#project-mode") renderAddons();
       render();
+      renderOss();
     });
-  one("#project-mode").addEventListener("change", () => { renderAddons(); render(); });
+
+  one("#oss-task").addEventListener("change", () => {
+    const chosen = one("#oss-task").value;
+    if (chosen) one("#oss-text").value = "";
+    if (chosen && TASK_IDS.includes(chosen) && one("#project-task").value !== chosen) {
+      one("#project-task").value = chosen;
+      activeStage = 0;
+      render();
+    }
+    renderOss();
+  });
+  for (const id of ["#oss-scope", "#oss-risk", "#oss-language"])
+    one(id).addEventListener("change", renderOss);
+  one("#oss-text").addEventListener("input", () => {
+    if (one("#oss-text").value.trim()) one("#oss-task").value = "";
+    else if (!one("#oss-task").value) one("#oss-task").value = one("#project-task").value;
+    renderOss();
+  });
 
   one("#generate").addEventListener("click", () => {
     generatedAt = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
     render();
+    renderOss();
     one(".pipeline-heading").scrollIntoView({ behavior: "smooth", block: "start" });
-    toast("方案已装配。下一步查看阶段门禁与 Open Source First 选型。");
+    toast("方案已装配。请查看阶段门禁与主工作流命令。");
   });
 
   one("#download-json").addEventListener("click", () => exportArtifact("json"));
@@ -886,7 +991,7 @@ function init() {
   one("#oss-recommend").addEventListener("click", renderOss);
   one("#copy-oss").addEventListener("click", async () => {
     const text = one("#oss-command").textContent;
-    if (!text) { toast("当前选型不需要安装命令。"); return; }
+    if (!text || one("#copy-oss").disabled) { toast("当前选型不需要安装命令。"); return; }
     try {
       await navigator.clipboard.writeText(text);
       toast("已复制上游安装命令。");
@@ -903,17 +1008,28 @@ function init() {
       toast("浏览器无法复制，请选中命令手动复制。");
     }
   });
-  all("#workflow-tabs .tab").forEach(tab => tab.addEventListener("click", () => {
-    activeWorkflowTab = tab.dataset.tab;
-    renderWorkflow();
-  }));
-  all("#playbook-tabs .tab").forEach(tab => tab.addEventListener("click", () => {
-    activePlaybook = tab.dataset.playbook;
-    renderPlaybooks();
-  }));
+  const wireTablist = (selector, onSelect) => {
+    const tabs = all(selector);
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener("click", () => onSelect(tab));
+      tab.addEventListener("keydown", e => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+        e.preventDefault();
+        const nextIdx = e.key === "ArrowRight" ? (idx + 1) % tabs.length
+          : e.key === "ArrowLeft" ? (idx - 1 + tabs.length) % tabs.length
+            : e.key === "Home" ? 0 : tabs.length - 1;
+        const targetTab = tabs[nextIdx];
+        onSelect(targetTab);
+        targetTab.focus();
+      });
+    });
+  };
+  wireTablist("#workflow-tabs .tab", tab => { activeWorkflowTab = tab.dataset.tab; renderWorkflow(); });
+  wireTablist("#playbook-tabs .tab", tab => { activePlaybook = tab.dataset.playbook; renderPlaybooks(); });
   window.addEventListener("hashchange", () => switchView(location.hash.slice(1)));
 
   render();
+  renderOss();
   switchView(location.hash.slice(1) || "launcher");
 }
 

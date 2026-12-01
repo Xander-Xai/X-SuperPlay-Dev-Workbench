@@ -22,7 +22,7 @@ test("help and version are offline and non-destructive",()=>{
   assert.match(help.stdout,/xeng init/);
   const version=cli("version");
   assert.equal(version.status,0);
-  assert.match(version.stdout,/0\.5\.0/);
+  assert.match(version.stdout,/0\.6\.0/);
 });
 
 test("init --dry-run writes nothing",()=>withTemp(dir=>{
@@ -186,7 +186,7 @@ test("maturity reports a gap level from real audit checks and never claims L6",(
   assert.match(human.stdout,/gap indicator/);
 }));
 
-test("playbook lists three manuals and prints an advisory one",()=>{
+test("playbook lists four manuals and prints an advisory one",()=>{
   const list=cli("playbook");
   assert.equal(list.status,0,list.stderr);
   assert.match(list.stdout,/ai-application/);
@@ -261,3 +261,11 @@ test("audit and doctor recognize git worktrees and respect .gitignore boundaries
   assert.equal(nonGitReport.checks.find(c=>c.name==="tests.present").detail,"0 test files found");
 }));
 
+test("parseSimpleYaml ignores prototype-pollution keys and status requires --target value",async()=>{
+  const {parseSimpleYaml}=await import("../tools/xeng.mjs");
+  const parsed=parseSimpleYaml("__proto__:\n  polluted: true\nconstructor:\n  bad: 1\nproject:\n  tier: A\n");
+  assert.equal(({}).polluted,undefined);
+  assert.equal(parsed.project.tier,"A");
+  const missingTarget=cli("status","--target");
+  assert.equal(missingTarget.status,2);
+});

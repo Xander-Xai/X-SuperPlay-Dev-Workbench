@@ -13,16 +13,16 @@
 
 ## Matt Pocock 原始 Skills（只读参考）
 
-这些链接是具体的**上游文件路径**，不是 Workbench 的 `skills/` 安装清单：
+这些链接是具体的**上游文件路径**；本仓 `src/catalog.mjs` 中的 `SKILLS` 仅作只读能力映射（`TAXONOMY`），不再内置 `skills/` 目录：
 
-| Step | 原版入口 | Workbench 对应 | 当前等价性 |
+| Step | 原版入口 | Workbench 能力映射 | 当前等价性 |
 |---|---|---|---|
-| 澄清需求 | [grill-with-docs](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/grill-with-docs/SKILL.md) | `skills/project-discovery` | 语义借鉴，非功能等同 |
-| 输出规格 | [to-spec](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/to-spec/SKILL.md) | `skills/specification` | 语义借鉴，非功能等同 |
-| 拆分可追踪任务 | [to-tickets](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/to-tickets/SKILL.md) · [设计说明](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/docs/engineering/to-tickets.md) | `skills/implementation-plan` + workspace tickets | 语义借鉴，非功能等同 |
-| 执行任务 | [implement](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/implement/SKILL.md) · [implement-spec](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/implement-spec/SKILL.md) | `skills/implementation` | 语义借鉴，非功能等同 |
-| 测试驱动 | [tdd](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/tdd/SKILL.md) | `skills/implementation` + `skills/verification` | 语义借鉴，非功能等同 |
-| 代码评审 | [code-review](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/code-review/SKILL.md) | `skills/code-review` + `skills/security-review` | 语义借鉴，非功能等同 |
+| 澄清需求 | [grill-with-docs](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/grill-with-docs/SKILL.md) | `project-discovery` | 语义借鉴，非功能等同 |
+| 输出规格 | [to-spec](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/to-spec/SKILL.md) | `specification` | 语义借鉴，非功能等同 |
+| 拆分可追踪任务 | [to-tickets](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/to-tickets/SKILL.md) · [设计说明](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/docs/engineering/to-tickets.md) | `implementation-plan` | 语义借鉴，非功能等同 |
+| 执行任务 | [implement](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/implement/SKILL.md) · [implement-spec](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/implement-spec/SKILL.md) | `implementation` | 语义借鉴，非功能等同 |
+| 测试驱动 | [tdd](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/tdd/SKILL.md) | `implementation` + `verification` | 语义借鉴，非功能等同 |
+| 代码评审 | [code-review](https://github.com/mattpocock/skills/blob/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/code-review/SKILL.md) | `code-review` + `security-review` | 语义借鉴，非功能等同 |
 
 ## Ralph Wiggum（研究插件结构，不启用无限循环）
 

@@ -138,13 +138,13 @@ catalog ──► routing ──► engine ──► handoff
    └──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / 能力映射）
 ~~~
 
-`engine.mjs` 导入 `baseline`、`routing` 与各校验模块；`handoff.mjs` 导入 `routing` 与 `identity`；`routing.mjs` 导入 `catalog` 与 `route-packs`。`identity.mjs` 只依赖 `catalog.mjs`。`oss-first.mjs` 只导入浏览器安全的 `brownfield.mjs`（能力导航），网站与 CLI 共用同一份选型规则。`brownfield.mjs`、`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
+`engine.mjs` 导入 `baseline`、`routing`、`oss-first`、`brownfield` 与各校验模块（`validateCatalog()` 已集成 `validateBrownfield()`）；`handoff.mjs` 导入 `routing` 与 `identity`；`routing.mjs` 导入 `catalog` 与 `route-packs`。`identity.mjs` 只依赖 `catalog.mjs`。`oss-first.mjs` 只导入浏览器安全的 `brownfield.mjs`（能力导航），网站与 CLI 共用同一份选型规则。`brownfield.mjs` 仅依赖 `catalog.mjs`；`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。
 
 `route-packs.mjs` 只依赖 `catalog.mjs`：它给四条路线补上开工前检查、11 阶段流程、Gate 的阶段归属、负例与 Skill 侧重，并引用 `ROUTE_SOPS` 的 Gate 文本而不复制。`readiness` 是 PREFLIGHT，不构成第十二个阶段；`validateRoutePacks()` 接入 `validateCatalog()`。
 
 ## 版本与漂移
 
-- 运行时版本在 `RUNTIME.version`，当前 `0.5.0`。
+- 运行时版本在 `RUNTIME.version`，当前 `0.6.0`。
 - 目录数据变更必须通过 `validateCatalog()` 与 `npm run verify`。
 - `tools/dependency-scan.mjs` 检查是否存在对旧私有仓的运行时依赖；历史溯源只在显式允许的文件中出现。
 - 旧仓退役不由本仓库自动执行；需要所有者确认、真实项目验证和单独的回滚计划。

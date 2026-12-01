@@ -6,7 +6,7 @@
 
 > 本目录是文档，不是运行时能力。它不安装任何第三方 Skill，不启动自动 Loop，不部署网站，也不代表任何真实项目已交付。
 
-**只想开始开发？** 先读 [README 的《从哪里开始》](../../README.md#从哪里开始不需要先读-11--8--18)：选一个主工作流，安装后在目标项目使用上游原生命令（AI Hero 先 `/setup-matt-pocock-skills`，Spec Kit 从 `/speckit-constitution` 开始）。本页下面的 11 阶段、8 宏阶段与 18 活动是可选工程知识导航，不是开工先决条件。
+**只想开始开发？** 先读 [README 的《Quick Start》](../../README.md#quick-start)：选一个主工作流，安装后在目标项目使用上游原生命令（AI Hero 先 `/setup-matt-pocock-skills`，Spec Kit 从 `/speckit-constitution` 开始）。本页下面的 11 阶段、8 宏阶段与 18 活动是可选工程知识导航，不是开工先决条件。
 
 ## 单一导航链
 
