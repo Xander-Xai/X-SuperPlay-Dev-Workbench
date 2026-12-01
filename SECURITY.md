@@ -17,10 +17,10 @@ If a real credential has already been exposed, rotate it first. Rotation matters
 
 ## Scope
 
-This repository contains engineering methodology, generated templates, a static site and the zero-dependency `xander` CLI (`tools/xander.mjs`). Relevant reports include:
+This repository contains engineering methodology, generated templates, a static site and the zero-dependency `xander` CLI (`bin/xander.mjs`, implemented in `tools/xander.mjs`). Relevant reports include:
 
 - secret or private data emitted by `xander audit`, `xander init`, generated artifacts or CI logs;
-- a path that lets `xander init` write outside its target directory, including symlink and junction escapes;
+- a path that lets `xander init` or `xander upstream install` write outside its target directory, including symlink and junction escapes;
 - a generated project artifact that introduces an insecure default;
 - a supply-chain or dependency issue in the build or deployment path.
 

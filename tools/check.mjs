@@ -47,8 +47,10 @@ const required=[
   "docs/methods/SKILL-ENGINEERING-FACTORY.md",
   ".github/pull_request_template.md","migration/eng-os-split-20261031.json",
   "migration/eng-os-semantic-reconciliation-20261031.json",
-  "migration/eng-os-post-freeze-increments-20261031.json","FINAL_ENGINEERING_MIGRATION_AUDIT.md",
-  "SECURITY_AND_MIGRATION_INDEPENDENT_ACCEPTANCE.md"];
+  "migration/eng-os-post-freeze-increments-20261031.json",
+  "docs/history/README.md",
+  "docs/history/FINAL_ENGINEERING_MIGRATION_AUDIT.md",
+  "docs/history/SECURITY_AND_MIGRATION_INDEPENDENT_ACCEPTANCE.md"];
 for(const file of required){
   try{if(!(await stat(resolve(base,file))).isFile())failures.push("missing "+file);}
   catch{failures.push("missing "+file);}

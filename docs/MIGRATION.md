@@ -1,11 +1,13 @@
 # Engineering OS → Workbench 语义迁移
 
+> 状态：`HISTORICAL_RECORD`（2026-10-31 迁移回执）。本文件保留当时的模块、命令与结论，不随后续演进改写。当前架构见 [ARCHITECTURE.md](ARCHITECTURE.md)；当前唯一正式 CLI 是 `xander`，见 [CLI_REFERENCE.md](CLI_REFERENCE.md)；已退役机制见 [ROADMAP.md](ROADMAP.md)。
+
 - 迁移 ID：`eng-os-split-20261031`
 - 机器可读清单：[migration/eng-os-split-20261031.json](../migration/eng-os-split-20261031.json)
 - 文件级语义对账：[migration/eng-os-semantic-reconciliation-20261031.json](../migration/eng-os-semantic-reconciliation-20261031.json)（冻结快照 106/106 文件）
 - 冻结后增量审计：[migration/eng-os-delta-audit-20261031.json](../migration/eng-os-delta-audit-20261031.json)
 - 冻结后安全/归档增量：[migration/eng-os-post-freeze-increments-20261031.json](../migration/eng-os-post-freeze-increments-20261031.json)
-- 最终审计：[FINAL_ENGINEERING_MIGRATION_AUDIT.md](../FINAL_ENGINEERING_MIGRATION_AUDIT.md)
+- 最终审计：[FINAL_ENGINEERING_MIGRATION_AUDIT.md](history/FINAL_ENGINEERING_MIGRATION_AUDIT.md)
 
 ## 结论
 

@@ -20,7 +20,7 @@
 | Codex CLI | 0.159.0 | `.agents/skills/<id>/` | PASS | BLOCKED | 未到该步 | `PARTIAL` |
 | OpenCode | 1.18.35 | `.opencode/skills/<id>/` | PASS | PASS | PASS | `SKILL_LOAD_VERIFIED` |
 
-## 2. 当前支持 Agent 集成矩阵（v0.6.1）
+## 2. 当前支持 Agent 集成矩阵（2026-12-01 观测）
 
 | Agent | 本机观测版本 | 安装计划 (`src/oss-first.mjs`) | 文件安装 (`tools/oss-install.mjs`) | 原生加载 (`AGENT_DISCOVERY`) | 隔离原生工作流 (`NATIVE_INVOCATION` / `WORKFLOW_VERIFIED`) | 说明 |
 |---|---|---|---|---|---|---|
@@ -29,6 +29,8 @@
 | `opencode` | `1.19.0` | 仅导航/交接（`catalog.mjs`） | 不支持（`oss-first.mjs` 未注册官方安装） | `NOT_RUN`（本轮不宣称上游工作流） | `NOT_RUN` | UI 明确提示仅输出阶段交接文案 |
 
 ## 3. Claude Code 隔离原生验证（2026-12-01）
+
+> 本节命令记录中的 `xeng` 是当时的真实入口。v0.7.0 起等价命令统一为 `xander`（`bin/xander.mjs` + `tools/xander.mjs`）。以下回执保留原始命令与结果，不重写历史事实。
 
 - **环境**：Windows 11 Core (64-bit)，Node `v24.16.0`，Claude Code `2.1.296`，`uvx 0.13.6`，`skills@1.9.1`。
 - **Workbench 基线**：`main` `7c78753eaf7617929d2a107a0bb3d598dc9e3c6e`（PR #52 合并后）→ `v0.6.1` 收敛分支。

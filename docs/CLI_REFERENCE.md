@@ -9,14 +9,15 @@
 - **前置检查**（建议先确认没有同名冲突，不覆盖其他全局工具）：
   - `node -v`（要求 `>=20`）、`npm -v`、`npm prefix -g`
   - PowerShell：`Get-Command xander -All`（或 Linux / WSL2：`which -a xander`）
-- **注册全局命令**：
+- **注册全局命令**（稳定版固定 Git 标签，不经过 npm 公共仓库）：
   ```bash
-  git clone https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
+  git clone --branch v0.7.0 --depth 1 https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
   cd X-SuperPlay-Dev-Workbench
   npm link
+  xander version
   ```
-  完成后可从任意工作目录运行 `xander <command>`（目标相对路径与 `.` 均按当前工作目录解析）。
-- **更新**：在 Workbench 仓库目录运行 `git pull && npm run verify`（符号链接直接指向仓库，无需重装）。
+  完成后可从任意工作目录运行 `xander <command>`（目标相对路径与 `.` 均按当前工作目录解析）。首次使用不需要先运行完整测试套件，也不需要启动本地网页。
+- **更新**：稳定版执行 `git fetch --tags && git checkout vX.Y.Z`；开发分支执行 `git pull`。`npm link` 符号链接指向当前工作树，不是不可变的全局安装包；切换分支或标签会改变实际 CLI 行为，更新后用 `xander version` 确认。
 - **卸载**：`npm unlink -g x-superplay-dev-workbench`。
 - **WSL2 与 Windows 独立性**：Windows 与 WSL2 是各自独立的 Node/npm 运行环境，需分别在对应环境中执行 `npm link`。
 - **尚未注册 / 存在同名冲突时的备用入口**：
@@ -68,7 +69,7 @@ xander init ../my-app --profile saas,web,backend --tier B --dry-run
 xander recommend --task feature --scope large --json
 xander upstream install --task feature --target ../my-app --agent codex --apply --confirm-reviewed
 xander status --target ../my-app --json
-xander task bug --type saas --json
+xander task bug --type=saas --json
 xander route-pack mini-program --json
 xander recommend --task refactor --scope small --risk low --language python
 xander brownfield --lang python --json

@@ -3,7 +3,7 @@
 - 验收日期：2026-10-31
 - 目标仓库：`Xander-Xai/X-SuperPlay-Dev-Workbench`
 - 只读来源：`Xander-Xai/X-SuperPlay-AI-Engineering-OS@8553124f238ab463d4a50debad34e871ef8de060`（冻结快照）
-- 来源当前 HEAD（仅观测）：验收时为 `fa20126e93c57b1faab56d9c4cecc717b1eea46e`；后续观测为 `34bce00cfc18db73bac59aa44c4df42ef9110ba9`（已 superseded / retired，见 [docs/MIGRATION.md](docs/MIGRATION.md)）
+- 来源当前 HEAD（仅观测）：验收时为 `fa20126e93c57b1faab56d9c4cecc717b1eea46e`；后续观测为 `34bce00cfc18db73bac59aa44c4df42ef9110ba9`（已 superseded / retired，见 [docs/MIGRATION.md](../MIGRATION.md)）
 - 分支：`fix/security-secret-output-and-independent-acceptance`
 - PR：`#21`
 - 本报告只判定 Workbench 的安全整改与内容独立复核；真实项目、真机、staging、生产发布与旧仓退役是独立事项。
@@ -137,7 +137,7 @@ npm run verify                            # 131 passed, 1 skipped, 0 failed
 - 断言 `PARTIAL=0`、`NOT_MIGRATED=0`、`not_silently_dropped=106`。
 - 断言所有本地 `implementation` 与 `test` 路径存在。
 - 结果：`source_tree_sha256 = 18a62493f23fdaa30663b0e35d8733ccfb2e6f5519dd5b137c76aabbfd9a63e1`；计数 `61 MIGRATED_VERIFIED / 32 EQUIVALENT_VERIFIED / 8 HISTORICAL_ONLY / 5 NOT_APPLICABLE`。
-- 测试：[test/reconciliation.test.mjs](test/reconciliation.test.mjs)。
+- 测试：[test/reconciliation.test.mjs](../../test/reconciliation.test.mjs)。
 
 ### 5.2 四个历史缺口
 
@@ -172,7 +172,7 @@ npm run verify                            # 131 passed, 1 skipped, 0 failed
 
 ## 7. 最新来源增量（独立于 106 文件）
 
-来源仓在冻结后前进 **10 个提交、65 个文件变化**（9 新增、55 修改、1 删除）。完整对账见 [migration/eng-os-post-freeze-increments-20261031.json](migration/eng-os-post-freeze-increments-20261031.json)。
+来源仓在冻结后前进 **10 个提交、65 个文件变化**（9 新增、55 修改、1 删除）。完整对账见 [migration/eng-os-post-freeze-increments-20261031.json](../../migration/eng-os-post-freeze-increments-20261031.json)。
 
 | 增量 | 结论 | Workbench 处置 |
 |---|---|---|
@@ -241,14 +241,14 @@ npm run verify                            # 131 passed, 1 skipped, 0 failed
 
 ## 11. 证据索引
 
-- 安全扫描实现：`tools/xeng.mjs`（2026-12-02 v0.7.0 起迁移为 [tools/xander.mjs](tools/xander.mjs)）
-- 独立安全 gate：[tools/security-gate.mjs](tools/security-gate.mjs)
-- 安全负例测试：[test/security.test.mjs](test/security.test.mjs)
-- 目录对账测试：[test/reconciliation.test.mjs](test/reconciliation.test.mjs)
-- 冻结文件对账：[migration/eng-os-semantic-reconciliation-20261031.json](migration/eng-os-semantic-reconciliation-20261031.json)
-- 冻结后增量：[migration/eng-os-post-freeze-increments-20261031.json](migration/eng-os-post-freeze-increments-20261031.json)
-- Git 边界：[src/git-workflow.mjs](src/git-workflow.mjs)、[docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md)
-- Playbook：[src/playbooks.mjs](src/playbooks.mjs)、[docs/PLAYBOOKS.md](docs/PLAYBOOKS.md)
-- 成熟度：[src/maturity.mjs](src/maturity.mjs)、[docs/MATURITY.md](docs/MATURITY.md)
-- 安全政策：[SECURITY.md](SECURITY.md)
+- 安全扫描实现：`tools/xeng.mjs`（2026-12-02 v0.7.0 起迁移为 [tools/xander.mjs](../../tools/xander.mjs)）
+- 独立安全 gate：[tools/security-gate.mjs](../../tools/security-gate.mjs)
+- 安全负例测试：[test/security.test.mjs](../../test/security.test.mjs)
+- 目录对账测试：[test/reconciliation.test.mjs](../../test/reconciliation.test.mjs)
+- 冻结文件对账：[migration/eng-os-semantic-reconciliation-20261031.json](../../migration/eng-os-semantic-reconciliation-20261031.json)
+- 冻结后增量：[migration/eng-os-post-freeze-increments-20261031.json](../../migration/eng-os-post-freeze-increments-20261031.json)
+- Git 边界：[src/git-workflow.mjs](../../src/git-workflow.mjs)、[docs/GIT_WORKFLOW.md](../GIT_WORKFLOW.md)
+- Playbook：[src/playbooks.mjs](../../src/playbooks.mjs)、[docs/PLAYBOOKS.md](../PLAYBOOKS.md)
+- 成熟度：[src/maturity.mjs](../../src/maturity.mjs)、[docs/MATURITY.md](../MATURITY.md)
+- 安全政策：[SECURITY.md](../../SECURITY.md)
 - 历史迁移回执：[FINAL_ENGINEERING_MIGRATION_AUDIT.md](FINAL_ENGINEERING_MIGRATION_AUDIT.md)

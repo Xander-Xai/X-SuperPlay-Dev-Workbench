@@ -29,7 +29,7 @@
 
 ## 1. 原仓全部源文件的语义去向
 
-机器可读清单：[migration/eng-os-semantic-reconciliation-20261031.json](migration/eng-os-semantic-reconciliation-20261031.json)
+机器可读清单：[migration/eng-os-semantic-reconciliation-20261031.json](../../migration/eng-os-semantic-reconciliation-20261031.json)
 
 每条记录包含要求的八列：`source_path / source_sha / semantic_capability / destination / implementation / test / evidence / disposition`。
 

@@ -6,7 +6,7 @@
 
 - Node.js ≥ 20（CI 使用 22，本地 24 也通过）。
 - 零运行时依赖；不要运行 `npm install` 添加依赖。
-- Windows、macOS、Linux 均可；Windows 下允许 1 个 symlink 测试 skip。
+- 代码面向 Windows、macOS、Linux。已验证 Windows 11 本地与 Ubuntu CI；macOS 与 WSL2 实机未在本轮验证。Windows 本地夹具存在时为 0 skip；CI 的 6 项 skip 为 5 项缺失的本地上游夹具加 1 项仅 Windows 运行的测试，跳过的测试不计为通过。
 
 ## 2. 分支与提交
 
@@ -14,7 +14,8 @@
 - 一个分支一个意图；不建立长期 `develop`/`staging` 分支。
 - Conventional Commits，祈使句，主题 ≤72 字符。
 - 不 force-push 共享分支；不回退他人的未提交工作。
-- PR 只通过 PR 合并到 `main`；合并前 `verify` 必须绿。
+- PR 只通过 PR 合并到 `main`；合并前 `verify` 必须在 head commit 上为绿。
+- Agent 提交的 PR 需所有者对该 PR 明确批准后才能合并；绿灯、已合并的同类 PR 或笼统的“治理仓库”指令都不构成批准。
 
 ## 3. 验证
 
@@ -24,6 +25,8 @@ npm run build     # 构建并审计 Pages 白名单
 ```
 
 `npm run verify` 不包含 `build` 与站点 smoke test；改动站点或发布相关文件时两者都要跑。
+
+2026-12-02 的基线：Windows 11 / Node 24 本地 `npm run verify` 为 202 passed / 0 failed / 0 skipped。CI 的 6 项 skip 为 5 项缺失的本地上游夹具加 1 项仅 Windows 运行的测试。
 
 单文件或单测试：
 
@@ -58,15 +61,26 @@ node --test --test-name-pattern="catalog contains" test/engine.test.mjs
 ## 7. 文档与链接
 
 - 新文档链接进 `README.md` 的文档索引。
+- 已完成使命的审计与验收回执放入 `docs/history/` 并在其索引中登记；只移动位置，不改写历史事实。
 - 命令示例必须可直接执行；路径必须可解析。
 - 平台/合规规则标注观测日期，不写成永久承诺。
 - 不把 `docs/` 或 `skills/` 当成已发布站点内容。
 
 ## 8. 发布
 
-本仓的发布就是 `main` 合并后由 `.github/workflows/pages.yml` 部署静态站点。没有 npm 包发布，也没有服务端部署。详见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+本仓的发布就是 `main` 合并后由 `.github/workflows/pages.yml` 部署静态站点。没有 npm 包发布，也没有服务端部署。
 
-## 9. 提交前检查
+- 运行时版本同时写在 `package.json` 与 `src/catalog.mjs` 的 `RUNTIME.version`，两者必须一致。
+- 版本追溯以 GitHub Releases 为唯一权威来源；不维护第二份 `CHANGELOG.md`。
+- 发布说明必须保留真实测试数据、跳过原因与未验证边界。
+
+详见 [DEPLOYMENT.md](docs/DEPLOYMENT.md)。
+
+## 9. 许可证与贡献边界
+
+本仓库公开可见，但不是开源软件：当前没有 `LICENSE` 文件，也未授予复制、修改或再分发权利。提交贡献不代表获得再分发授权；需要在许可证范围内使用、分发或再发布时，请先取得所有者明确许可。第三方上游项目的许可证不适用于本仓库。
+
+## 10. 提交前检查
 
 - [ ] `npm run verify` 通过
 - [ ] 涉及站点时 `npm run build` 通过
