@@ -1,5 +1,5 @@
 import {
-  TYPES, STACKS, AGENTS, ADDONS, STAGES, TASKS, PROFILES, TIERS,
+  TYPES, STACKS, AGENTS, ADDONS, STAGES, TASKS, PROFILES, TIERS, SKILLS,
   EVIDENCE_STATES, EVIDENCE_LAYERS, RUNTIME, ROUTE_SOPS
 } from "./catalog.mjs";
 import { assemble, xengDryRun, toMarkdown, toManifest, clampStageIndex } from "./engine.mjs";
@@ -392,6 +392,24 @@ function renderOutput(p) {
   one("#export-state").textContent = generatedAt
     ? "当前页面展示最新装配预览；上次生成：" + generatedAt
     : "尚未导出。所有结果默认为 NOT_RUN。";
+}
+
+function renderHeroFacts() {
+  const facts = [
+    Object.keys(TYPES).length + " 类交付对象",
+    STAGES.length + " 个工程阶段",
+    TASKS.length + " 种任务路由",
+    PROFILES.length + " 个 Profile",
+    SKILLS.length + " 项能力映射",
+    PLAYBOOKS.length + " 份工程 Playbook"
+  ];
+  const root = one("#hero-facts");
+  if (!root) return;
+  root.replaceChildren();
+  facts.forEach((fact, i) => {
+    if (i) root.append(newElement("i"));
+    root.append(newElement("span", "", fact));
+  });
 }
 
 function render() {
@@ -831,6 +849,9 @@ function switchView(view) {
 function init() {
   const commit = one('meta[name="workbench-commit"]')?.content || "DEV_UNCOMMITTED";
   one("#build-marker").textContent = "RUNTIME " + RUNTIME.version + " · " + commit.slice(0, 10);
+  const sideVersion = one("#side-version");
+  if (sideVersion) sideVersion.textContent = "Workbench " + RUNTIME.version;
+  renderHeroFacts();
   renderSelects();
   renderAddons();
   renderOssSelects();

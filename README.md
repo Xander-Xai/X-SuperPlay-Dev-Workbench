@@ -257,13 +257,11 @@ npm run probe -- --target ../your-project --type saas --output project-baseline.
 
 | 项 | 状态 |
 |---|---|
-| `npm run check` / `npm run verify` / `npm run build` | 本地 Windows 11、Node 24.16.0：`feat/catalog-migration`（PR #48）`check` / `scan` / `security` / `build` 通过，167 passed / 0 failed / 0 skipped；CI 以 PR 头提交的 `verify` 为准 |
-| 学习体系与交付整合 | 学习体系 PR #31 已合并为 `1b5cfc8`；交付整合 PR #30 已合并为 `0a6e49b`；两者均不代表真实项目验收 |
-| 浏览器交互与移动端布局 | 本轮只做 HTTP 冒烟（index / app / oss-first 200，`tools/check.mjs` 404）；当前 harness 无浏览器截图工具，视觉截图 `NOT_RUN`。旧 1440/390 截图不代表本分支 |
-| 上游安装与文件校验 | AI Hero 39/39、Spec Kit 1.4.5、restore 39/39 已由 `FILES_VERIFIED` 验证；原生调用仍 `NOT_RUN` |
-| 原生工作流入口（`/setup-matt-pocock-skills`、`/to-spec`、`/speckit-*`） | `NOT_RUN`：本次会话未加载已安装 Skill；最短人工步骤见 [docs/AGENT_SKILL_LOAD.md](docs/AGENT_SKILL_LOAD.md) |
+| `npm run verify` | 本地 Windows 11、Node 24：基线 `fa8aab2` 181 passed / 0 failed；本次分支结果以本地运行和 PR head CI 为准 |
+| 浏览器交互与移动端布局 | 本地 1440px、768px、390px、320px 截图已检查；HTTP 与页面启动已验证。上线版本仍为 `main@fa8aab2`，本分支尚未部署 |
+| 上游安装与原生工作流调用 | 未在本任务中安装或调用；`NATIVE_INVOCATION` / `WORKFLOW_VERIFIED` 为 `NOT_RUN` |
 | 真实项目 Dogfood / 真机 / 生产发布 | `BLOCKED`：没有获得授权的真实小程序 / SaaS 项目 |
-| GitHub Pages | 已部署：<https://xander-xai.github.io/X-SuperPlay-Dev-Workbench/>（`main@7651f35`，含 v0.5 路线包；部署不代表真实项目验收） |
+| GitHub Pages | 当前部署 commit：`fa8aab266c7fad279f5ca34202650f9c0d5e34ca`；本地改动未部署，不代表真实项目验收 |
 | 工程内容迁移（G-01…G-05、三份 SOP） | PR #19 合并为 `b2e29ae`；main CI run 41179291809 通过；Pages 已部署（run 41179291799）；文件级对账 106/106 |
 
 **CI 通过只说明本仓库代码检查通过，不代表用户项目、真实设备或生产交付已验收。**

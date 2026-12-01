@@ -1056,6 +1056,12 @@ function cmdRoutePack(argv) {
 
 // ---------------------------------------------------------------- assemble
 
+// Windows drive letters are case-insensitive but path.resolve preserves the
+// case it is given, so `d:\repo` and `D:\repo` compare unequal without this.
+const samePath = (a, b) => process.platform === "win32"
+  ? a.replace(/^([a-z]):/, (_, drive) => drive.toUpperCase() + ":") === b.replace(/^([a-z]):/, (_, drive) => drive.toUpperCase() + ":")
+  : a === b;
+
 function targetRepoState(target) {
   const git = (args) => spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
   const top = git(["rev-parse", "--show-toplevel"]);
@@ -1064,7 +1070,7 @@ function targetRepoState(target) {
   const status = git(["status", "--porcelain"]);
   return {
     gitRoot: resolve(top.stdout.trim()),
-    isGitRoot: resolve(top.stdout.trim()) === resolve(target),
+    isGitRoot: samePath(resolve(top.stdout.trim()), resolve(target)),
     headSha: head.status === 0 ? head.stdout.trim() : "UNKNOWN",
     dirty: status.status === 0 ? status.stdout.trim().length > 0 : null
   };
