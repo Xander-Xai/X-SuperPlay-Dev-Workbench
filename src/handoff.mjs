@@ -33,7 +33,7 @@ export function stageHandoff(plan,stageId){
     "- 工作树有改动："+(baseline ? String(baseline.dirty) : "UNKNOWN"),
     "",
     "## 跨会话目标对齐（先只读核对，不自开新票）",
-    "- 先核对目标仓已有 Spec / AC / Issue / 原生进度（可用 `xander status --target <dir>` 读取 `.scratch/` 或 `specs/`；未注册全局 CLI 时可用 `node <workbench>/tools/xeng.mjs status --target <dir>`）及版本非目标与停止条件。",
+    "- 先核对目标仓已有 Spec / AC / Issue / 原生进度（可用 `xander status --target <dir>` 读取 `.scratch/` 或 `specs/`；未注册全局 CLI 时可用 `node <workbench>/tools/xander.mjs status --target <dir>`）及版本非目标与停止条件。",
     "- 只推进当前批准的单个切片或阶段；新发现的非阻塞改进登记到 Backlog，不擅自扩大架构或跨票执行。",
     "- 实际 HEAD/dirty、依赖、权限与测试环境必须在目标仓重新核实，不沿用过期会话快照。",
     "",

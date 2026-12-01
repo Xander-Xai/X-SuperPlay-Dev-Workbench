@@ -61,7 +61,7 @@ Full-stack demonstration → independent review → authorized merge/release →
 | RAG/Agent 交付 | `src/playbooks.mjs`, `docs/PLAYBOOKS.md` | Golden Set、Tool/State/Authorization/HITL、真实 Provider Eval | 方法可用；真实试点未验收 |
 | 发布与升级 | `src/git-workflow.mjs`, `docs/CONTRACT_ALIGNMENT.md` | PR、独立 Review、Release/Consumer evidence、跨项目 Pattern 晋级 | 部分实现 |
 
-**使用顺序**：`xander recommend --task <id>`（选出唯一主工作流）→ `xander upstream plan ...` → `xander status --target <dir>`；方法导航可用 `xander method` / `xander task` / `xander playbook`（未全局注册时可用 `node <workbench>/tools/xeng.mjs ...`）。本方法**不能**绕过 11 阶段路由或再产生一套自定义 Gate。
+**使用顺序**：`xander recommend --task <id>`（选出唯一主工作流）→ `xander upstream plan ...` → `xander status --target <dir>`；方法导航可用 `xander method` / `xander task` / `xander playbook`（未全局注册时可用 `node <workbench>/tools/xander.mjs ...`）。本方法**不能**绕过 11 阶段路由或再产生一套自定义 Gate。
 
 ## 3. Spec → Tickets → Skills → Harness → Loop 操作规程
 

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { resolve, dirname, join } from "node:path";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const cli = (...args) => spawnSync(process.execPath, ["tools/xeng.mjs", "method", ...args], {
+const cli = (...args) => spawnSync(process.execPath, ["tools/xander.mjs", "method", ...args], {
   cwd: ROOT, encoding: "utf8", timeout: 15000
 });
 const docs = [

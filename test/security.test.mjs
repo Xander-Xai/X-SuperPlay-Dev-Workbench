@@ -7,7 +7,7 @@ import {join,resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const cli=(...args)=>spawnSync(process.execPath,["tools/xeng.mjs",...args],{cwd:ROOT,encoding:"utf8"});
+const cli=(...args)=>spawnSync(process.execPath,["tools/xander.mjs",...args],{cwd:ROOT,encoding:"utf8"});
 const gate=target=>spawnSync(process.execPath,["tools/security-gate.mjs",target],{cwd:ROOT,encoding:"utf8"});
 // Every synthetic value is assembled at runtime so this suite never contains a
 // complete credential-shaped literal.

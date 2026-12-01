@@ -8,7 +8,7 @@
 4. **原生调用**：Agent 运行时原生调用 `Skill` 工具或斜杠命令入口，而非手工 `Read SKILL.md`（`NATIVE_INVOCATION`）。
 5. **工作流完成**：原生调用跑完并留下真实可核验回执（`WORKFLOW_VERIFIED`）。
 
-`xeng upstream install/restore` 只证明第 1 层。`check-prerequisites` 成功不等于 `speckit-converge` 成功；隔离测试夹具（`ISOLATED_FIXTURE_VALIDATION`）中的通过**不等于**真实业务项目（SaaS / 微信小程序）验收通过。
+`xander upstream install/restore` 只证明第 1 层。`check-prerequisites` 成功不等于 `speckit-converge` 成功；隔离测试夹具（`ISOLATED_FIXTURE_VALIDATION`）中的通过**不等于**真实业务项目（SaaS / 微信小程序）验收通过。
 
 ## 1. 历史结论矩阵（2026-10-31，旧内置 Skill）
 

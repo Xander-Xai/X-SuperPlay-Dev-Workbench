@@ -5,8 +5,7 @@
   "type": "module",
   "description": "AI-native software delivery workbench: upstream workflow selection, routing, profiles, xander CLI",
   "bin": {
-    "xander": "./bin/xander.mjs",
-    "xeng": "./bin/xander.mjs"
+    "xander": "./bin/xander.mjs"
   },
   "scripts": {
     "dev": "node tools/serve.mjs",
@@ -18,8 +17,7 @@
     "verify": "npm run check && npm run scan && npm run security && npm test",
     "build": "node tools/build-site.mjs",
     "probe": "node tools/project-probe.mjs",
-    "xander": "node bin/xander.mjs",
-    "xeng": "node tools/xeng.mjs"
+    "xander": "node bin/xander.mjs"
   },
   "engines": {
     "node": ">=20"

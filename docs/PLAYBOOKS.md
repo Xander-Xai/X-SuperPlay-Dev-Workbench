@@ -48,6 +48,6 @@ Profile 专属补充：
 ## 在项目中如何取得
 
 1. 网站「工程 Playbook」直接查看四份手册并切换标签页。
-2. 本地 CLI：`xander playbook <id>` 打印 Markdown（未注册全局 CLI 时可用 `node <workbench>/tools/xeng.mjs playbook <id>`）；`--json` 输出结构化内容。
+2. 本地 CLI：`xander playbook <id>` 打印 Markdown（未注册全局 CLI 时可用 `node <workbench>/tools/xander.mjs playbook <id>`）；`--json` 输出结构化内容。
 
 手册内容仍是建议性指南（`ADVISORY_PLAYBOOK_NOT_VERIFIED`）；Agent 交接中不得声称其已执行或已验证。

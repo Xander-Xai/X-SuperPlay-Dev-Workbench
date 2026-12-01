@@ -26,7 +26,7 @@ test("status reads native AI Hero and Spec Kit progress without a task database"
     writeFileSync(join(dir, "specs", "001-foo", "spec.md"), "# Foo Feature\n\n**Status**: Draft\n");
     writeFileSync(join(dir, "specs", "001-foo", "tasks.md"), "# Tasks: Foo\n\n- [x] T001 done\n- [ ] T002 open\n");
 
-    const r = spawnSync(process.execPath, ["tools/xeng.mjs", "status", "--target", dir, "--json"], { cwd: ROOT, encoding: "utf8" });
+    const r = spawnSync(process.execPath, ["tools/xander.mjs", "status", "--target", dir, "--json"], { cwd: ROOT, encoding: "utf8" });
     assert.equal(r.status, 0, r.stderr);
     const out = JSON.parse(r.stdout);
     assert.equal(out.kind, "NATIVE_PROGRESS");
@@ -57,7 +57,7 @@ test("status reports a clean git worktree as clean and a changed one as dirty", 
     writeFileSync(join(dir, "README.md"), "# x\n");
     git("add", "README.md");
     assert.equal(git("commit", "-qm", "init").status, 0);
-    const read = () => JSON.parse(spawnSync(process.execPath, ["tools/xeng.mjs", "status", "--target", dir, "--json"], { cwd: ROOT, encoding: "utf8" }).stdout);
+    const read = () => JSON.parse(spawnSync(process.execPath, ["tools/xander.mjs", "status", "--target", dir, "--json"], { cwd: ROOT, encoding: "utf8" }).stdout);
     assert.equal(read().git.isGitRoot, true);
     assert.equal(read().git.clean, true);
     writeFileSync(join(dir, "README.md"), "# changed\n");
@@ -78,7 +78,7 @@ test("status treats a Windows drive-letter case difference as the same repositor
     git("add", "README.md");
     assert.equal(git("commit", "-qm", "init").status, 0);
     const lowerDrive = dir.replace(/^([A-Za-z]):/, (_, d) => d.toLowerCase() + ":");
-    const out = JSON.parse(spawnSync(process.execPath, ["tools/xeng.mjs", "status", "--target", lowerDrive, "--json"], { cwd: ROOT, encoding: "utf8" }).stdout);
+    const out = JSON.parse(spawnSync(process.execPath, ["tools/xander.mjs", "status", "--target", lowerDrive, "--json"], { cwd: ROOT, encoding: "utf8" }).stdout);
     assert.equal(out.git.isGitRoot, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });

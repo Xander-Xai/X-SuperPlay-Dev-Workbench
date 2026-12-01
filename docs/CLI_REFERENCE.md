@@ -1,6 +1,6 @@
 # CLI 参考
 
-> 状态：`CURRENT`（2026-12-02，v0.7.0）。正式 CLI 命令为 `xander`（品牌展示 `Xander`，兼容保留 `xeng` 与 `node tools/xeng.mjs`）。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
+> 状态：`CURRENT`（2026-12-02，v0.7.0）。唯一正式 CLI 命令为 `xander`（品牌展示 `Xander`，核心实现 `tools/xander.mjs`）。旧命令 `xeng`、`npm run xeng` 与 `tools/xeng.mjs` 已于 v0.7.0 彻底退役，不再提供兼容入口。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
 
 ## 1. 安装、更新与卸载（本地全局 `xander`）
 
@@ -20,9 +20,8 @@
 - **卸载**：`npm unlink -g x-superplay-dev-workbench`。
 - **WSL2 与 Windows 独立性**：Windows 与 WSL2 是各自独立的 Node/npm 运行环境，需分别在对应环境中执行 `npm link`。
 - **尚未注册 / 存在同名冲突时的备用入口**：
-  - `node <workbench>/tools/xeng.mjs <command>`
-  - `npm run xander -- <command>` / `npm run xeng -- <command>`（在 Workbench 仓库内）
-  - 兼容别名：`xeng <command>`（`package.json` 的 `bin` 同步注册为兼容别名）
+  - `node <workbench>/tools/xander.mjs <command>`
+  - `npm run xander -- <command>`（在 Workbench 仓库内）
 
 ## 2. `xander`
 

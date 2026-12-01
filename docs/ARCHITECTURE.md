@@ -25,7 +25,7 @@ Workbench runtime (this repository)
   src/baseline.mjs       browser-safe normalization of the read-only project baseline
   src/app.mjs            browser UI (no network, no filesystem)
         │
-        ├── bin/xander.mjs + tools/xeng.mjs  recommend / upstream / status / init / audit / doctor / task
+        ├── bin/xander.mjs + tools/xander.mjs  recommend / upstream / status / init / audit / doctor / task
         ├── tools/oss-install.mjs   official installer adapter; network only after --apply --confirm-reviewed
         ├── tools/project-probe.mjs read-only local baseline
         └── tools/build-site.mjs    dist allowlist

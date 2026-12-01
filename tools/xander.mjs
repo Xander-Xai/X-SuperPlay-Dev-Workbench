@@ -1575,7 +1575,7 @@ function usage() {
     "  xander upstream restore --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
     "  xander status --target <dir> [--json]",
     "",
-    "Compat alias: `xeng` / `node tools/xeng.mjs` / `npm run xander -- ...`.",
+    "Fallback without npm link: `node <workbench>/tools/xander.mjs <command>` or `npm run xander -- <command>`.",
     "Default commands do not use the network. init never overwrites existing files.",
     "New work uses recommend, upstream install, and status.",
     "upstream install uses the pinned official installer and only after --apply --confirm-reviewed."

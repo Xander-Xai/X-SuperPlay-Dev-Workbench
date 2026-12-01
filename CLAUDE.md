@@ -6,12 +6,12 @@ The normative project instructions are in [AGENTS.md](AGENTS.md); this file adds
 
 ## What this repository is
 
-The current owner of the engineering runtime: 11-stage lifecycle, task routing, Profiles, capability map, `xander` CLI (compat alias `xeng`), evidence model and the static Workbench site. The old Engineering OS is historical provenance only and must not become a runtime dependency.
+The current owner of the engineering runtime: 11-stage lifecycle, task routing, Profiles, capability map, `xander` CLI, evidence model and the static Workbench site. The old Engineering OS is historical provenance only and must not become a runtime dependency.
 
 Two runtimes share one catalog:
 
 - **Browser app** — [index.html](index.html) → [src/app.mjs](src/app.mjs). Static, no network, no filesystem, CSP `default-src 'self'` / `connect-src 'none'`. Everything it imports must be browser-safe.
-- **Node CLI** — [bin/xander.mjs](bin/xander.mjs), [tools/xeng.mjs](tools/xeng.mjs), [tools/project-probe.mjs](tools/project-probe.mjs). Imports `src/`; the reverse never happens.
+- **Node CLI** — [bin/xander.mjs](bin/xander.mjs), [tools/xander.mjs](tools/xander.mjs), [tools/project-probe.mjs](tools/project-probe.mjs). Imports `src/`; the reverse never happens.
 
 Prose documentation is Chinese; code, comments, CLI output, test names and commit messages are English.
 
@@ -33,7 +33,7 @@ npm run dev      # http://127.0.0.1:4173 (PORT overrides); refuses tools/, test/
 npm run probe -- --target ../your-project --type saas --output project-baseline.json
 npm run xander -- playbook --json
 npm run xander -- status --target ../your-project
-# compat alias: npm run xeng -- <command>
+# fallback without npm link: node tools/xander.mjs <command>
 ~~~
 
 Single test file, or a single test inside it:

@@ -60,7 +60,7 @@
                 <section class="info-panel" id="native-start" aria-label="从上游工作流开始">
                   <strong>从上游工作流开始 · 不需要先读完 11 / 8 / 18</strong>
                   <ul class="inline-points">
-                    <li><b>注册 CLI：</b>克隆本仓库后在仓库根目录运行 <code>npm link</code>，即可在任意项目目录直接调用 <code>xander</code>（未注册时可用 <code>node &lt;workbench&gt;/tools/xeng.mjs ...</code> 备用）。</li>
+                    <li><b>注册 CLI：</b>克隆本仓库后在仓库根目录运行 <code>npm link</code>，即可在任意项目目录直接调用 <code>xander</code>（未注册时可用 <code>node &lt;workbench&gt;/tools/xander.mjs ...</code> 备用）。</li>
                     <li><b>选型：</b><code>xander recommend --task feature</code>，输出唯一主工作流。</li>
                     <li><b>安装：</b><code>xander upstream install ... --apply --confirm-reviewed</code>；<code>direct</code> 与专项任务不安装通用框架。</li>
                     <li><b>AI Hero：</b>首次 <code>/setup-matt-pocock-skills</code>；未确认需求先 <code>/grill-with-docs</code>；已确认再 <code>/to-spec</code> → <code>/to-tickets</code> → <code>/implement</code>。</li>
@@ -162,7 +162,7 @@
                   <div class="command-group">
                     <div class="command-label">上游安装 / 执行命令</div>
                     <div class="code-bar"><code id="oss-command"></code><button id="copy-oss" type="button">复制</button></div>
-                    <p class="field-hint">首次使用需先克隆本仓库并运行 <code>npm link</code> 注册全局 <code>xander</code>（未注册可用 <code>node &lt;workbench&gt;/tools/xeng.mjs</code> 备用）。关键词无法唯一识别时返回 <code>BLOCKED</code> 并提示澄清；安装仅在你显式运行 CLI 时发生。</p>
+                    <p class="field-hint">首次使用需先克隆本仓库并运行 <code>npm link</code> 注册全局 <code>xander</code>（未注册可用 <code>node &lt;workbench&gt;/tools/xander.mjs</code> 备用）。关键词无法唯一识别时返回 <code>BLOCKED</code> 并提示澄清；安装仅在你显式运行 CLI 时发生。</p>
                   </div>
                 </section>
 
@@ -181,7 +181,7 @@
                   <div class="command-group">
                     <div class="command-label">Xander 基线初始化预览（dry-run）</div>
                     <div class="code-bar"><code id="init-command"></code><button id="copy-command" type="button">复制</button></div>
-                    <p class="field-hint">在目标工程上级目录执行；未执行 <code>npm link</code> 注册全局命令时，可用 <code>node &lt;workbench&gt;/tools/xeng.mjs init ...</code> 备用。</p>
+                    <p class="field-hint">在目标工程上级目录执行；未执行 <code>npm link</code> 注册全局命令时，可用 <code>node &lt;workbench&gt;/tools/xander.mjs init ...</code> 备用。</p>
                   </div>
 
                   <div class="export-row">

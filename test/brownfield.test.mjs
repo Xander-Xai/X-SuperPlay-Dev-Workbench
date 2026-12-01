@@ -14,7 +14,7 @@ import { PLAYBOOKS, playbookById, playbookMarkdown, validatePlaybooks } from "..
 import { STAGE_IDS } from "../src/catalog.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const cli = (...args) => spawnSync(process.execPath, ["tools/xeng.mjs", ...args], { cwd: ROOT, encoding: "utf8" });
+const cli = (...args) => spawnSync(process.execPath, ["tools/xander.mjs", ...args], { cwd: ROOT, encoding: "utf8" });
 
 test("brownfield catalogue is internally consistent", () => {
   assert.deepEqual(validateBrownfield(), []);

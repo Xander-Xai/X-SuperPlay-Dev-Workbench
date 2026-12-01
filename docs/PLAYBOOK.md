@@ -67,7 +67,7 @@ Ticket 3：真机弱网/失败恢复 → 审核预检查 → 在获授权时提�
 
 ## 工具顺序
 
-1. `xander init <target> --profile <profile-a,profile-b> --dry-run` 预览工程基线（未注册全局 `xander` 时可用 `node <workbench>/tools/xeng.mjs`）。
+1. `xander init <target> --profile <profile-a,profile-b> --dry-run` 预览工程基线（未注册全局 `xander` 时可用 `node <workbench>/tools/xander.mjs`）。
 2. `node tools/project-probe.mjs` 只读探测已有项目。
 3. `xander recommend --task <id>` 选定唯一主工作流（`direct` / `ai-hero` / `spec-kit` / `specialist`）。
 4. `xander upstream plan ...` 预览；人工审查后再 `upstream install ... --apply --confirm-reviewed`。`direct` 与专项任务不安装通用框架。

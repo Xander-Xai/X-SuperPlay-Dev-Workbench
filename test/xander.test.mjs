@@ -7,12 +7,12 @@ import {join,resolve,dirname} from "node:path";
 import {fileURLToPath} from "node:url";
 
 const ROOT=resolve(dirname(fileURLToPath(import.meta.url)),"..");
-const cli=(...args)=>spawnSync(process.execPath,["tools/xeng.mjs",...args],{cwd:ROOT,encoding:"utf8"});
+const cli=(...args)=>spawnSync(process.execPath,["tools/xander.mjs",...args],{cwd:ROOT,encoding:"utf8"});
 // Built at runtime so this test file itself does not contain a secret-shaped literal.
 const secretFixture="const "+["api","key"].join("_")+" = "+JSON.stringify("abcdefghijklmnopqrstuvwx")+";\n";
 
 function withTemp(fn){
-  const dir=mkdtempSync(join(tmpdir(),"workbench-xeng-"));
+  const dir=mkdtempSync(join(tmpdir(),"workbench-xander-"));
   try{return fn(dir);}finally{rmSync(dir,{recursive:true,force:true});}
 }
 
@@ -262,7 +262,7 @@ test("audit and doctor recognize git worktrees and respect .gitignore boundaries
 }));
 
 test("parseSimpleYaml ignores prototype-pollution keys and status requires --target value",async()=>{
-  const {parseSimpleYaml}=await import("../tools/xeng.mjs");
+  const {parseSimpleYaml}=await import("../tools/xander.mjs");
   const parsed=parseSimpleYaml("__proto__:\n  polluted: true\nconstructor:\n  bad: 1\nproject:\n  tier: A\n");
   assert.equal(({}).polluted,undefined);
   assert.equal(parsed.project.tier,"A");

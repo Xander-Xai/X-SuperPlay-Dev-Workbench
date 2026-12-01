@@ -89,7 +89,7 @@ export function assemble(input = {}) {
   };
 }
 
-export function xengDryRun(plan) {
+export function xanderDryRun(plan) {
   if (!plan?.profiles?.every(x => /^[a-z][a-z-]*$/.test(x))) throw new Error("Invalid profile");
   const parts = [
     RUNTIME.cli, "init", "../" + slugify(plan.config.name),
@@ -101,8 +101,6 @@ export function xengDryRun(plan) {
   ];
   return parts.join(" ");
 }
-
-export const xanderDryRun = xengDryRun;
 
 const quote = s => (s || "尚未填写；请先完成需求发现")
   .replace(/\r\n/g, "\n").split("\n").map(line => "> " + line.replace(/\x60/g, "'")).join("\n");
@@ -136,8 +134,8 @@ export function toMarkdown(plan) {
     ...stages.map(s => "- " + String(s.index).padStart(2, "0") + " " + s.name + "（" + s.focus + "）"),
     "", "跳过阶段：" + (skipped.map(s => s.id).join(", ") || "无"), "",
     "## 工程初始化（先预览）", "",
-    "已注册全局 `xander` CLI 时在目标上级目录执行（未全局注册时可用 `node <workbench>/tools/xeng.mjs init ...`）：", "",
-    "~~~bash", xengDryRun(plan), "~~~", "",
+    "已注册全局 `xander` CLI 时在目标上级目录执行（未全局注册时可用 `node <workbench>/tools/xander.mjs init ...`）：", "",
+    "~~~bash", xanderDryRun(plan), "~~~", "",
     "仅在确认目标目录和文件差异后，手动移除 --dry-run 执行。", "",
     "## 阶段与证据门禁", ""
   ];
@@ -235,7 +233,7 @@ export function toManifest(plan) {
       });
       const installAgent = Object.hasOwn(OSS_AGENTS, config.agent) ? config.agent : null;
       return {
-        init: xengDryRun(plan),
+        init: xanderDryRun(plan),
         workflow: recommendation.workflow,
         installWorkflow: installAgent ? (upstreamInstallCommand(recommendation, installAgent, "../" + slug) || null) : null
       };

@@ -1,17 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = join(ROOT, "bin", "xander.mjs");
-const LEGACY = join(ROOT, "tools", "xeng.mjs");
+const CORE = join(ROOT, "tools", "xander.mjs");
 
 const runBin = (args, cwd = ROOT) => spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: "utf8" });
-const runLegacy = (args, cwd = ROOT) => spawnSync(process.execPath, [LEGACY, ...args], { cwd, encoding: "utf8" });
+const runCore = (args, cwd = ROOT) => spawnSync(process.execPath, [CORE, ...args], { cwd, encoding: "utf8" });
 
 function withTemp(fn, prefix = "workbench-xander-") {
   const dir = mkdtempSync(join(tmpdir(), prefix));
@@ -19,7 +19,7 @@ function withTemp(fn, prefix = "workbench-xander-") {
   finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-test("bin/xander.mjs uses LF line endings, shebang, and package.json stays private", () => {
+test("bin/xander.mjs uses LF line endings, shebang, package.json stays private, and legacy xeng entrypoints are retired", () => {
   const raw = readFileSync(BIN, "utf8");
   assert.ok(raw.startsWith("#!/usr/bin/env node\n"), "must start with node shebang + LF");
   assert.equal(raw.includes("\r\n"), false, "bin/xander.mjs must not contain CRLF");
@@ -27,12 +27,14 @@ test("bin/xander.mjs uses LF line endings, shebang, and package.json stays priva
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   assert.equal(pkg.private, true);
   assert.equal(pkg.bin.xander, "./bin/xander.mjs");
-  assert.equal(pkg.bin.xeng, "./bin/xander.mjs");
+  assert.equal(Object.hasOwn(pkg.bin, "xeng"), false);
   assert.equal(pkg.scripts.xander, "node bin/xander.mjs");
-  assert.equal(pkg.scripts.xeng, "node tools/xeng.mjs");
+  assert.equal(Object.hasOwn(pkg.scripts, "xeng"), false);
+  assert.equal(existsSync(join(ROOT, "tools", "xeng.mjs")), false);
+  assert.equal(existsSync(CORE), true);
 });
 
-test("bin/xander.mjs and tools/xeng.mjs produce identical output and exit codes", () => {
+test("bin/xander.mjs and tools/xander.mjs produce identical output and exit codes", () => {
   const cases = [
     ["--help"],
     ["version"],
@@ -47,7 +49,7 @@ test("bin/xander.mjs and tools/xeng.mjs produce identical output and exit codes"
   ];
   for (const args of cases) {
     const a = runBin(args);
-    const b = runLegacy(args);
+    const b = runCore(args);
     assert.equal(a.status, b.status, "exit status mismatch for " + args.join(" "));
     assert.equal(a.stdout, b.stdout, "stdout mismatch for " + args.join(" "));
     assert.equal(a.stderr, b.stderr, "stderr mismatch for " + args.join(" "));
@@ -93,7 +95,7 @@ test("bin/xander.mjs works from an external directory with spaces and resolves r
   assert.equal(JSON.parse(method.stdout).id, "overview");
 }));
 
-test("bin/xander.mjs and tools/xeng.mjs execute cleanly through a symlink or junction", (t) => withTemp(dir => {
+test("bin/xander.mjs and tools/xander.mjs execute cleanly through a symlink or junction", (t) => withTemp(dir => {
   const linkDir = join(dir, "linked-workbench");
   try {
     symlinkSync(ROOT, linkDir, process.platform === "win32" ? "junction" : "dir");
@@ -105,23 +107,27 @@ test("bin/xander.mjs and tools/xeng.mjs execute cleanly through a symlink or jun
   assert.equal(viaBin.status, 0, viaBin.stderr);
   assert.match(viaBin.stdout, /x-superplay-dev-workbench 0\.7\.0/);
 
-  const viaLegacy = spawnSync(process.execPath, [join(linkDir, "tools", "xeng.mjs"), "version"], { cwd: dir, encoding: "utf8" });
-  assert.equal(viaLegacy.status, 0, viaLegacy.stderr);
-  assert.equal(viaLegacy.stdout, viaBin.stdout);
+  const viaCore = spawnSync(process.execPath, [join(linkDir, "tools", "xander.mjs"), "version"], { cwd: dir, encoding: "utf8" });
+  assert.equal(viaCore.status, 0, viaCore.stderr);
+  assert.equal(viaCore.stdout, viaBin.stdout);
 }));
 
-test("frontend, exports, and handoff consistently use xander CLI with registration/fallback guidance", async () => {
+test("frontend, exports, and handoff consistently use xander CLI without legacy xeng references", async () => {
   const html = readFileSync(join(ROOT, "index.html"), "utf8");
   assert.match(html, /xander recommend/);
   assert.match(html, /npm link/);
-  assert.doesNotMatch(html, /node tools\/xeng\.mjs/);
+  assert.match(html, /tools\/xander\.mjs/);
+  assert.doesNotMatch(html, /tools\/xeng\.mjs|npm run xeng/);
 
   const appJs = readFileSync(join(ROOT, "src", "app.mjs"), "utf8");
   assert.match(appJs, /xander playbook /);
   assert.match(appJs, /xander status/);
   assert.match(appJs, /xander maturity/);
+  assert.doesNotMatch(appJs, /tools\/xeng\.mjs|xengDryRun/);
 
-  const { assemble, toManifest, toMarkdown } = await import("../src/engine.mjs");
+  const engineMod = await import("../src/engine.mjs");
+  assert.equal("xengDryRun" in engineMod, false);
+  const { assemble, toManifest, toMarkdown } = engineMod;
   const { stageHandoff } = await import("../src/handoff.mjs");
   const plan = assemble({ type: "saas", name: "Demo", description: "check cli" });
   const manifest = toManifest(plan);
@@ -129,7 +135,9 @@ test("frontend, exports, and handoff consistently use xander CLI with registrati
   assert.match(manifest.commands.installWorkflow, /^xander upstream install /);
   const md = toMarkdown(plan);
   assert.match(md, /~~~bash\nxander init /);
+  assert.doesNotMatch(md, /tools\/xeng\.mjs/);
   const handoff = stageHandoff(plan, "specification");
   assert.match(handoff, /xander status --target <dir>/);
+  assert.doesNotMatch(handoff, /tools\/xeng\.mjs/);
 });
 

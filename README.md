@@ -52,7 +52,7 @@ xander status --target .
 - **更新**：在 Workbench 仓库目录执行 `git pull && npm run verify`；因 `npm link` 直接指向本地仓库，代码更新即时生效。
 - **卸载**：执行 `npm unlink -g x-superplay-dev-workbench`。
 - **多环境说明**：Windows（PowerShell / CMD）与 WSL2（Linux）属于独立运行环境，需在各自环境中分别执行一次 `npm link`；若系统中已存在同名 `xander` 命令，请勿强制覆盖，使用下方备用入口。
-- **尚未注册时的备用入口**：任意目录运行 `node <workbench>/tools/xeng.mjs <command>`，或在 Workbench 仓库内运行 `npm run xander -- <command>` / `npm run xeng -- <command>`。原全局兼容别名 `xeng` 也一并保留。
+- **尚未注册时的备用入口**：任意目录运行 `node <workbench>/tools/xander.mjs <command>`，或在 Workbench 仓库内运行 `npm run xander -- <command>`。旧命令 `xeng`、`npm run xeng` 与 `tools/xeng.mjs` 已于 v0.7.0 彻底退役，不再保留兼容入口。
 
 ## 核心能力
 
@@ -89,7 +89,7 @@ Domain Catalog:   src/catalog.mjs (11 stages, 13 tasks, 17 profiles, capability 
                        └── src/playbooks.mjs · src/git-workflow.mjs · src/delivery.mjs · src/collaboration.mjs
 Shared App:       src/routing.mjs ──► src/engine.mjs ──► src/handoff.mjs (+ src/oss-first.mjs)
 Evidence:         src/evidence.mjs · src/evidence-identity.mjs · src/baseline.mjs · src/maturity.mjs
-Presentation/CLI: index.html + styles.css + src/app.mjs  |  bin/xander.mjs + tools/xeng.mjs + tools/oss-install.mjs + tools/project-probe.mjs
+Presentation/CLI: index.html + styles.css + src/app.mjs  |  bin/xander.mjs + tools/xander.mjs + tools/oss-install.mjs + tools/project-probe.mjs
 Quality/Pages:    tools/check.mjs · tools/dependency-scan.mjs · tools/security-gate.mjs · tools/build-site.mjs
 ```
 
@@ -133,7 +133,7 @@ npm run probe -- --target ../your-project --type saas --output project-baseline.
 ## 当前能力与验证边界
 
 - **本地与 CI 验证**：以当前分支 `npm run verify`、`npm run build` 及 [GitHub Actions (Workbench checks)](.github/workflows/ci.yml) 与 [Pages 发布工作流](.github/workflows/pages.yml) 的实际运行结果为准。
-- **已退役机制**：本地 `tools/skill-kit.mjs`、内置 `skills/`、`src/workspace.mjs`、`src/starter.mjs`、`src/orchestration.mjs` 与 `xeng assemble` / `agent-check` / `orchestrator` 已于 2026-11-30～2026-12-01 退役；`SKILLS` 仅作只读能力映射。
+- **已退役机制**：本地 `tools/skill-kit.mjs`、内置 `skills/`、`src/workspace.mjs`、`src/starter.mjs`、`src/orchestration.mjs` 与 `xeng assemble` / `agent-check` / `orchestrator` 已于 2026-11-30～2026-12-01 退役；旧 CLI 入口 `xeng`、`tools/xeng.mjs`、`npm run xeng` 与 `xengDryRun` 亦于 2026-12-02（v0.7.0）彻底退役，由 `xander`（`bin/xander.mjs` + `tools/xander.mjs`）作为唯一正式入口；`SKILLS` 仅作只读能力映射。
 - **未验证边界**：本仓 CI 通过与 Pages 部署只证明静态站点构建与离线 CLI 测试通过，**不代表**上游原生调用（`NATIVE_INVOCATION` / `WORKFLOW_VERIFIED`）、真实 SaaS 租户隔离、微信小程序真机审核或外部用户验收已通过。详情见 [AGENT_SKILL_LOAD.md](docs/AGENT_SKILL_LOAD.md)。
 
 ## 贡献、安全与许可

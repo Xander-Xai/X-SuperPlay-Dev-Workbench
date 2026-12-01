@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { main } from "../tools/xeng.mjs";
+import { main } from "../tools/xander.mjs";
 
 try {
   process.exitCode = main(process.argv.slice(2));

@@ -2,7 +2,7 @@ import {
   TYPES, STACKS, AGENTS, ADDONS, STAGES, TASKS, TASK_IDS, PROFILES, TIERS, SKILLS,
   EVIDENCE_STATES, EVIDENCE_LAYERS, RUNTIME, ROUTE_SOPS
 } from "./catalog.mjs";
-import { assemble, xengDryRun, toMarkdown, toManifest, clampStageIndex } from "./engine.mjs";
+import { assemble, xanderDryRun, toMarkdown, toManifest, clampStageIndex } from "./engine.mjs";
 import { normalizeBaseline } from "./baseline.mjs";
 import { stageHandoff } from "./handoff.mjs";
 import { requiredEvidenceByStage } from "./routing.mjs";
@@ -430,7 +430,7 @@ function renderOss() {
 }
 
 function renderOutput(p) {
-  one("#init-command").textContent = xengDryRun(p);
+  one("#init-command").textContent = xanderDryRun(p);
   one("#export-state").textContent = generatedAt
     ? "当前页面展示最新装配预览；上次生成：" + generatedAt
     : "尚未导出。所有结果默认为 NOT_RUN。";
@@ -611,7 +611,7 @@ function renderWorkflow() {
       ["Level", "名称", "可审计含义", "Tier 目标"],
       MATURITY_LEVELS.map(l => [l.id, l.name, l.meaning, Object.entries(MATURITY_TARGET).filter(([, v]) => v === l.id).map(([k]) => k).join(", ") || "—"])
     ));
-    body.append(newElement("p", "install-disclaimer", "运行：xander maturity <path> [--json]（未全局注册可用 node <workbench>/tools/xeng.mjs maturity <path> [--json]）。等级按连续达成计算；missing_controls 才是可执行输出。"));
+    body.append(newElement("p", "install-disclaimer", "运行：xander maturity <path> [--json]（未全局注册可用 node <workbench>/tools/xander.mjs maturity <path> [--json]）。等级按连续达成计算；missing_controls 才是可执行输出。"));
   } else if (activeWorkflowTab === "collaboration") {
     body.append(newElement("p", "muted", "外部多 Agent 编排注册表已退役；它没有真实 Provider 执行，保留只会和上游工作流混淆。这里只保留协作模式与人工 Gate。"));
     body.append(newElement("h3", "", "协作模式与人工 Gate"));
