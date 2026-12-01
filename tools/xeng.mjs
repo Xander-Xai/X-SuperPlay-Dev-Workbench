@@ -57,6 +57,8 @@ function parseScalar(raw) {
   return s;
 }
 
+const UNSAFE_YAML_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 export function parseSimpleYaml(text) {
   const root = {};
   const stack = [{ indent: -1, node: root }];
@@ -82,7 +84,9 @@ export function parseSimpleYaml(text) {
       if (!target) { i++; continue; }
       if (content.includes(":") && !content.startsWith('"') && !content.startsWith("'")) {
         const idx = content.indexOf(":");
-        const obj = { [content.slice(0, idx).trim()]: parseScalar(content.slice(idx + 1)) };
+        const itemKey = content.slice(0, idx).trim();
+        const obj = {};
+        if (!UNSAFE_YAML_KEYS.has(itemKey)) obj[itemKey] = parseScalar(content.slice(idx + 1));
         target.push(obj);
         stack.push({ indent, node: obj });
       } else {
@@ -95,6 +99,7 @@ export function parseSimpleYaml(text) {
     const m = line.match(/^([^:]+):\s*(.*)$/);
     if (!m) { i++; continue; }
     const key = m[1].trim();
+    if (UNSAFE_YAML_KEYS.has(key)) { i++; continue; }
     const value = m[2];
     if (value === "" || value === "|" || value === ">") {
       const n = nextMeaningful(i + 1);
@@ -1056,6 +1061,12 @@ function cmdRoutePack(argv) {
 
 // ---------------------------------------------------------------- assemble
 
+// Windows drive letters are case-insensitive but path.resolve preserves the
+// case it is given, so `d:\repo` and `D:\repo` compare unequal without this.
+const samePath = (a, b) => process.platform === "win32"
+  ? a.replace(/^([a-z]):/, (_, drive) => drive.toUpperCase() + ":") === b.replace(/^([a-z]):/, (_, drive) => drive.toUpperCase() + ":")
+  : a === b;
+
 function targetRepoState(target) {
   const git = (args) => spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
   const top = git(["rev-parse", "--show-toplevel"]);
@@ -1064,7 +1075,7 @@ function targetRepoState(target) {
   const status = git(["status", "--porcelain"]);
   return {
     gitRoot: resolve(top.stdout.trim()),
-    isGitRoot: resolve(top.stdout.trim()) === resolve(target),
+    isGitRoot: samePath(resolve(top.stdout.trim()), resolve(target)),
     headSha: head.status === 0 ? head.stdout.trim() : "UNKNOWN",
     dirty: status.status === 0 ? status.stdout.trim().length > 0 : null
   };
@@ -1228,7 +1239,11 @@ function cmdStatus(argv) {
   let target = ".";
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--json") continue;
-    if (argv[i] === "--target") { target = argv[++i]; continue; }
+    if (argv[i] === "--target") {
+      if (!argv[i + 1] || argv[i + 1].startsWith("--")) throw new Error("Missing value for --target");
+      target = argv[++i];
+      continue;
+    }
     throw new Error("Unknown option: " + argv[i]);
   }
   const root = resolve(target);

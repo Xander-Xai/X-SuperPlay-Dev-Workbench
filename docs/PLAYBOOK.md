@@ -6,6 +6,12 @@
 
 确定用户是谁、解决什么问题、业务/安全底线、现状、哪些条件仍未知。需求来自 JD 或面经时必须标记“工程场景假设”，不能当作已签客户。新项目和现有项目分别处理；已有代码先运行只读 baseline（`npm run probe`）。
 
+## 跨会话恢复与单切片纪律
+
+1. **先恢复方向（只读）**：核对目标仓 `AGENTS.md` / `CLAUDE.md`、已批准 Spec/AC、现有 Git（`HEAD` / dirty / 开放 PR）与 `node tools/xeng.mjs status --target <dir>`（读取 AI Hero `.scratch/` 或 Spec Kit `specs/`），不另建第二套任务数据库。
+2. **明确版本边界**：确认本期最小闭环、Non-goals 与停止条件；新发现的非阻塞想法记入 Backlog，不在当前切片顺手改整套架构。
+3. **一次只推一张卡**：依赖未满足或权限不明时停在 `BLOCKED`，每假设最多两次无新证据修复即停止并汇报。
+
 ## 01 选择路线、任务与 Profile
 
 在 Workbench 启动器中选择：

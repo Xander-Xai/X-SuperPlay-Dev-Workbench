@@ -4,8 +4,17 @@ import {readFile,stat,readdir} from "node:fs/promises";
 import {dirname,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import {build,FILES} from "../tools/build-site.mjs";
+import {safeServePath} from "../tools/serve.mjs";
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const BUILD_SHA="b".repeat(40);
+test("dev server blocks backslash, encoded traversal and dotfile paths",()=>{
+  assert.ok(safeServePath("/")?.endsWith("index.html"));
+  assert.equal(safeServePath("/tools%5Cxeng.mjs"),null);
+  assert.equal(safeServePath("/test%5Cbuild.test.mjs"),null);
+  assert.equal(safeServePath("/.git%5Cconfig"),null);
+  assert.equal(safeServePath("/%2e%2e/package.json"),null);
+  assert.equal(safeServePath("/..%5Cpackage.json"),null);
+});
 test("Pages artifact only has allowlisted browser files",async()=>{
   process.env.GITHUB_SHA=BUILD_SHA;
   await build();

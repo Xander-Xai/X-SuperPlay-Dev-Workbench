@@ -51,6 +51,8 @@ export const AGENTS = Object.freeze({
   })
 });
 
+export const OSS_AGENT_IDS = Object.freeze(Object.keys(AGENTS));
+
 // Named by mattpocock/skills README at the pinned commit. The install itself
 // uses --skill * so the official non-plugin install is the whole repo.
 export const AI_HERO_WORKFLOW_SKILLS = Object.freeze([
@@ -264,9 +266,10 @@ function reasonFor(workflow, task, input) {
 // Serialize the exact selection the site showed into one install command.
 // Carrying task + scope + risk + the resolved workflow means recommend, plan
 // and install re-derive the same workflow instead of guessing from --task alone.
-export function upstreamInstallCommand(recommendation, agent = "claude-code") {
+export function upstreamInstallCommand(recommendation, agent = "claude-code", target = "<dir>") {
   if (!recommendation || recommendation.status !== "CANDIDATE") return "";
   if (recommendation.workflow === "direct" || recommendation.workflow === "specialist") return "";
+  if (!Object.hasOwn(AGENTS, agent)) return "";
   const context = recommendation.context ?? {};
   const parts = ["node", "tools/xeng.mjs", "upstream", "install"];
   if (recommendation.task) parts.push("--task", recommendation.task);
@@ -274,7 +277,7 @@ export function upstreamInstallCommand(recommendation, agent = "claude-code") {
   if (context.risk) parts.push("--risk", context.risk);
   if (context.language) parts.push("--language", context.language);
   parts.push("--workflow", recommendation.workflow);
-  parts.push("--target", "<dir>", "--agent", agent, "--apply", "--confirm-reviewed");
+  parts.push("--target", target, "--agent", agent, "--apply", "--confirm-reviewed");
   return parts.join(" ");
 }
 

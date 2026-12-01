@@ -10,6 +10,8 @@ import { validateGitWorkflow } from "./git-workflow.mjs";
 import { validateDelivery } from "./delivery.mjs";
 import { validateCollaboration } from "./collaboration.mjs";
 import { validateRoutePacks } from "./route-packs.mjs";
+import { validateBrownfield } from "./brownfield.mjs";
+import { recommend, upstreamInstallCommand, AGENTS as OSS_AGENTS } from "./oss-first.mjs";
 
 const hasId = (arr, id) => arr.some(x => x.id === id);
 const clean = (value, max) => String(value ?? "").replace(/\0/g, "").trim().slice(0, max);
@@ -46,6 +48,9 @@ export function normalizeConfig(config = {}) {
     name: clean(config.name, 100) || "我的新项目",
     description: clean(config.description, 2000)
   };
+  if (["small", "feature", "large"].includes(config.scope)) normalized.scope = config.scope;
+  if (["low", "medium", "high"].includes(config.risk)) normalized.risk = config.risk;
+  if (typeof config.language === "string" && config.language.trim()) normalized.language = clean(config.language, 30);
   if (config.baseline) {
     const baseline = normalizeBaseline(config.baseline);
     if (baseline.projectType !== normalized.type) throw new Error("Baseline project type does not match selected route");
@@ -218,10 +223,21 @@ export function toManifest(plan) {
       requiredEvidence: plan.evidence
     },
     skills: plan.skills.map(x => ({ id: x.id, status: x.status })),
-    commands: {
-      init: xengDryRun(plan),
-      installWorkflow: "node tools/xeng.mjs upstream install --task " + task.id + " --target ../" + slug + " --agent " + config.agent + " --apply --confirm-reviewed"
-    }
+    commands: (() => {
+      const recommendation = recommend({
+        task: task.id,
+        mode: config.mode,
+        scope: config.scope,
+        risk: config.risk,
+        language: config.language
+      });
+      const installAgent = Object.hasOwn(OSS_AGENTS, config.agent) ? config.agent : null;
+      return {
+        init: xengDryRun(plan),
+        workflow: recommendation.workflow,
+        installWorkflow: installAgent ? (upstreamInstallCommand(recommendation, installAgent, "../" + slug) || null) : null
+      };
+    })()
   };
 }
 
@@ -292,6 +308,7 @@ export function validateCatalog() {
   errors.push(...validateDelivery());
   errors.push(...validateCollaboration());
   errors.push(...validateRoutePacks());
+  errors.push(...validateBrownfield());
   return errors;
 }
 

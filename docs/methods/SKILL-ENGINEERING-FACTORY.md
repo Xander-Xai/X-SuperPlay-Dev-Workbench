@@ -1,6 +1,6 @@
 # Skill Engineering Factory：Skills 底层、生成、评测与晋级
 
-> **方法文档 / 非已实现的自动 Skill 生成器**。这份规范明确“写一个 `SKILL.md`”与“建成可复用、可信的 Coding Skill”之间的区别，提供 Code Expert Skill 示例及可执行验收思路。参考 [Matt Pocock Skills 固定来源](UPSTREAM-SOURCES.md)，**不复制**第三方 Skill 正文；本仓库已有的 14 个 `CANDIDATE` Skills 由 `src/catalog.mjs` 管理，`tools/skill-kit.mjs` 负责受控安装，而不是本文件自动注册新 Skill。
+> **方法文档 / 非已实现的自动 Skill 生成器**。这份规范明确“写一个 `SKILL.md`”与“建成可复用、可信的 Coding Skill”之间的区别，提供 Code Expert Skill 示例及可执行验收思路。参考 [Matt Pocock Skills 固定来源](UPSTREAM-SOURCES.md)，**不复制**第三方 Skill 正文；本仓 `src/catalog.mjs` 的 `SKILLS` 现为只读能力映射（`TAXONOMY`），旧内置 `skills/` 与 `tools/skill-kit.mjs` 已于 2026-12-01 退役，实际安装由 `xeng upstream` 调用固定版本的官方上游安装器完成。
 
 ## 1. Skill / Prompt / Agent / Harness 的层级
 

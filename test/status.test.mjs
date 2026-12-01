@@ -66,3 +66,21 @@ test("status reports a clean git worktree as clean and a changed one as dirty", 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("status treats a Windows drive-letter case difference as the same repository", { skip: process.platform !== "win32" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-status-case-"));
+  try {
+    const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    assert.equal(git("init", "-q").status, 0);
+    git("config", "user.email", "test@example.invalid");
+    git("config", "user.name", "Test");
+    writeFileSync(join(dir, "README.md"), "# x\n");
+    git("add", "README.md");
+    assert.equal(git("commit", "-qm", "init").status, 0);
+    const lowerDrive = dir.replace(/^([A-Za-z]):/, (_, d) => d.toLowerCase() + ":");
+    const out = JSON.parse(spawnSync(process.execPath, ["tools/xeng.mjs", "status", "--target", lowerDrive, "--json"], { cwd: ROOT, encoding: "utf8" }).stdout);
+    assert.equal(out.git.isGitRoot, true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

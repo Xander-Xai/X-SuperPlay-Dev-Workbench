@@ -233,11 +233,6 @@ export function routeForTask(taskId) {
   return task;
 }
 
-export function routeSopFor(type) {
-  if (!Object.hasOwn(ROUTE_SOPS, type)) throw new Error("Unknown route SOP: " + type);
-  return ROUTE_SOPS[type];
-}
-
 export function composeRoute(input = {}) {
   const type = Object.hasOwn(TYPES, input.type) ? input.type : "mini-program";
   const tierId = Object.hasOwn(TIERS, input.tier) ? input.tier : "B";
