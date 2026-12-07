@@ -210,25 +210,32 @@
 | W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | DONE_WRITER（同一契约渲染） |
 | W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | REVIEW_PASS（第五轮严格放置 PASS + `--issues` 增量 PASS；verify 249） |
 | W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PARTIAL_BLOCKED（Spec Kit FILES_VERIFIED；原生调用被宿主策略拒绝；WSL 无 Linux Node；跨会话恢复 PASS_WITH_CAVEATS） |
-| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | PASS_WITH_CAVEATS（14/14；跨进程锁经独立复审；AC05 浏览器点击 NOT_RUN） |
+| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | PASS_WITH_CAVEATS（14/14；跨进程锁经独立复审；试点 PAC05 浏览器点击原 NOT_RUN，2026-12-08 复验 PASS，见 §9.13） |
 | W11 | 文档收口、最终对账与交付 | 全部 | AC01–AC12 | DONE_WRITER（本记录 §9.10 对账；PR #59 更新；未合并/未发布） |
 
 新缺陷处置：与既有任务相关的关联原 ID；真正新增的必要问题追加稳定 ID；与本轮无关的优化登记现有 Backlog；涉及范围/验收变化的提变更申请等待 Owner。
 
 ### 9.5 当前候选、证据索引与恢复点
 
+> 编号约定（2026-12-08 起，纠正混淆）：本轮整改项为 P01–P10（全局）；试点内部验收为 **PAC01–PAC05**（对应试点 `GOVERNANCE_LEDGER.md` 原来的 AC01–AC05），试点任务为 **PT01–PT04**；全局验收仍为 **AC01–AC12**。下文不再用裸 “AC05” 指代试点。
+
 - **工作分支**：`feat/agent-consumable-workbench`，base `b2dd61f405712d764e83003a22f50470f952e3f9`（PR #58 head），stacked PR #59（base `docs/evidence-driven-delivery-20261207`），未经 Owner 批准不合并。
-- **候选 SHA**：代码候选 `767b0f0f600e948b35b802305aa96713cc7f4cc8`（第五轮严格放置 PASS + `--issues` 增量终轮 PASS）；最终文档 HEAD 以本分支最新提交与 PR #59 check 为准。旧候选与旧 CI 不继承。
-- **证据索引**：本记录 + PR #59 checks + 隔离试点目录中的测试/回执文件 + 仓库外环境证据目录；原始日志不进本记录。
-- **当前阻塞**：无。W00–W11 已完成或如实标注；仅剩 Owner 决定是否合并 PR #59。
-- **未解决风险**：宿主真实原生工作流调用被宿主策略拒绝（`NOT_RUN/BLOCKED`）；WSL 无 Linux Node；试点 AC05 浏览器内点击仍 `NOT_RUN`；试点持锁进程崩溃需人工清理锁文件；`assume-unchanged`/`skip-worktree` 与 Git 忽略规则可隐藏改动，契约是指导而非强制。
-- **下一项获授权任务**：无实现任务；等待 Owner 对 PR #59 的合并决定（代理不合并、不发布、不部署）。
+- **候选 SHA**：本轮整改代码候选 `4f7d2be1b6c42c2d8703c0a81722f9b3fbecf37d`，PR #59 真实 CI `verify` SUCCESS（run 47876150459）。其前一轮 `cde927fb629cd0f8225675ceb775020663c4ccf9`（run 47869526722）被独立复审 `REJECT`（ai-hero 可执行计数、双 footprint 显式选择），已在 `4f7d2be` 修复并重审。历史候选 `767b0f0f600e948b35b802305aa96713cc7f4cc8` 及其 CI 不继承到本轮；最终文档 HEAD 以本分支最新提交与 PR #59 check 为准。
+- **证据索引**：本记录 + §9.13 + PR #59 checks + 隔离试点目录中的测试/回执文件 + 仓库外环境证据目录（`2026-12-07-workbench-pilot-evidence`）+ 浏览器复验截图（`2026-12-07-p01-p10-repro/p07-shots`）；原始日志不进本记录。
+- **当前阻塞**：**存在真实外部阻塞，不是“无”**（2026-12-08 纠正）。全局 **AC05** 真实原生调用仍未完成：嵌套 `/speckit-specify` 在 180s 内未产出且无原生工件（宿主/模型路由下未完成），WSL 服务当前不可用（`0x8007274c`）且无 Linux Node；W09 保持 `PARTIAL_BLOCKED`，AC05 保持 `NOT_RUN/BLOCKED`。试点 **PAC05** 浏览器主路径已复验 `PASS`（§9.13）。
+- **未解决风险**：全局 AC05 宿主原生调用未完成；WSL 不可用；试点持锁进程崩溃需人工清理锁文件（非阻塞 caveat）；`assume-unchanged`/`skip-worktree` 与 Git 忽略规则可隐藏改动，契约是指导而非强制。
+- **下一项获授权任务**：无新的实现任务；剩余为 AC05 外部阻塞（需可用宿主）与 Owner 对 PR #59 的合并决定（代理不合并、不发布、不部署）。
 - **当前待办**：
+  - [x] P01–P10 定点整改与回归 A–F（§9.13）。
+  - [x] 试点 PAC05 浏览器主路径真实复验（§9.13）。
+  - [x] 无先前上下文会话的恢复复验（§9.13 P08）。
+  - [x] P09 独立复审候选 `4f7d2be`（首轮 `cde927f` REJECT 后修复；结论见 §9.13）。
+  - [ ] AC05 真实原生调用：宿主/WSL 可用后补做；当前如实保留 `BLOCKED`。
+  - [ ] 最终回执与 Owner 合并决定。
   - [x] 回收 Workbench 第五轮独立复审结论：`PASS`。
   - [x] 完成 R01–R08 / AC01–AC12 / W00–W11 最终对账（§9.10）。
   - [x] 更新 PR #59 描述中的候选、CI、审查与试点状态（未合并）。
   - [x] 关闭漂移审计发现的 R06 远程 Issue Tracker 缺口（`--issues`，增量终轮 PASS）。
-  - [ ] 输出最终回执（本轮回复给出；交接给 Owner 决定合并）。
   - [x] 首轮至终轮审查缺陷修复与复审。
   - [x] 试点跨进程锁、取整、截图、证据外置与复审（PASS_WITH_CAVEATS）。
 - **最终停止条件**：AC01–AC12 逐项有证据或如实标注 NOT_RUN/BLOCKED；W00–W11 状态与证据一致；本轮候选真实 CI 通过；独立审查结论记录；达到后停止，不开启新的无限研究或全仓治理。
@@ -262,7 +269,7 @@
 - **W07 人读视图**：`renderAgentContractText` 从同一契约对象渲染；Web 未修改、未导入任何目标证据。
 - **W08 测试与审查**：`npm run verify` 本地 249 passed / 0 failed；`npm run build` 通过。四轮独立审查均 REJECT；第四轮后取消“证据路径豁免”，改为“证据必须在目标外或 Git 忽略路径”，第五轮独立审查 `PASS`。`--issues` 增量首轮发现“缺失导出被静默忽略”，已改为 fail closed（缺失/目录/不可读/重复 ID/超限均退出 2），增量终轮复审 `PASS`。残余非阻塞边界：`assume-unchanged`/`skip-worktree` 可让 `status` 看不到修改，契约是指导而非强制。W08 记为 `REVIEW_PASS`。
 - **W09 真实宿主**：Windows 11 上 Node v24.16.0、Claude Code 2.1.296、uvx 0.13.6 可用；在隔离试点中以 pinned 官方安装器真实安装 Spec Kit 1.4.5（`FILES_VERIFIED`，receipt `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot\.x-superplay\upstream-receipts\2026-12-07T08-33-41-695Z.json`），安装器明确 `AGENT_LOADED: NOT_RUN`、原生工作流未由安装器调用。随后尝试以 `claude -p "/speckit-specify ..."` 在真实 Claude Code 宿主中原生调用，被宿主 auto-mode 权限分类器拒绝；按规则不绕过，`NATIVE_INVOKED` 与 `WORKFLOW_VERIFIED` 保持 `NOT_RUN/BLOCKED`。WSL 仅能访问 `/mnt/c` 的 Windows Node，没有 Linux 原生 Node ≥20，WSL 宿主保持 `NOT_RUN`（与此前 README 记录一致）。
-- **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。最终候选 `da92691`，`node --test` 14/14 通过；证据 `evidence/test-output.txt` 随代码提交，环境证据报告在仓库外（sourceCommit `da92691`、`stale=false`、工作树干净），避免“提交证据即移动 HEAD”的自我过期。首轮试点独立审查 REJECT（跨进程并发声明不成立、桌面截图早于文案修复、金额取整）；已改为跨进程独占锁 + 唯一临时文件 + expected-status CAS，新增真实双进程竞争测试，修正取整与截图并重跑证据。复审结论 `PASS_WITH_CAVEATS`：AC01–AC04 通过（60 单双进程竞争 3 轮均无双重成功、输家 409；HTTP 双进程 40/40 一 200 一 409），AC05 浏览器内点击如实 `NOT_RUN`；非阻塞 caveat 为持有锁的进程崩溃后需人工清理锁文件。
+- **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。最终候选 `da92691`，`node --test` 14/14 通过；证据 `evidence/test-output.txt` 随代码提交，环境证据报告在仓库外（sourceCommit `da92691`、`stale=false`、工作树干净），避免“提交证据即移动 HEAD”的自我过期。首轮试点独立审查 REJECT（跨进程并发声明不成立、桌面截图早于文案修复、金额取整）；已改为跨进程独占锁 + 唯一临时文件 + expected-status CAS，新增真实双进程竞争测试，修正取整与截图并重跑证据。复审结论 `PASS_WITH_CAVEATS`：试点 PAC01–PAC04 通过（60 单双进程竞争 3 轮均无双重成功、输家 409；HTTP 双进程 40/40 一 200 一 409），试点 PAC05 浏览器内点击当时如实 `NOT_RUN`（2026-12-08 复验 PASS，见 §9.13）；非阻塞 caveat 为持有锁的进程崩溃后需人工清理锁文件。2026-12-08 试点 HEAD 推进到 `d54f397`（仅治理总账与证据文件更新，代码仍等同 `da92691`），环境证据报告已重绑到 `d54f397`（`stale=false`、工作树干净）。
 
 工程记录只保留上述索引与结论；原始测试输出、安装回执与试点证据留在试点目录与 PR checks，不复制进本记录。
 
@@ -271,7 +278,7 @@
 - **AC09 实测**：派发一个无先前上下文的新 Agent 会话，仅给出一句“恢复当前项目、读取治理总账、从下一获授权任务继续”的短指令与 Workbench 路径。该会话自行读取 `docs/AGENT_ENTRY.md`、总账、证据与源码，运行只读 `plan` / `status` / 试点 `node --test`，正确恢复：原目标与非目标、工作流与真实安装状态、P01–P04 状态、证据身份与过期判断、授权/人类 Gate/停止条件、下一项（独立审查）。未使用完整长提示词，未重建任务体系。结论：`PASS_WITH_CAVEATS`（同一宿主进程内的新上下文会话，不是新 CLI 进程；`claude -p` 嵌套进程被宿主策略拒绝）。
 - **该会话发现的真实缺口及修正**（均属试点，未降低任何 AC）：
   1. 请求头身份可伪造 → 改为 `/login` 签发服务端 HMAC 演示令牌，业务请求只接受 Bearer；伪造 `x-user`/`x-role` 返回 401；测试覆盖。
-  2. 页面交互未被自动化证明 → 总账明确 `AC05 浏览器交互 NOT_RUN`，HTTP 只证明页面可服务；不把 200 当浏览器主路径通过。
+  2. 页面交互未被自动化证明 → 试点总账当时明确 `PAC05 浏览器交互 NOT_RUN`，HTTP 只证明页面可服务；不把 200 当浏览器主路径通过。2026-12-08 已用系统 Edge 无头 CDP 真实驱动复验 PASS（见 §9.13）。
   3. 总账引用了不存在的 `evidence/http-smoke.txt` → 改为实际证据文件。
   4. 证据身份与提交 SHA 的循环问题 → 证据报告在代码候选 HEAD 上重新运行并在 `identities[].sourceCommit` 记录该 SHA；契约从身份链与当前 HEAD 计算 `stale`。最终证据报告移到仓库外的环境证据目录，工作树保持干净，避免“提交证据即移动 HEAD”使自身过期；契约与总账均标注该边界。
 - 试点当前：HEAD `da9269175830a5a2b9ba5b8b59fb8a604e7bae5e`，`node --test` 14/14；环境证据报告 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot-evidence\evidence-report.json` 的 `sourceCommit` 与 HEAD 一致、`stale=false`、工作树干净；试点复审 `PASS_WITH_CAVEATS`。
@@ -313,7 +320,7 @@
 - **试点第一轮结论**：`REJECT`（跨进程并发声明不成立：两个 OS 进程可同时成功，失败方得到 500；桌面截图早于文案修复；`0.001` 取整为 0）。
 - **试点修复**：文件仓库改为跨进程独占锁 + 唯一临时文件 + 原子替换重试；`update` 在锁内重读文件并校验 expected status；新增两个独立 OS 进程竞争 10 单的测试（连续 10 轮通过，每单一个赢家、输家 `ALREADY_DECIDED`）；金额先取整再校验；重新生成桌面与 390px 截图；证据报告移到仓库外并以最终 HEAD 绑定。
 - **验证**：Workbench 契约测试 42 项（27 纯 + 15 CLI）全部通过；`npm run verify` 246 passed / 0 failed；`npm run build` 通过。试点 `node --test` 14/14，工作树干净；以 `plan --target <pilot> --type saas --task bug --scope small --risk low --requirement approved --requirement-ref PILOT-AC01-AC05 --evidence <外部报告>` 导入得到 `stale=false`，当前阶段 `review`、决策 `NEEDS_EVIDENCE(REVIEW_EVIDENCE_MISSING)`；其他路线（如 feature/spec-kit）会落在不同阶段，属预期。
-- **复审状态**：Workbench 第四轮已回收 `REJECT`（见 9.9.3）；试点第二轮 `PASS_WITH_CAVEATS`（最终候选 `da92691`，AC05 浏览器点击 NOT_RUN，stale-lock 非阻塞 caveat）。W10 记为 `PASS_WITH_CAVEATS`。
+- **复审状态**：Workbench 第四轮已回收 `REJECT`（见 9.9.3）；试点第二轮 `PASS_WITH_CAVEATS`（最终代码候选 `da92691`，试点 PAC05 浏览器点击当时 `NOT_RUN`，stale-lock 非阻塞 caveat；2026-12-08 复验 PASS，见 §9.13）。W10 记为 `PASS_WITH_CAVEATS`。
 
 ### 9.9.2 第三轮独立审查与修复（AC08，2026-12-07）
 
@@ -329,7 +336,7 @@
 - **验证**：新增 CLI 负例覆盖重命名误放行、嵌套未跟踪证据、纯空白总账；契约测试 42 项全部通过；`npm run verify` 246 passed / 0 failed；`npm run build` 通过。
 - **复审状态**：第四轮已回收 `REJECT`（见 9.9.3）。
 - **保留边界**：`.git/info/exclude` 按 Git 语义忽略的文件仍不可见（契约是指导而非强制）；`IN_PROGRESS` 观察不阻断（与文档声明一致）。
-- **仍为 NOT_RUN/BLOCKED**：真实宿主原生工作流调用、WSL Linux 宿主、试点浏览器内点击主路径。
+- **仍为 NOT_RUN/BLOCKED**：全局 AC05 真实宿主原生工作流调用、WSL Linux 宿主；试点 PAC05 浏览器内点击已在 2026-12-08 复验 PASS（见 §9.13）。
 
 ### 9.9.3 第四轮审查与策略调整：取消证据路径豁免（AC08，2026-12-07）
 
@@ -369,7 +376,7 @@
 | AC08 独立审查 | PASS | 五轮新上下文 Reviewer；终轮 PASS；发现均有复现与修复记录 |
 | AC09 跨会话恢复 | PASS_WITH_CAVEATS | 短指令恢复原目标/任务/证据/授权；`claude -p` 新进程受限 |
 | AC10 Owner 可查看真实进度 | PASS | CLI `plan --json` 与文本同源；原生状态不被覆盖 |
-| AC11 真实新项目试点 | PASS_WITH_CAVEATS | 订单审批纵切片 14/14；双进程竞争无双重成功；AC05 浏览器点击 `NOT_RUN`；未部署/UAT |
+| AC11 真实新项目试点 | PASS_WITH_CAVEATS | 订单审批纵切片 14/14；双进程竞争无双重成功；试点 PAC05 浏览器点击当时 `NOT_RUN`，2026-12-08 真实浏览器复验 PASS；全局 AC05 原生调用仍 BLOCKED；未部署/UAT |
 | AC12 架构约束与减法 | PASS | 无第二生命周期/任务状态机/Runtime/新依赖；11/13/17/4 未变；浏览器包未变 |
 
 | 任务 | 状态 |
@@ -377,10 +384,10 @@
 | W00–W07 | DONE_WRITER |
 | W08 测试与独立审查 | REVIEW_PASS（第五轮 + `--issues` 增量终轮） |
 | W09 真实宿主 | PARTIAL_BLOCKED（安装完成；原生调用被拒；WSL 无 Linux Node） |
-| W10 试点 | PASS_WITH_CAVEATS（14/14；复审 PASS_WITH_CAVEATS；AC05 点击 NOT_RUN） |
+| W10 试点 | PASS_WITH_CAVEATS（14/14；复审 PASS_WITH_CAVEATS；试点 PAC05 点击原 NOT_RUN，2026-12-08 复验 PASS，见 §9.13） |
 | W11 文档与交付 | DONE_WRITER（本节与 PR 更新；未合并/未发布/未部署） |
 
-**停止状态**：达到批准目标后停止。`NOT_RUN/BLOCKED` 项：宿主原生调用、WSL 宿主、试点浏览器内点击；不以 CI 或文件安装替代真实回执。仅剩 Owner 决定 PR 合并。
+**停止状态**：达到批准目标后停止。`NOT_RUN/BLOCKED` 项：全局 AC05 宿主原生调用、WSL 宿主；试点 PAC05 浏览器点击已在 2026-12-08 复验 PASS（见 §9.13）。不以 CI 或文件安装替代真实回执。剩余为 AC05 外部阻塞与 Owner 决定 PR 合并。
 
 ### 9.11 独立覆盖与漂移审计（2026-12-07）
 
@@ -401,3 +408,69 @@
 - **修复**：导出先 `stat` 再读取，缺失/目录/不可读/超过 2 MiB 一律退出 2；重复 ID 报错；id/title 必须是 string/number 并截断 200，`blockedBy` 必须是 string/number 数组并截断 100；文档补充目标相对路径、关闭状态精确匹配、未知阻塞视为未满足、导入证据时导出也应放目标外或忽略路径。
 - **终轮**：`PASS`。缺失/目录/重复 ID/超限/非法字段均 fail closed；有效导出仍正确产生 `BLOCKED_DEPENDENCY`；无网络/写/凭证行为；无第二生命周期；浏览器包与依赖未变。
 - **保留非阻塞**：`state` 未做类型/空白归一（非字符串会被当作未关闭，属保守方向）；阻塞引用 100 字符上限对超长 ID 会截断；顶层 `tracker/name/title` 仅输出、未做类型与长度校验。以上不影响本轮验收，记录为后续可选加固。
+
+### 9.13 PR #59 定点整改与验收复核（P01–P10，2026-12-08）
+
+基线：`53c285f`，工作树干净，PR #59 OPEN，base 仍为 `docs/evidence-driven-delivery-20261207`（PR #58 未合并，未提前重定向到 `main`）。本轮只改 `src/agent-contract.mjs`、`tools/agent-cli.mjs`、`src/oss-first.mjs`、相关测试与两份入口文档；无新运行时、依赖、任务库、第二生命周期或浏览器包变化。编号：整改项 P01–P10（全局）；试点内部验收 PAC01–PAC05；试点任务 PT01–PT04。
+
+#### 9.13.1 修复前复现（真实 CLI）
+
+| 项 | 输入 | 修复前实际 | 结论 |
+|---|---|---|---|
+| P01 | 已有 `.specify`+`specs` 的 Spec Kit 项目，`--task feature`，无 `--workflow` | `workflow=ai-hero`、`override=false`（静默切换） | 问题成立 |
+| P02 | issue 导出 T01 可执行，T02→T01、T03→T02 | `BLOCKED_DEPENDENCY`（全局死锁），尽管 `next=T01` | 问题成立 |
+| P03 | 全部 bug 路线阶段证据 + 1 个 pending issue + 独立 reviewer | `STOP(COMPLETE)`，pending=1 | 问题成立 |
+| P04 | 仅 implementation/test 证据，verification 无任何证据 | `NEEDS_EVIDENCE(STAGE_EVIDENCE_MISSING)`，阶段 gate `NOT_RUN` | 问题成立 |
+
+#### 9.13.2 整改
+
+- **P01**：`tools/agent-cli.mjs` 从 `.specify`/`specs`/`.scratch`/`skills-lock.json` 探测既有主工作流；无显式 `--workflow` 时 `recommend(..., recovered:true)` 恢复并记录 `recovered/existingWorkflow`；两种 footprint 同时存在且无显式选择时退出 2；显式 `--workflow` 接受并记 `conflictWithExisting`。`src/oss-first.mjs` 增加 recovered 分支。
+- **P02**：`executablePending()` 按机制计数——AI Hero 的 `pending` 含 blocked，按 `pending-blocked`；issue-tracker/Spec Kit 的 `pending` 已排除 blocked。仅当无可执行任务且仍有阻塞才 `BLOCKED_DEPENDENCY`；否则记 `DOWNSTREAM_BLOCKED` 并继续。
+- **P03**：最终关闭前检查原生任务处置；路线证据齐全但原生任务未关闭 → `CAN_EXECUTE(NATIVE_TASKS_PENDING)`；自定义治理总账 → `OWNER_DECISION(LEDGER_UNVERIFIED)`。
+- **P04**：无任何证据的阶段视为未开始 → `CAN_EXECUTE(STAGE_NOT_STARTED)`；已有证据但缺失/阻断/未知 → 仍 `NEEDS_EVIDENCE`；评审/发布未开始时分别 `NEEDS_INDEPENDENT_REVIEW`/`OWNER_DECISION`。完成 Gate 未降低。
+- **P05**：`stage.nativeEntry` 输出当前阶段原生命令、宿主适用性、安装状态、必要输入、预期工件与 `invocation: NOT_RUN`；direct/specialist 无原生命令；Spec Kit `planning` 映射 `/speckit-tasks`。
+
+#### 9.13.3 核心回归 A–F
+
+| 场景 | 结果 | 证据 |
+|---|---|---|
+| A 已有 Spec Kit 项目新会话不切换 | PASS | 真实 CLI + 真实 pilot（`recovered`、`INTEGRATION_PRESENT`）；`test/agent-plan.test.mjs` |
+| B T01 可执行、T02/T03 阻塞 | PASS | `CAN_EXECUTE`+`DOWNSTREAM_BLOCKED`；全阻塞 → `BLOCKED_DEPENDENCY`；真实 `.scratch` 语义集成测试 |
+| C pending 原生任务阻止整体 COMPLETE | PASS | `NATIVE_TASKS_PENDING`；ledger → `LEDGER_UNVERIFIED` |
+| D 下一阶段可实际开始 | PASS | `STAGE_NOT_STARTED` + `CAN_EXECUTE`，`stageGate.complete=false` |
+| E 契约提供并定位原生入口 | PASS | `stage.nativeEntry`（`/speckit-analyze` 等，`invocation=NOT_RUN`） |
+| F 新会话恢复 | PASS | 无上下文会话仅凭短指令恢复 pilot 的目标/工作流/任务/证据/授权/下一步 |
+
+#### 9.13.4 P01–P10 状态
+
+| 项 | 状态 | 证据 / 边界 |
+|---|---|---|
+| P01 | PASS | 恢复 + 冲突 + 显式选择；A 场景 |
+| P02 | PASS | `executablePending`；全阻塞/混合真实语义测试 |
+| P03 | PASS | `NATIVE_TASKS_PENDING` / `LEDGER_UNVERIFIED` |
+| P04 | PASS | `STAGE_NOT_STARTED`；完成 Gate 不降 |
+| P05 | PASS | `stage.nativeEntry` + 校验 `invocation=NOT_RUN` |
+| P06 | **BLOCKED** | 全局 AC05：嵌套 `/speckit-specify` 180s 未产出、pilot 无原生工件；WSL 服务不可用（`0x8007274c`）、无 Linux Node；未绕过权限分类器 |
+| P07 | PASS | 试点 PAC05：系统 Edge 无头 CDP 真实登录 → 登记 → 自助审批 403 → 审批人批准 `APPROVED`；桌面 1280×900 与 390px 均无横向溢出 |
+| P08 | PASS | 无先前上下文会话用短指令恢复 pilot 状态 |
+| P09 | **PASS** | 首轮 `cde927f` REJECT（F1/F2）；`4f7d2be` 修复后独立复审 PASS（含回归与 verify/build） |
+| P10 | PASS | §9.5 已纠正“当前阻塞：无”；试点 AC 改为 PAC 编号；R/AC/W 差量见 9.13.5 |
+
+#### 9.13.5 R / AC / W 差量
+
+- **R02**：恢复既有批准工作流、禁止静默切换；显式覆盖记 `conflictWithExisting`（PASS）。
+- **R03/R04**：当前阶段结构化原生入口、必要输入、预期工件、宿主适用性与调用状态；命令表为导航映射，不新增第二 Skill 注册体系（PASS）。
+- **R05**：依赖推进、未开始阶段、最终关闭与总账边界（PASS）。
+- **R06**：试点原生记录原地更新并重绑证据（PASS）；全局 AC05 仍 BLOCKED。
+- **R07**：人读文本新增原生入口行，与机器契约同源（PASS）。
+- **AC03/AC04/AC06/AC10/AC11** 增强并有本轮证据；**AC05** 仍 `NOT_RUN/BLOCKED`；**AC08** 本轮独立复审 PASS。
+- **W08** 复审 PASS；**W09** `PARTIAL_BLOCKED`（AC05）；**W10** `PASS_WITH_CAVEATS`（PAC05 复验 PASS）。
+
+#### 9.13.6 验证、候选与剩余阻塞
+
+- `npm run verify`：259 passed / 0 failed；`npm run build` 通过；`check` / `scan` / `security` 通过。
+- 代码候选 `4f7d2be1b6c42c2d8703c0a81722f9b3fbecf37d`；PR #59 `verify` SUCCESS（run 47876150459）。
+- 独立复审：`cde927f` REJECT（F1 AI Hero 可执行计数、F2 双 footprint 显式选择）→ `4f7d2be` 修复 → 独立 Reviewer 复现两处触发并确认修复，`PASS`。非阻塞 caveat：AI Hero 全阻塞时 `nativeTask.next` 仍输出“all tickets complete”（基线既有，未改，建议后续修复）；`executablePending` 假设 blocked ⊆ pending（真实 producer 成立）；双 footprint + 显式 `--workflow` 时 `existingWorkflow=null`。
+- 试点：HEAD `d54f397`（仅治理总账与证据文件更新，代码等同 `da92691`），`node --test` 14/14，外部证据报告 `stale=false`、工作树干净；浏览器复验截图在 `2026-12-07-p01-p10-repro/p07-shots`。
+- 剩余阻塞：全局 **AC05** 真实原生调用（宿主/WSL 环境）、WSL 宿主；试点 stale-lock 非阻塞 caveat；`assume-unchanged`/`skip-worktree` 边界。不以 CI 或安装文件替代真实回执。
+- 停止：达到原验收条件后结束本轮；不合并、不发布、不部署，等待 Owner 对 PR #59 的具体批准。
