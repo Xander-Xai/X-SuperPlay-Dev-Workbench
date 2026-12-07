@@ -144,6 +144,36 @@ test("plan rejects stale evidence from an older SHA", () => {
   }
 });
 
+test("routing matrix matches the authoritative selection across seven scenarios", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-matrix-"));
+  try {
+    initRepo(dir);
+    const cases = [
+      { name: "low-risk bounded fix", args: ["--task", "bug", "--scope", "small", "--risk", "low"], workflow: "direct" },
+      { name: "ambiguous regular feature", args: ["--task", "feature", "--scope", "feature", "--risk", "medium"], workflow: "ai-hero", decision: "NEEDS_CLARIFICATION" },
+      { name: "large traceable new product", args: ["--task", "feature", "--scope", "large", "--new-product"], workflow: "spec-kit" },
+      { name: "existing large refactor", args: ["--task", "refactor", "--scope", "large", "--risk", "medium", "--mode", "existing"], workflow: "spec-kit" },
+      { name: "security specialist", args: ["--task", "security"], workflow: "specialist" },
+      { name: "enterprise traceable", args: ["--task", "feature", "--type", "enterprise", "--scope", "large", "--traceability"], workflow: "spec-kit" },
+      { name: "AI overlay", args: ["--task", "feature", "--type", "saas", "--addons", "ai-application", "--requirement", "approved"], workflow: "ai-hero", ai: true }
+    ];
+    for (const c of cases) {
+      const r = runPlan(["--target", dir, "--json", ...c.args]);
+      assert.equal(r.status, 0, c.name + ": " + r.stderr);
+      const contract = JSON.parse(r.stdout);
+      assert.equal(contract.workflow.id, c.workflow, c.name);
+      if (c.decision) assert.equal(contract.decision.type, c.decision, c.name);
+      if (c.ai) {
+        assert.ok(contract.route.profiles.includes("ai-application"), c.name);
+        const verification = contract.route.stages.find(s => s.id === "verification");
+        assert.ok(verification.requiredEvidence.includes("eval"), c.name);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("plan rejects invalid inputs with exit code 2", () => {
   const unknownTask = runPlan(["--task", "nope"]);
   assert.equal(unknownTask.status, 2);

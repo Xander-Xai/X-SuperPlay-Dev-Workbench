@@ -7,7 +7,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { TASK_IDS, TIERS, TYPES } from "../src/catalog.mjs";
+import { ADDONS, TASK_IDS, TIERS, TYPES } from "../src/catalog.mjs";
 import { composeRoute, IMPACT_SCOPES, normalizeImpact } from "../src/routing.mjs";
 import { recommend, upstreamInstallCommand, AGENTS as OSS_AGENTS } from "../src/oss-first.mjs";
 import { normalizeEvidenceReport } from "../src/evidence.mjs";
@@ -21,7 +21,7 @@ const MAX_EVIDENCE_BYTES = 2 * 1024 * 1024;
 const PLAN_FLAGS = new Set([
   "--target", "--type", "--task", "--tier", "--mode", "--scope", "--risk", "--impact",
   "--agent", "--workflow", "--requirement", "--requirement-ref", "--ledger", "--evidence",
-  "--reviewer", "--implementer"
+  "--reviewer", "--implementer", "--addons"
 ]);
 const PLAN_BOOLS = new Set(["--json", "--release-authorized", "--budget-exhausted", "--traceability", "--new-product"]);
 
@@ -36,7 +36,7 @@ export function parsePlanArgs(argv = []) {
   const opts = {
     target: ".", type: null, task: "feature", tier: "B", mode: null, scope: null, risk: null,
     impact: "unknown", agent: "claude-code", workflow: null, requirement: "unknown",
-    requirementRefs: [], ledger: null, evidence: null, reviewer: null, implementer: null,
+    requirementRefs: [], addons: [], ledger: null, evidence: null, reviewer: null, implementer: null,
     json: false, releaseAuthorized: false, budgetExhausted: false,
     traceability: false, newProduct: false
   };
@@ -68,6 +68,7 @@ export function parsePlanArgs(argv = []) {
       case "--evidence": opts.evidence = value; break;
       case "--reviewer": opts.reviewer = value; break;
       case "--implementer": opts.implementer = value; break;
+      case "--addons": opts.addons = value.split(",").map(x => x.trim()).filter(Boolean); break;
       default: throw new Error("Unhandled option " + a);
     }
   }
@@ -81,6 +82,9 @@ export function parsePlanArgs(argv = []) {
   if (!Object.hasOwn(OSS_AGENTS, opts.agent)) throw new Error("Unsupported agent: " + opts.agent + " (supported: " + Object.keys(OSS_AGENTS).join(", ") + ")");
   if (!["approved", "draft", "unknown"].includes(opts.requirement))
     throw new Error("--requirement must be approved|draft|unknown");
+  const unknownAddons = opts.addons.filter(a => !ADDONS.some(x => x.id === a));
+  if (unknownAddons.length)
+    throw new Error("Unknown addon(s): " + unknownAddons.join(", ") + " (known: " + ADDONS.map(x => x.id).join(", ") + ")");
   return opts;
 }
 
@@ -154,7 +158,7 @@ export function buildPlan(input = {}) {
   const type = opts.type ?? "mini-program";
   const route = composeRoute({
     type, task: opts.task, tier: opts.tier, mode, impact: normalizeImpact(opts.impact),
-    addons: []
+    addons: opts.addons
   });
   const selection = recommend({
     task: opts.task, mode, scope: opts.scope, risk: opts.risk,
@@ -240,6 +244,7 @@ export function planUsage() {
     "  --tier A|B|C|D            engineering tier (default B)",
     "  --mode new|existing       inferred from the target when omitted",
     "  --scope small|feature|large --risk low|medium|high",
+    "  --addons ai-application,rag,agent,payments   AI overlay / payment obligations",
     "  --impact unknown|docs|deterministic|contract|state|security|model-behavior",
     "  --agent claude-code|codex  host that will run the workflow (default claude-code)",
     "  --workflow <id>           pin direct|ai-hero|spec-kit|specialist; divergence is reported as override",

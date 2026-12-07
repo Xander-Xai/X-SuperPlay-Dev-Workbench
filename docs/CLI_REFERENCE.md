@@ -53,7 +53,7 @@ xander <command> [options]
 | `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed`；本地修改过的 Skill 需显式 `--confirm-overwrite-modified` |
 | `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
 | `status` | 只读原生进度：目标、已完成、未完成、阻塞、下一步 | `--target`、`--json` |
-| `plan` | 只读合成 `AGENT_EXECUTION_CONTRACT`：唯一工作流、真实安装状态、当前阶段、证据门禁、下一步决策与阻断原因；不安装、不执行、不写目标 | `--target`、`--type`、`--task`、`--tier`、`--mode`、`--scope`、`--risk`、`--impact`、`--agent`、`--workflow`、`--requirement approved\|draft\|unknown`、`--requirement-ref`（可重复）、`--ledger`、`--evidence`、`--reviewer`、`--implementer`、`--release-authorized`、`--budget-exhausted`、`--json` |
+| `plan` | 只读合成 `AGENT_EXECUTION_CONTRACT`：唯一工作流、真实安装状态、当前阶段、证据门禁、下一步决策与阻断原因；不安装、不执行、不写目标 | `--target`、`--type`、`--task`、`--tier`、`--mode`、`--scope`、`--risk`、`--impact`、`--addons`、`--agent`、`--workflow`、`--requirement approved\|draft\|unknown`、`--requirement-ref`（可重复）、`--ledger`、`--evidence`、`--reviewer`、`--implementer`、`--release-authorized`、`--budget-exhausted`、`--json` |
 
 ### 退出码
 

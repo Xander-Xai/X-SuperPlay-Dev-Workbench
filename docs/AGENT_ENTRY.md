@@ -33,6 +33,7 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 | `--tier A\|B\|C\|D` | 工程等级；默认 `B` |
 | `--mode new\|existing` | 省略时按目标是否有 Git HEAD / 原生任务推断 |
 | `--scope small\|feature\|large`、`--risk low\|medium\|high` | 工作流选型输入 |
+| `--addons ai-application,rag,agent,payments` | AI Overlay / 支付义务；影响证据计划（如 eval） |
 | `--requirement approved\|draft\|unknown` | 需求批准状态；默认 `unknown` → 需澄清 |
 | `--requirement-ref <id>` | 可重复；需求 / AC 引用 |
 | `--ledger <path>` | Owner 指定的治理总账（相对目标）；缺失时明确 BLOCKED，不重建 |
