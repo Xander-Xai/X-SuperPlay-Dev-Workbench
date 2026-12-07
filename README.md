@@ -75,9 +75,9 @@ npm run dev        # http://127.0.0.1:4173
 1. 在目标环境确认 `node -v`、`xander version`、`xander audit .`；Windows 与 WSL 分别验证，不把文件安装当工作流通过。
 2. 用 `xander recommend` 选唯一工作流，按原生入口澄清需求、确认 AC、拆纵向 Ticket。已有存量治理总账或原生任务系统就复用，不重建。
 3. Agent 每次读取当前任务及基线 SHA，执行有界实现/测试/审查，原地更新原生任务状态。Reviewer 直接读 Spec、diff、运行结果；没有证据不标完成。
-4. 按产品风险验证真实端到端、安全、性能、部署、回滚及用户验收，达到批准交付目标即停止。普通修复不必做全景治理。
+4. 按产品风险验证真实端到端、安全、性能、部署、回滚及用户验收；Review 时检查最小充分实现，交付时同步现行规范并按保留策略收口 Spec、报告及临时产物。达到批准交付目标即停止。普通修复不必做全景治理。
 
-执行手册：[防漂移与证据闭环](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [独立协作](docs/COLLABORATION.md) · [18维治理](docs/methods/BROWNFIELD-ENGINEERING.md) · [真实交付试点](docs/methods/PROJECT-PILOT.md) · [调研及 To-Do 覆盖对账](docs/research/2026-12-07-evidence-driven-vibe-coding.md)。
+执行手册：[防漂移与证据闭环](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [独立协作](docs/COLLABORATION.md) · [18维治理与代码减法](docs/methods/BROWNFIELD-ENGINEERING.md) · [真实交付试点](docs/methods/PROJECT-PILOT.md) · [调研及 To-Do 覆盖对账](docs/research/2026-12-07-evidence-driven-vibe-coding.md)。
 
 以上是执行方法，不代表 Workbench 自动执行、运行时强制约束或真实产品验收已经完成。
 
