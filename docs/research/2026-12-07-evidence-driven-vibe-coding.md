@@ -1,6 +1,6 @@
 # 2026-12-07 · 从 Vibe Coding 到证据驱动的工程交付
 
-状态：DOCUMENTED_DRAFT / REAL_PROJECT_DOGFOOD NOT_RUN。基线 3b1783673e79f5319c26a312cc0f25e5950fe915。本记录保留调研、诊断、采用取舍与本次落盘 To-Do；不是第二套项目任务状态系统。实际执行规则在既有 method/collaboration/brownfield/pilot；业务项目自己拥有真实任务与证据。
+状态：DOCUMENTED_REVIEW_PENDING / REAL_PROJECT_DOGFOOD NOT_RUN。基线 3b1783673e79f5319c26a312cc0f25e5950fe915。本记录保留调研、诊断、采用取舍与本次落盘 To-Do；不是第二套项目任务状态系统。实际执行规则在既有 method/collaboration/brownfield/pilot；业务项目自己拥有真实任务与证据。
 
 ## 1. 问题诊断与目标
 
@@ -43,25 +43,29 @@
 
 此处只追踪本次文档落盘，非日常产品任务数据库。勾选须有实际文件证据；工程验收与实战试点保持独立。
 
-- [ ] D01 原问题诊断、提示词漂移和顾问边界 — 本记录、README、主方法。
-- [ ] D02 SDD/FDD/TDD/BDD/ATDD/DDD、六能力层与 11 阶段映射 — METHOD。
-- [ ] D03 Spec Kit/OpenSpec/AI Hero/Superpowers/Ralph 采用与拒绝 — 本记录、UPSTREAM-SOURCES。
-- [ ] D04 Anthropic/OpenAI Harness、社区反面经验、来源局限 — 本记录、UPSTREAM-SOURCES。
-- [ ] D05 已有能力、真实执行缺口、不新增框架 — 本记录、主方法、METHOD。
-- [ ] D06 工件职责、唯一事实源、原地更新、跨会话恢复 — 主方法、AGENTS。
-- [ ] D07 REQ/AC→任务→测试→证据、固定 ID、残余与重开 — 主方法。
-- [ ] D08 变更控制、Owner 权限、反馈不得改目标 — 主方法、AGENTS。
-- [ ] D09 确定性检查、独立审查、真实系统、用户验收四层 — 主方法、协作、试点。
-- [ ] D10 防虚假完成、保护测试、负控、冻结 Eval、原始证据与身份 — 主方法、协作、试点。
-- [ ] D11 单/双/三角色按风险选择、独立 reviewer、减少中转 — COLLABORATION。
-- [ ] D12 18维治理、风险分级、存量治理顺序与停止 — BROWNFIELD-ENGINEERING。
-- [ ] D13 11阶段复用、纵切片、网站/SaaS/小程序/APP/AI 差异 — METHOD、PROJECT-PILOT、既有路线包。
-- [ ] D14 CODE_TESTED、CI_VERIFIED、STAGING_VERIFIED、RELEASED、CONSUMER_ACCEPTED 分离 — METHOD、PROJECT-PILOT。
-- [ ] D15 工具选择、原生入口、WSL 预检、短执行指令 — README、主方法、PROJECT-PILOT、Brownfield。
-- [ ] D16 实效指标、可比对照、存量/新产品双试点 — PROJECT-PILOT。
-- [ ] D17 仓库归属、隐私、禁止重复架构/方法 — 本记录、AGENTS。
-- [ ] D18 GitHub 公开可见性与 npm private 区分 — README、CLI_REFERENCE。
+- [x] D01 原问题诊断、提示词漂移和顾问边界 — 本记录、README、主方法。
+- [x] D02 SDD/FDD/TDD/BDD/ATDD/DDD、六能力层与 11 阶段映射 — METHOD。
+- [x] D03 Spec Kit/OpenSpec/AI Hero/Superpowers/Ralph 采用与拒绝 — 本记录、UPSTREAM-SOURCES。
+- [x] D04 Anthropic/OpenAI Harness、社区反面经验、来源局限 — 本记录、UPSTREAM-SOURCES。
+- [x] D05 已有能力、真实执行缺口、不新增框架 — 本记录、主方法、METHOD。
+- [x] D06 工件职责、唯一事实源、原地更新、跨会话恢复 — 主方法、AGENTS。
+- [x] D07 REQ/AC→任务→测试→证据、固定 ID、残余与重开 — 主方法。
+- [x] D08 变更控制、Owner 权限、反馈不得改目标 — 主方法、AGENTS。
+- [x] D09 确定性检查、独立审查、真实系统、用户验收四层 — 主方法、协作、试点。
+- [x] D10 防虚假完成、保护测试、负控、冻结 Eval、原始证据与身份 — 主方法、协作、试点。
+- [x] D11 单/双/三角色按风险选择、独立 reviewer、减少中转 — COLLABORATION。
+- [x] D12 18维治理、风险分级、存量治理顺序与停止 — BROWNFIELD-ENGINEERING。
+- [x] D13 11阶段复用、纵切片、网站/SaaS/小程序/APP/AI 差异 — METHOD、PROJECT-PILOT、既有路线包。
+- [x] D14 CODE_TESTED、CI_VERIFIED、STAGING_VERIFIED、RELEASED、CONSUMER_ACCEPTED 分离 — METHOD、PROJECT-PILOT。
+- [x] D15 工具选择、原生入口、WSL 预检、短执行指令 — README、主方法、PROJECT-PILOT、Brownfield。
+- [x] D16 实效指标、可比对照、存量/新产品双试点 — PROJECT-PILOT。
+- [x] D17 仓库归属、隐私、禁止重复架构/方法 — 本记录、AGENTS。
+- [x] D18 GitHub 公开可见性与 npm private 区分 — README、CLI_REFERENCE。
 - [ ] D19 独立 Reviewer、候选 SHA 的真实 CI 验收。
 - [ ] D20 实际存量治理和小产品交付、效率与强制控制验证（NOT_RUN，不属于文档 PR 完成条件）。
 
 本次完成后按仓库规则提交 PR 供 Owner 审核，不自行合并；不启动产品开发或新基础设施。
+
+### 落盘回读记录
+
+2026-12-07：通过 GitHub 对候选 `0baaff38ad2918358f7219172139a140301e5382` 回读全部 10 个变更文档，逐项核查 D01–D18 对应章节、关键约束、来源、入口及 18 行治理矩阵；compare 显示仅 Markdown 变更。D01–D18 是作者落盘覆盖检查，不是独立验收；D19/D20 继续未勾选。最终候选的 CI 以 PR 实际 check 为准，未在本会话本地运行 npm run verify。
