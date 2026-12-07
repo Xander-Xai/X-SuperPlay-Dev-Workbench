@@ -32,7 +32,7 @@
 
 ### B. 安装稳定版 Xander CLI（推荐）
 
-当前稳定版本：`v0.7.1`。本仓保持 `private: true`，**不发布到 npm 公共仓库**；安装来源是固定 Git 标签。
+当前稳定版本：`v0.7.1`。npm 包设置为 `private: true`，**不发布到 npm 公共仓库**；GitHub 仓库为公开仓库；安装来源是固定 Git 标签。
 
 ```bash
 git clone --branch v0.7.1 --depth 1 https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench.git
@@ -67,6 +67,19 @@ npm run dev        # http://127.0.0.1:4173
 ```
 
 `npm run dev` 仅监听 `127.0.0.1`，并拒绝提供 `tools/`、`test/` 与点文件。开发分支必须通过 `npm run verify` 与 PR 检查后再合并。
+
+## 从提示词到可验收交付（推荐日常入口）
+
+不要把聊天记录作为任务权威，也不要每轮要求 ChatGPT 重写整个计划。先选一个原生工作流，让本地 Agent 直接读批准的 Spec、任务状态与证据。风险决定是否需要独立 Reviewer。
+
+1. 在目标环境确认 `node -v`、`xander version`、`xander audit .`；Windows 与 WSL 分别验证，不把文件安装当工作流通过。
+2. 用 `xander recommend` 选唯一工作流，按原生入口澄清需求、确认 AC、拆纵向 Ticket。已有存量治理总账或原生任务系统就复用，不重建。
+3. Agent 每次读取当前任务及基线 SHA，执行有界实现/测试/审查，原地更新原生任务状态。Reviewer 直接读 Spec、diff、运行结果；没有证据不标完成。
+4. 按产品风险验证真实端到端、安全、性能、部署、回滚及用户验收，达到批准交付目标即停止。普通修复不必做全景治理。
+
+执行手册：[防漂移与证据闭环](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [独立协作](docs/COLLABORATION.md) · [18维治理](docs/methods/BROWNFIELD-ENGINEERING.md) · [真实交付试点](docs/methods/PROJECT-PILOT.md) · [调研及 To-Do 覆盖对账](docs/research/2026-12-07-evidence-driven-vibe-coding.md)。
+
+以上是执行方法，不代表 Workbench 自动执行、运行时强制约束或真实产品验收已经完成。
 
 ## 核心命令
 
