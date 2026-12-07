@@ -96,6 +96,7 @@ function normNative(native) {
   const blocked = workflows.reduce((n, w) => n + (Array.isArray(w.blocked) ? w.blocked.length : 0), 0);
   const mechanism = workflows.some(w => w.workflow === "ai-hero") ? "ai-hero"
     : workflows.some(w => w.workflow === "spec-kit") ? "spec-kit"
+    : workflows.some(w => w.workflow === "issue-tracker") ? "issue-tracker"
     : native?.ledgerExists ? "governance-ledger"
     : "none";
   const next = workflows.map(w => w.next).find(Boolean) ?? null;

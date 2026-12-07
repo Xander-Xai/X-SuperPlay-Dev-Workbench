@@ -53,7 +53,7 @@ xander <command> [options]
 | `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed`；本地修改过的 Skill 需显式 `--confirm-overwrite-modified` |
 | `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
 | `status` | 只读原生进度：目标、已完成、未完成、阻塞、下一步 | `--target`、`--json` |
-| `plan` | 只读合成 `AGENT_EXECUTION_CONTRACT`：唯一工作流、真实安装状态、当前阶段、证据门禁、下一步决策与阻断原因；不安装、不执行、不写目标 | `--target`、`--type`、`--task`、`--tier`、`--mode`、`--scope`、`--risk`、`--impact`、`--traceability`、`--new-product`、`--addons`、`--agent`、`--workflow`、`--requirement approved\|draft\|unknown`、`--requirement-ref`（可重复）、`--ledger`、`--evidence`、`--reviewer`、`--implementer`、`--release-authorized`、`--budget-exhausted`、`--no-progress`、`--json` |
+| `plan` | 只读合成 `AGENT_EXECUTION_CONTRACT`：唯一工作流、真实安装状态、当前阶段、证据门禁、下一步决策与阻断原因；不安装、不执行、不写目标 | `--target`、`--type`、`--task`、`--tier`、`--mode`、`--scope`、`--risk`、`--impact`、`--traceability`、`--new-product`、`--addons`、`--agent`、`--workflow`、`--requirement approved\|draft\|unknown`、`--requirement-ref`（可重复）、`--ledger`、`--evidence`、`--issues`（远程 Issue Tracker 的本地只读导出）、`--reviewer`、`--implementer`、`--release-authorized`、`--budget-exhausted`、`--no-progress`、`--json` |
 
 ### 退出码
 
@@ -107,7 +107,7 @@ xander playbook brownfield
 - `capabilities.status` 分开记录五层：能力已定义 / 文件已安装 / 宿主已发现 / 原生已调用 / 工作流已验证；后三层没有真实回执时保持 `NOT_RUN`。
 - `--requirement` 决定澄清与批准：`unknown` → `NEEDS_CLARIFICATION`（低风险有界 `bug` / `documentation` / `dependency-update`，且显式 `--risk low` 与 `--scope small` 时例外）；`draft` → `AWAITING_APPROVAL`；`approved` 但没有 `--requirement-ref` 且没有非空 `--ledger` 时同样 `AWAITING_APPROVAL`（批准不可追溯）；有可追溯批准后才进入执行判断。
 - `--ledger` 只检查 Owner 指定总账是否存在并输出指针；缺失 → `EXTERNAL_BLOCKED`，不初始化新任务清单。任意 Markdown 总账仍由 Agent 直接读取，契约不解析其条目。
-- `--evidence` 导入 `LOCAL_EVIDENCE_REPORT`：证据默认不可信；缺少必需证据 → `NEEDS_EVIDENCE`；没有 `sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、工作树有未提交改动或状态未知、或身份 `sourceCommit` 与当前 HEAD 不一致（过期）都会阻断；同一阶段内 `VERIFIED` 与 `BLOCKED` 冲突，或路线内阶段存在任意 `BLOCKED` / `UNKNOWN` 观察，也不得晋级。证据文件是输入，不是候选的一部分：必须放在目标外，或目标内被 Git 忽略的路径。目标内任何未提交路径（含证据文件本身、重命名、删除）都阻断；不要用“提交证据后立即导入”规避。`git status` 强制 `--untracked-files=all`，不受本地 `status.showUntrackedFiles=no` 影响。
+- `--evidence` 导入 `LOCAL_EVIDENCE_REPORT`：证据默认不可信；缺少必需证据 → `NEEDS_EVIDENCE`；没有 `sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、工作树有未提交改动或状态未知、或身份 `sourceCommit` 与当前 HEAD 不一致（过期）都会阻断；同一阶段内 `VERIFIED` 与 `BLOCKED` 冲突，或路线内阶段存在任意 `BLOCKED` / `UNKNOWN` 观察，也不得晋级。证据文件是输入，不是候选的一部分：必须放在目标外，或目标内被 Git 忽略的路径。目标内任何未提交路径（含证据文件本身、重命名、删除）都阻断；不要用“提交证据后立即导入”规避。`git status` 强制 `--untracked-files=all`，不受本地 `status.showUntrackedFiles=no` 影响；`--assume-unchanged` / `--skip-worktree` 等 Git 机制属于已知不可检测边界。
 - 评审阶段要求同时给出且不同的 `--reviewer` 与 `--implementer`，省略任一或相同均为 `NEEDS_INDEPENDENT_REVIEW`；发布/运行阶段无 `--release-authorized` 时返回 `OWNER_DECISION`；`--budget-exhausted` 返回 `STOP(BUDGET_EXHAUSTED)`，`--no-progress` 返回 `STOP(NO_PROGRESS)`。
 - 决策对象包含 `type`、`canProceed`、`reasons`、`blockers`、`nextAction`、可选 `nextCommand`；`STOP` 带 `stopReason`（`COMPLETE / BUDGET_EXHAUSTED / NO_PROGRESS`），并把终止原因映射到既有 `LOOP_TERMINAL_STATES`（`decision.loopTerminal`）。契约不推断任何交付层，`gates.deliveryState.consumerAccepted` 恒为 `false`。
 - 退出码：`0` 契约已生成（含阻断决策）；`2` 参数、目标或证据文件非法。契约是执行指导，不是授权，也不能强制控制外部 Agent。

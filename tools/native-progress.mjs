@@ -75,8 +75,52 @@ export function aiHeroProgress(target) {
     });
 }
 
-export function specKitProgress(target) {
-  const featureJson = readMaybe(join(target, ".specify", "feature.json"));
+// Remote issue trackers are read through a local, read-only export. `plan`
+// never authenticates or calls the network; the agent or human exports first.
+export function issueTrackerProgress(file) {
+  const raw = readMaybe(file);
+  if (raw === null) return [];
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { throw new Error("issue export must be JSON"); }
+  const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.issues) ? parsed.issues : null;
+  if (!list || list.length > 500) throw new Error("issue export must be an array (max 500) or {issues:[...]}");
+  const issues = list.map((issue, index) => {
+    if (!issue || typeof issue !== "object") throw new Error("invalid issue at index " + index);
+    const id = String(issue.id ?? issue.number ?? "").trim();
+    const title = String(issue.title ?? "").trim();
+    if (!id && !title) throw new Error("issue at index " + index + " needs an id or title");
+    const state = String(issue.state ?? issue.status ?? "open").toLowerCase();
+    const closed = ["closed", "done", "completed", "resolved"].includes(state);
+    const blockedBy = issue.blockedBy ?? issue.blocked_by ?? [];
+    return {
+      id: id || "issue-" + index,
+      title: (title || id).slice(0, 200),
+      closed,
+      blockedBy: Array.isArray(blockedBy) ? blockedBy.map(String) : (blockedBy ? [String(blockedBy)] : [])
+    };
+  });
+  const closedIds = new Set(issues.filter(i => i.closed).map(i => i.id));
+  const open = issues.filter(i => !i.closed);
+  const blocked = open.filter(i => i.blockedBy.some(id => !closedIds.has(id)));
+  const pending = open.filter(i => !blocked.includes(i));
+  const next = pending[0] ?? null;
+  return [{
+    workflow: "issue-tracker",
+    feature: parsed?.tracker ?? parsed?.name ?? "issue-export",
+    goal: parsed?.title ?? null,
+    specStatus: null,
+    done: issues.filter(i => i.closed).map(i => ({ id: i.id, title: i.title })),
+    pending: pending.map(i => ({ id: i.id, title: i.title })),
+    blocked: blocked.map(i => ({ id: i.id, title: i.title, blockedBy: i.blockedBy.join(", ") })),
+    next: next
+      ? { id: next.id, title: next.title }
+      : issues.length
+        ? { id: null, title: "all tracked issues are closed or blocked" }
+        : { id: null, title: "export contains no issues" }
+  }];
+}
+
+export function specKitProgress(target) {  const featureJson = readMaybe(join(target, ".specify", "feature.json"));
   let featureDir = null;
   if (featureJson) {
     try { const j = JSON.parse(featureJson); if (j.feature_directory) featureDir = join(target, j.feature_directory); } catch { /* ignore */ }

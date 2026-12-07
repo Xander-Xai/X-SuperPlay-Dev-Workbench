@@ -148,6 +148,18 @@ test("native tasks advance past implementation once its evidence is complete", (
   assert.ok(c.decision.reasons.some(r => r.code === "STAGE_EVIDENCE_MISSING"));
 });
 
+test("a remote issue export resumes as a native mechanism", () => {
+  const c = contract({
+    native: { workflows: [{
+      workflow: "issue-tracker", feature: "export",
+      done: [{ id: "1", title: "a" }], pending: [{ id: "2", title: "b" }], blocked: [], next: { id: "2", title: "b" }
+    }] }
+  });
+  assert.equal(c.nativeTask.mechanism, "issue-tracker");
+  assert.equal(c.stage.basis, "NATIVE_TASKS");
+  assert.equal(c.decision.type, "CAN_EXECUTE");
+});
+
 test("unmet native dependency blocks the task", () => {
   const c = contract({
     native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [{ title: "02" }], blocked: [{ title: "03", blockedBy: "02" }], next: null }] }

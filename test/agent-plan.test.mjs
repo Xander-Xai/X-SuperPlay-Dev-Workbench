@@ -373,6 +373,30 @@ test("routing matrix matches the authoritative selection across seven scenarios"
   }
 });
 
+test("plan reads a local export of a remote issue tracker without network", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-issues-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-issues-export-"));
+  try {
+    initRepo(dir);
+    const exportPath = join(outside, "issues.json");
+    writeFileSync(exportPath, JSON.stringify({ tracker: "github", issues: [
+      { id: "1", title: "done item", state: "closed" },
+      { id: "2", title: "open item", state: "open" },
+      { id: "3", title: "blocked item", state: "open", blockedBy: ["9"] }
+    ] }));
+    const r = runPlan(["--target", dir, "--task", "bug", "--scope", "small", "--risk", "low",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--issues", exportPath, "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.nativeTask.mechanism, "issue-tracker");
+    assert.deepEqual(c.nativeTask.totals, { done: 1, pending: 1, blocked: 1 });
+    assert.equal(c.decision.type, "BLOCKED_DEPENDENCY");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
 test("plan rejects invalid inputs with exit code 2", () => {
   const unknownTask = runPlan(["--task", "nope"]);
   assert.equal(unknownTask.status, 2);
@@ -384,6 +408,11 @@ test("plan rejects invalid inputs with exit code 2", () => {
     const badEvidence = runPlan(["--target", dir, "--evidence", "evidence.json"]);
     assert.equal(badEvidence.status, 2);
     assert.match(badEvidence.stderr, /evidence/);
+
+    writeFileSync(join(dir, "issues.json"), JSON.stringify({ issues: "nope" }));
+    const badIssues = runPlan(["--target", dir, "--issues", "issues.json"]);
+    assert.equal(badIssues.status, 2);
+    assert.match(badIssues.stderr, /issue export/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -39,6 +39,7 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 | `--requirement-ref <id>` | 可重复；需求 / AC 引用。`approved` 但没有引用且没有非空治理总账时仍为 `AWAITING_APPROVAL` |
 | `--ledger <path>` | Owner 指定的治理总账（相对目标）；缺失时明确 BLOCKED，不重建 |
 | `--evidence <file>` | 导入 `LOCAL_EVIDENCE_REPORT` JSON（只读、不可信）；路径相对目标，绝对路径可直接使用。证据必须位于目标外或 Git 忽略路径，不能是目标内未提交文件 |
+| `--issues <export.json>` | 远程 Issue Tracker 的只读本地导出（数组或 `{issues:[{id,title,state,blockedBy}]}`）；`plan` 不联网、不读凭证 |
 | `--reviewer <id>`、`--implementer <id>` | 独立审查身份；两者必须同时给出且不同，省略任一都不算独立审查 |
 | `--release-authorized`、`--budget-exhausted`、`--no-progress` | 显式人类决定 |
 | `--json` | 机器可读契约；省略时输出同一契约的人读摘要 |
@@ -63,7 +64,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 | `workflow` | 唯一主工作流（direct / ai-hero / spec-kit / specialist）、理由、替代、禁止安装项、真实安装状态 |
 | `capabilities.status` | 五层分离：能力已定义 / 文件已安装 / 宿主已发现 / 原生已调用 / 工作流已验证 |
 | `stage` | 当前阶段、依据、输入、预期交付、Gate、必需证据 |
-| `nativeTask` | 原生任务机制（ai-hero / spec-kit / governance-ledger / none）、done/pending/blocked、下一项 |
+| `nativeTask` | 原生任务机制（ai-hero / spec-kit / issue-tracker / governance-ledger / none）、done/pending/blocked、下一项 |
 | `evidence` | 导入证据的来源、身份链、是否过期（旧 SHA）、逐阶段门禁 |
 | `gates` | 阶段门禁；交付状态固定 `NOT_INFERRED`，消费者验收永不自动推断 |
 | `permissions` | 人类 Gate 与禁止动作 |
@@ -90,7 +91,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 ## 恢复执行协议
 
 1. 先读目标项目的 `AGENTS.md` / `CLAUDE.md` 与真实 CI；目标规则优先。
-2. 原生任务：AI Hero 读 `.scratch/<feature>/`，Spec Kit 读 `.specify/feature.json` 指向的 `specs/<n>-<feature>/`（`xander status --target <dir> --json` 只读支持这两种格式）。
+2. 原生任务：AI Hero 读 `.scratch/<feature>/`，Spec Kit 读 `.specify/feature.json` 指向的 `specs/<n>-<feature>/`（`xander status --target <dir> --json` 只读支持这两种格式）。远程 Issue Tracker 先用其官方工具导出为本地 JSON，再用 `plan --issues <export.json>` 读取；`plan` 不联网、不读凭证。
 3. 自定义治理总账：**直接读取 Owner 指定的原文件**。`xander plan --ledger` 只检查存在性并输出指针，不解析任意 Markdown；文件缺失时保持 `EXTERNAL_BLOCKED`，不得新建平行任务清单。
 4. 恢复前核对：原批准目标与禁止项、稳定任务 ID、依赖、已关闭/未解决事项、最新证据、当前 HEAD、授权与停止条件。
 5. 每次执行结束，在原生记录或原总账中**原地**更新对应条目（状态差量、证据位置、候选 SHA、阻塞/恢复条件、下一步）；未触及条目保持不变；不新建 v2/final 报告。
@@ -101,7 +102,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 - `items[].state` 只使用 `NOT_RUN / BLOCKED / IN_PROGRESS / VERIFIED / UNKNOWN`；`VERIFIED` 必须带 `command`、`result`、`artifact` 且 `layer` 属于已执行层。
 - 没有 `identities[].sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、或目标工作树有未提交改动（含状态未知）时，导入证据不能证明当前候选，契约返回 `NEEDS_EVIDENCE`。
 - 证据文件是输入，不是候选的一部分：它必须放在目标外，或放在目标内但被 Git 忽略的路径。目标内任何未提交路径（包括证据文件本身、重命名、删除）都使工作树不等于 HEAD，契约返回 `NEEDS_EVIDENCE`。提交证据会移动 HEAD 并使其自身过期，因此不要用“提交后立即导入”的方式规避。
-- `git status` 以 `--untracked-files=all` 强制枚举未跟踪文件，本地 `status.showUntrackedFiles=no` 不能隐藏改动；`.git/info/exclude` 等 Git 忽略规则按 Git 语义生效，契约是指导而非强制。
+- `git status` 以 `--untracked-files=all` 强制枚举未跟踪文件，本地 `status.showUntrackedFiles=no` 不能隐藏改动。已知边界：`git update-index --assume-unchanged` / `--skip-worktree` 与 `.git/info/exclude` 等 Git 机制可让修改不出现在 `status`；契约无法检测，按“指导而非强制运行时”处理。
 - `identities[].sourceCommit` 与目标当前 HEAD 不一致时，契约标记证据过期（`STALE_EVIDENCE`），不得沿用。
 - 同一阶段内 `VERIFIED` 与 `BLOCKED` 并存视为冲突；阶段内非必需类型的 `BLOCKED` / `UNKNOWN` 观察同样阻断该阶段。
 - 五层能力状态分开记录；安装文件、读文档、Mock 或作者自述都不能升级为 `NATIVE_INVOKED` / `WORKFLOW_VERIFIED`。

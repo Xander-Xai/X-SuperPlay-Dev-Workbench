@@ -12,7 +12,7 @@ import { composeRoute, IMPACT_SCOPES, normalizeImpact } from "../src/routing.mjs
 import { recommend, upstreamInstallCommand, AGENTS as OSS_AGENTS } from "../src/oss-first.mjs";
 import { normalizeEvidenceReport } from "../src/evidence.mjs";
 import { buildAgentContract, validateAgentContract, renderAgentContractText } from "../src/agent-contract.mjs";
-import { aiHeroProgress, specKitProgress, targetRepoState } from "./native-progress.mjs";
+import { aiHeroProgress, issueTrackerProgress, specKitProgress, targetRepoState } from "./native-progress.mjs";
 import { snapshotTarget, specKitIntegrationOk } from "./oss-install.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -21,7 +21,7 @@ const MAX_EVIDENCE_BYTES = 2 * 1024 * 1024;
 const PLAN_FLAGS = new Set([
   "--target", "--type", "--task", "--tier", "--mode", "--scope", "--risk", "--impact",
   "--agent", "--workflow", "--requirement", "--requirement-ref", "--ledger", "--evidence",
-  "--reviewer", "--implementer", "--addons"
+  "--reviewer", "--implementer", "--addons", "--issues"
 ]);
 const PLAN_BOOLS = new Set(["--json", "--release-authorized", "--budget-exhausted", "--no-progress", "--traceability", "--new-product"]);
 
@@ -36,7 +36,7 @@ export function parsePlanArgs(argv = []) {
   const opts = {
     target: ".", type: null, task: "feature", tier: "B", mode: null, scope: null, risk: null,
     impact: "unknown", agent: "claude-code", workflow: null, requirement: "unknown",
-    requirementRefs: [], addons: [], ledger: null, evidence: null, reviewer: null, implementer: null,
+    requirementRefs: [], addons: [], ledger: null, evidence: null, reviewer: null, implementer: null, issues: null,
     json: false, releaseAuthorized: false, budgetExhausted: false, noProgress: false,
     traceability: false, newProduct: false
   };
@@ -69,6 +69,7 @@ export function parsePlanArgs(argv = []) {
       case "--reviewer": opts.reviewer = value; break;
       case "--implementer": opts.implementer = value; break;
       case "--addons": opts.addons = value.split(",").map(x => x.trim()).filter(Boolean); break;
+      case "--issues": opts.issues = value; break;
       default: throw new Error("Unhandled option " + a);
     }
   }
@@ -175,7 +176,8 @@ export function buildPlan(input = {}) {
   if (selection.status !== "CANDIDATE") {
     throw new Error("Workflow selection blocked: " + selection.reason);
   }
-  const native = { workflows: [...aiHeroProgress(target), ...specKitProgress(target)] };
+  const issues = opts.issues ? issueTrackerProgress(resolve(target, opts.issues)) : [];
+  const native = { workflows: [...aiHeroProgress(target), ...specKitProgress(target), ...issues] };
   const wfState = workflowState(target, opts.agent, selection.workflow, selection, native.workflows);
   const ledger = ledgerInfo(target, opts.ledger);
   let evidence = null;
@@ -263,6 +265,8 @@ export function planUsage() {
     "  --ledger <path>           Owner-specified governance ledger (relative to target); missing → BLOCKED",
     "  --evidence <file>         import a LOCAL_EVIDENCE_REPORT JSON (read-only, untrusted);",
     "                            keep it outside the target or in a Git-ignored path, never uncommitted inside",
+    "  --issues <export.json>    read-only local export of a remote issue tracker (no network, no credentials);",
+    "                            array or {issues:[{id,title,state,blockedBy}]}",
     "  --reviewer <id> --implementer <id>   independent review identity",
     "  --release-authorized / --budget-exhausted / --no-progress   explicit human decisions",
     "  --json                    machine-readable contract",
