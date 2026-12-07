@@ -63,7 +63,7 @@ const STAGE_NATIVE_COMMANDS = Object.freeze({
     discovery: "/speckit-specify",
     specification: "/speckit-specify",
     architecture: "/speckit-plan",
-    planning: "/speckit-plan",
+    planning: "/speckit-tasks",
     implementation: "/speckit-implement",
     verification: "/speckit-analyze",
     review: "/speckit-converge",
@@ -139,6 +139,19 @@ function normNative(native) {
     next,
     allDone: workflows.length > 0 && pending === 0 && blocked === 0
   };
+}
+
+// A native task is executable only if it is not itself blocked. AI Hero's
+// `pending` bucket also contains blocked issues, while the issue tracker and
+// Spec Kit readers already exclude blocked items, so count per workflow.
+function executablePending(workflows = []) {
+  let n = 0;
+  for (const w of workflows) {
+    const pending = Array.isArray(w.pending) ? w.pending.length : 0;
+    const blocked = Array.isArray(w.blocked) ? w.blocked.length : 0;
+    n += w.workflow === "ai-hero" ? Math.max(0, pending - blocked) : pending;
+  }
+  return n;
 }
 
 function requiredByStage(route) {
@@ -256,7 +269,7 @@ export function decideNext(context) {
   // 5. Native dependencies. A blocked downstream task must not deadlock a
   // project that still has an executable (pending) task. Only when every
   // remaining open task is blocked is the project itself dependency-blocked.
-  const executableNative = native.totals.pending > 0;
+  const executableNative = executablePending(native.workflows) > 0;
   if (native.totals.blocked > 0) {
     const blockedTitles = native.workflows
       .flatMap(w => (w.blocked ?? []).map(b => (b.title ?? b.file ?? "?") + (b.blockedBy ? " (" + b.blockedBy + ")" : "")))

@@ -188,11 +188,14 @@ export function buildPlan(input = {}) {
   const native = { workflows: [...aiHeroProgress(target), ...specKitProgress(target), ...issues] };
   const snap = snapshotTarget(target, ROOT, "NOT_RUN", opts.agent);
   const detected = detectExistingWorkflow(target, snap, native.workflows);
-  if (detected?.conflict) {
+  // Two footprints are only ambiguous without an explicit choice. An explicit
+  // --workflow resolves the conflict; without one, fail closed.
+  if (detected?.conflict && !opts.workflow) {
     throw new Error("Multiple existing workflows detected in target (" + detected.workflows.join(", ") +
       "); pass --workflow to choose one or remove the conflicting footprint. Refusing to switch silently.");
   }
   const recovering = !opts.workflow && detected !== null;
+  const detectedWorkflow = detected?.conflict ? null : (detected?.workflow ?? null);
   const selection = recommend({
     task: opts.task, mode, scope: opts.scope, risk: opts.risk,
     traceability: opts.traceability, newProduct: opts.newProduct,
@@ -202,8 +205,9 @@ export function buildPlan(input = {}) {
   if (selection.status !== "CANDIDATE") {
     throw new Error("Workflow selection blocked: " + selection.reason);
   }
-  selection.existingWorkflow = detected?.workflow ?? null;
-  selection.conflictWithExisting = !!(opts.workflow && detected && detected.workflow !== opts.workflow);
+  selection.existingWorkflow = detectedWorkflow;
+  selection.conflictWithExisting = !!opts.workflow && detected !== null &&
+    (detected.conflict === true || detected.workflow !== opts.workflow);
   const wfState = workflowState(target, opts.agent, selection.workflow, selection, native.workflows, snap);
   const ledger = ledgerInfo(target, opts.ledger);
   let evidence = null;

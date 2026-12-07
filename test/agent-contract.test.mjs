@@ -179,8 +179,9 @@ test("a remote issue export resumes as a native mechanism", () => {
 });
 
 test("an executable task proceeds even when downstream tasks are blocked", () => {
+  // AI Hero keeps blocked issues inside `pending`; 02 is executable, 03 is blocked.
   const c = contract({
-    native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [{ title: "02" }], blocked: [{ title: "03", blockedBy: "02" }], next: { title: "02" } }] }
+    native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [{ title: "02" }, { title: "03" }], blocked: [{ title: "03", blockedBy: "02" }], next: { title: "02" } }] }
   });
   assert.equal(c.decision.type, "CAN_EXECUTE");
   assert.ok(c.decision.reasons.some(r => r.code === "DOWNSTREAM_BLOCKED"));
@@ -194,6 +195,23 @@ test("a project with no executable task and unmet dependencies is blocked", () =
   assert.equal(c.decision.type, "BLOCKED_DEPENDENCY");
   assert.equal(c.decision.canProceed, false);
   assert.ok(c.decision.reasons.some(r => r.code === "DEPENDENCY_BLOCKED"));
+});
+
+test("AI Hero's pending bucket includes blocked issues, so an all-blocked backlog is blocked", () => {
+  // aiHeroProgress puts every incomplete issue in `pending` and the blocked
+  // subset in `blocked`, so pending=1/blocked=1 means zero executable tasks.
+  const allBlocked = contract({
+    native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [{ title: "03" }], blocked: [{ title: "03", blockedBy: "02" }], next: null }] }
+  });
+  assert.equal(allBlocked.decision.type, "BLOCKED_DEPENDENCY");
+  assert.equal(allBlocked.nativeTask.totals.pending, 1);
+
+  // Two incomplete issues, one blocked: one executable remains.
+  const mixed = contract({
+    native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [{ title: "02" }, { title: "03" }], blocked: [{ title: "03", blockedBy: "02" }], next: { title: "02" } }] }
+  });
+  assert.equal(mixed.decision.type, "CAN_EXECUTE");
+  assert.ok(mixed.decision.reasons.some(r => r.code === "DOWNSTREAM_BLOCKED"));
 });
 
 test("independent review is required and self-review is rejected", () => {

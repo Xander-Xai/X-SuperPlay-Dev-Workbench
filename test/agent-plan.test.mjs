@@ -104,6 +104,25 @@ test("plan resumes native AI Hero tasks without a task database", () => {
   }
 });
 
+test("plan treats an all-blocked AI Hero backlog as a dependency block", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-aihero-blocked-"));
+  try {
+    initRepo(dir);
+    mkdirSync(join(dir, ".scratch", "demo", "issues"), { recursive: true });
+    writeFileSync(join(dir, ".scratch", "demo", "spec.md"), "# Blocked\n\n**Status:** approved\n");
+    writeFileSync(join(dir, ".scratch", "demo", "issues", "01-a.md"), "# 01: A\n\n**Blocked by:** 9: missing\n\n- [ ] one\n");
+    const r = runPlan(["--target", dir, "--task", "feature", "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.workflow.id, "ai-hero");
+    assert.equal(c.nativeTask.totals.pending, 1);
+    assert.equal(c.nativeTask.totals.blocked, 1);
+    assert.equal(c.decision.type, "BLOCKED_DEPENDENCY");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("plan reads Spec Kit native tasks and honors an explicit workflow pin", () => {
   const dir = mkdtempSync(join(tmpdir(), "workbench-plan-speckit-"));
   try {
@@ -174,6 +193,22 @@ test("plan fails closed when two existing workflows conflict", () => {
     const r = runPlan(["--target", dir, "--task", "feature", "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
     assert.equal(r.status, 2);
     assert.match(r.stderr, /Multiple existing workflows/);
+
+    // An explicit --workflow resolves the ambiguity instead of failing closed.
+    const chosen = runPlan(["--target", dir, "--task", "feature", "--workflow", "spec-kit",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(chosen.status, 0, chosen.stderr);
+    const cc = JSON.parse(chosen.stdout);
+    assert.equal(cc.workflow.id, "spec-kit");
+    assert.equal(cc.workflow.conflictWithExisting, true);
+
+    // The reviewer's exact escape hatch: explicit ai-hero over a dual footprint.
+    const hero = runPlan(["--target", dir, "--task", "feature", "--workflow", "ai-hero",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(hero.status, 0, hero.stderr);
+    const hc = JSON.parse(hero.stdout);
+    assert.equal(hc.workflow.id, "ai-hero");
+    assert.equal(hc.workflow.conflictWithExisting, true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
