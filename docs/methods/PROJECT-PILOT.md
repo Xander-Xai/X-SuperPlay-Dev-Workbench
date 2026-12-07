@@ -32,7 +32,9 @@ xander init ../your-project --profile saas,web,backend --tier B --dry-run
 
 **停机条件**：目标没有访问授权、当前事实不可核对、需操作真实客户/秘密数据、要求凭据或外部有副作用写入却未批准。先报 `BLOCKED`，不进入实现。
 
-## 2. 复制到产品仓的最小 Spec
+## 2. 最小 Spec 示例（仅新需求或缺少已批准规范时）
+
+以下为新产品练习示例；已有批准的 Spec、原生任务或治理总账直接复用，不复制示例覆盖原需求。
 
 ```markdown
 # SPEC-001 · 可引用的知识问答 MVP（草案）
@@ -123,7 +125,7 @@ IF FAIL + 新假设 + 预算: 同 Ticket 下一次尝试
 IF FAIL 无新证据两次/越权/安全风险/预算用尽: STOP 并移交人类
 ```
 
-**Loop 记录模板**（每次实际执行填一条，不填写就不能声明完成）：
+**Loop 记录模板**（每次实际执行在原生 Ticket、已有治理总账或现有 PR/Issue 回执中填一条，不单独生成新报告；不填写就不能声明完成）：
 
 | 字段 | 必填证据 |
 |---|---|
@@ -140,20 +142,20 @@ IF FAIL 无新证据两次/越权/安全风险/预算用尽: STOP 并移交人�
 
 ```text
 角色：真实全栈项目的受限 Coding Agent。仅执行当前获批准的一张 Tracer Ticket。
-目标：根据项目本地 AGENTS.md/CLAUDE.md 与 docs/specs 中确认的 Spec 工作。
+目标：根据项目本地 AGENTS.md/CLAUDE.md 与已批准的原生 Spec/任务或 Owner 指定治理总账工作；路径以目标项目实际约定为准。
 方法入口：X-SuperPlay-Dev-Workbench/docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md
 优先级：项目的安全/权限规则和现有测试事实 > 该方法指南 > 本提示词。
 
 第一阶段只读：
 1. 输出 repo、HEAD/dirty、AGENTS/CLAUDE、可复现命令、相关接口与风险；
 2. 标明 FACT / ASSUMPTION / UNKNOWN；核实本轮授权，绝不读取或输出凭据；
-3. 形成一页可验收 Spec 与 AC（含权限/失败负例）、按依赖的首张纵切 Ticket；
+3. 已有批准的 Spec/任务/治理总账时，直接读取原文件、固定 ID/AC、当前授权与依赖，恢复当前 Ticket；仅缺少批准规范的新需求才按所选上游形成最小 Spec/AC 和纵切 Ticket，不重做全景审计或新建平行总账；
 4. 提议最小 Skills 与 Harness 反馈路径，说明第三方 Skills 是否真的安装/加载；
 5. 如存在阻断点先汇报，不要写代码或调用有副作用工具。
 
 只有当前 Ticket 已批准且权限/预算/测试入口明确后：
 A. 复现或先写失败测试；B. 最小实现；C. 运行真实允许的验证；
-D. 做 Spec+Standards 双轴 Review，保存命令/退出码/证据；
+D. 按风险与项目规则完成 Spec+Standards 双轴 Review（需要独立审查时交给非 writer 的 Reviewer），保存命令/退出码/证据；原地更新当前任务和跨阶段未关闭问题，不把阶段证据就绪等同于最终验收；
 E. 若两次重复失败却无新假设、新证据，或出现越权、秘密、不可逆影响、成本超支，立刻 STOP。
 无明确批准禁止自动 push/merge/deploy/付费/第三方安装/数据删除。
 输出按 AC 列 PASS/FAIL/UNKNOWN/NOT_RUN 和下一步，绝不把 Mock/CI 成功冒充用户验收。
