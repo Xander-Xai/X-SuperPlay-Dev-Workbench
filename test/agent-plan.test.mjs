@@ -239,6 +239,54 @@ test("plan still sees untracked files when the target hides them in Git config",
   }
 });
 
+test("plan rejects a staged rename even when its target path is the evidence file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-rename-"));
+  try {
+    const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    initRepo(dir);
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "src", "module.mjs"), "export const value = 1;\n");
+    git("add", "src/module.mjs");
+    assert.equal(git("commit", "-qm", "module").status, 0);
+    const head = git("rev-parse", "HEAD").stdout.trim();
+    assert.equal(git("mv", "src/module.mjs", "evidence.json").status, 0);
+    writeFileSync(join(dir, "evidence.json"), JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [{ stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" }],
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: head, locator: "commit " + head }]
+    }));
+    const r = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", "evidence.json", "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.target.dirty, true);
+    assert.ok(c.decision.reasons.some(x => x.code === "DIRTY_TARGET_EVIDENCE"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plan accepts a nested untracked evidence file as the only uncommitted path", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-nested-"));
+  try {
+    const head = initRepo(dir);
+    mkdirSync(join(dir, "evidence"), { recursive: true });
+    writeFileSync(join(dir, "evidence", "evidence-report.json"), JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [{ stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" }],
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: head, locator: "commit " + head }]
+    }));
+    const r = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", "evidence/evidence-report.json", "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.target.dirty, false);
+    assert.ok(!c.decision.reasons.some(x => x.code === "DIRTY_TARGET_EVIDENCE"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("plan stops on no-progress or an untraceable approval", () => {
   const dir = mkdtempSync(join(tmpdir(), "workbench-plan-stop-"));
   try {
@@ -256,6 +304,14 @@ test("plan stops on no-progress or an untraceable approval", () => {
     const blocked = JSON.parse(bare.stdout);
     assert.equal(blocked.decision.type, "AWAITING_APPROVAL");
     assert.ok(blocked.decision.reasons.some(x => x.code === "APPROVAL_REFERENCE_MISSING"));
+
+    writeFileSync(join(dir, "ledger.md"), " \n");
+    const whitespace = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--ledger", "ledger.md", "--json"]);
+    assert.equal(whitespace.status, 0, whitespace.stderr);
+    const untraceable = JSON.parse(whitespace.stdout);
+    assert.equal(untraceable.decision.type, "AWAITING_APPROVAL");
+    assert.ok(untraceable.decision.reasons.some(x => x.code === "APPROVAL_REFERENCE_MISSING"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

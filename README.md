@@ -184,7 +184,7 @@ X-SuperPlay-Dev-Workbench/
 ├── bin/xander.mjs          # npm bin 入口
 ├── src/                    # 浏览器安全领域模块 + Web UI
 ├── tools/                  # CLI 实现、检查、构建与安全门禁
-├── test/                   # node:test 测试套件（本地 244 项；CI 跳过依赖本地上游夹具的用例）
+├── test/                   # node:test 测试套件（本地 246 项；CI 跳过依赖本地上游夹具的用例）
 ├── docs/                   # 架构、CLI、方法、路线包、学习材料与历史回执
 ├── migration/              # 迁移清单与历史溯源
 └── .github/                # CI、Pages、Issue/PR 模板、Dependabot

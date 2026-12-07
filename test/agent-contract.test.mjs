@@ -224,12 +224,16 @@ test("evidence against a dirty, unknown or unidentifiable target is rejected", (
   assert.ok(unknownSha.decision.reasons.some(r => r.code === "UNKNOWN_TARGET_SHA"));
 });
 
-test("an existing but empty ledger is not traceable approval", () => {
-  const c = contract({
+test("an existing but empty or unverified ledger is not traceable approval", () => {
+  const empty = contract({
     requirement: { status: "approved", refs: [], ledger: { path: "docs/ledger.md", exists: true, nonEmpty: false, title: null } }
   });
-  assert.equal(c.decision.type, "AWAITING_APPROVAL");
-  assert.ok(c.decision.reasons.some(r => r.code === "APPROVAL_REFERENCE_MISSING"));
+  assert.equal(empty.decision.type, "AWAITING_APPROVAL");
+  assert.ok(empty.decision.reasons.some(r => r.code === "APPROVAL_REFERENCE_MISSING"));
+  const unverified = contract({
+    requirement: { status: "approved", refs: [], ledger: { path: "docs/ledger.md", exists: true, title: "Ledger" } }
+  });
+  assert.equal(unverified.decision.type, "AWAITING_APPROVAL");
 });
 
 test("a conflict outside the route does not block the route", () => {
@@ -248,7 +252,7 @@ test("a conflict outside the route does not block the route", () => {
 
 test("custom ledger is a pointer, not parsed progress", () => {
   const c = contract({
-    requirement: { status: "approved", refs: [], ledger: { path: "docs/ledger.md", exists: true, title: "Ledger" } }
+    requirement: { status: "approved", refs: [], ledger: { path: "docs/ledger.md", exists: true, nonEmpty: true, title: "Ledger" } }
   });
   assert.equal(c.nativeTask.mechanism, "governance-ledger");
   assert.match(c.nativeTask.ledgerNote, /不解析/);
@@ -309,7 +313,7 @@ test("no-progress stops execution and maps to the existing terminal state", () =
 });
 
 test("stage basis reports how the current stage was chosen", () => {
-  const ledger = { status: "approved", refs: [], ledger: { path: "l.md", exists: true, title: "l" } };
+  const ledger = { status: "approved", refs: [], ledger: { path: "l.md", exists: true, nonEmpty: true, title: "l" } };
   const native = contract({ requirement: ledger });
   assert.equal(native.stage.basis, "NATIVE_TASKS");
   const evidence = report([verified("implementation", "test")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit" });

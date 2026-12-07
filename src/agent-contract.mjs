@@ -64,7 +64,7 @@ function normRequirement(input = {}) {
     ? {
         path: String(input.ledger.path ?? ""),
         exists: input.ledger.exists === true,
-        nonEmpty: input.ledger.nonEmpty !== false,
+        nonEmpty: input.ledger.nonEmpty === true,
         title: isNonEmptyString(input.ledger.title) ? input.ledger.title.slice(0, 200) : null
       }
     : null;

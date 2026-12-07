@@ -21,7 +21,7 @@ export function targetRepoState(target) {
   const head = git(["rev-parse", "HEAD"]);
   // Force untracked enumeration so a local status.showUntrackedFiles=no cannot
   // hide uncommitted work; a failed status stays null (unknown), never clean.
-  const status = spawnSync("git", ["-C", target, "-c", "status.showUntrackedFiles=normal", "status", "--porcelain"], { encoding: "utf8", windowsHide: true });
+  const status = spawnSync("git", ["-C", target, "-c", "status.showUntrackedFiles=all", "status", "--porcelain"], { encoding: "utf8", windowsHide: true });
   return {
     gitRoot: resolve(top.stdout.trim()),
     isGitRoot: samePath(resolve(top.stdout.trim()), resolve(target)),

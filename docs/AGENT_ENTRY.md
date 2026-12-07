@@ -36,7 +36,7 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 | `--traceability`、`--new-product` | 工作流选型输入（偏向 spec-kit） |
 | `--addons ai-application,rag,agent,payments` | AI Overlay / 支付义务；影响证据计划（如 eval） |
 | `--requirement approved\|draft\|unknown` | 需求批准状态；默认 `unknown` → 需澄清 |
-| `--requirement-ref <id>` | 可重复；需求 / AC 引用。`approved` 但没有引用且没有存在的总账时仍为 `AWAITING_APPROVAL` |
+| `--requirement-ref <id>` | 可重复；需求 / AC 引用。`approved` 但没有引用且没有非空治理总账时仍为 `AWAITING_APPROVAL` |
 | `--ledger <path>` | Owner 指定的治理总账（相对目标）；缺失时明确 BLOCKED，不重建 |
 | `--evidence <file>` | 导入 `LOCAL_EVIDENCE_REPORT` JSON（只读、不可信）；路径相对目标，绝对路径可直接使用。位于目标内的证据文件必须是唯一的未提交路径 |
 | `--reviewer <id>`、`--implementer <id>` | 独立审查身份；两者必须同时给出且不同，省略任一都不算独立审查 |
@@ -100,7 +100,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 - 证据导入格式：`{"schemaVersion":1,"kind":"LOCAL_EVIDENCE_REPORT","status":"IMPORTED_NOT_TRUSTED",items:[...],identities:[...]}`；导入只是声明，默认不可信。
 - `items[].state` 只使用 `NOT_RUN / BLOCKED / IN_PROGRESS / VERIFIED / UNKNOWN`；`VERIFIED` 必须带 `command`、`result`、`artifact` 且 `layer` 属于已执行层。
 - 没有 `identities[].sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、或目标工作树有未提交改动（含状态未知）时，导入证据不能证明当前候选，契约返回 `NEEDS_EVIDENCE`。
-- 证据文件本身不算候选改动：它位于目标内时，必须是唯一的未提交路径；其他未提交改动仍阻断。提交证据会移动 HEAD 并使其自身过期，因此证据通常放在目标之外或 Git 忽略的路径。`git status` 强制枚举未跟踪文件，本地 `status.showUntrackedFiles=no` 不能隐藏改动。
+- 证据文件本身不算候选改动：它位于目标内时，必须是唯一的未提交路径；其他未提交改动仍阻断。重命名/复制记录永远不算“只有证据文件”，未跟踪目录会展开到具体文件。提交证据会移动 HEAD 并使其自身过期，因此证据通常放在目标之外或 Git 忽略的路径。`git status` 以 `--untracked-files=all` 强制枚举未跟踪文件，本地 `status.showUntrackedFiles=no` 不能隐藏改动。
 - `identities[].sourceCommit` 与目标当前 HEAD 不一致时，契约标记证据过期（`STALE_EVIDENCE`），不得沿用。
 - 同一阶段内 `VERIFIED` 与 `BLOCKED` 并存视为冲突；阶段内非必需类型的 `BLOCKED` / `UNKNOWN` 观察同样阻断该阶段。
 - 五层能力状态分开记录；安装文件、读文档、Mock 或作者自述都不能升级为 `NATIVE_INVOKED` / `WORKFLOW_VERIFIED`。

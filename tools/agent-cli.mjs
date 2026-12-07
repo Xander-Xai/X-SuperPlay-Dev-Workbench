@@ -102,10 +102,12 @@ function ledgerInfo(target, ledgerPath) {
   try {
     const st = lstatSync(path);
     exists = st.isFile() && !st.isSymbolicLink();
-    nonEmpty = exists && st.size > 0;
     if (exists && st.size <= MAX_EVIDENCE_BYTES) {
       const text = readMaybe(path) ?? "";
+      nonEmpty = text.trim().length > 0;
       title = (text.match(/^#\s+(.+)$/m) ?? [])[1]?.trim().slice(0, 200) ?? null;
+    } else {
+      nonEmpty = exists && st.size > 0;
     }
   } catch { exists = false; }
   return { path, exists, nonEmpty, title };
@@ -128,15 +130,24 @@ function loadEvidence(target, evidencePath) {
 // An imported evidence file may live inside the target and still be untracked;
 // that one path does not change the candidate under test. Any other modified or
 // untracked path keeps the worktree dirty and is rejected by the contract.
+// `-z` plus `--untracked-files=all` lists nested untracked files individually
+// and exposes both sides of a rename/copy, so neither can hide a candidate file.
 function dirtyExcludingEvidence(target, gitRoot, evidencePath) {
-  const r = spawnSync("git", ["-C", target, "-c", "status.showUntrackedFiles=normal", "status", "--porcelain"], { encoding: "utf8", windowsHide: true });
+  const r = spawnSync("git", ["-C", target, "-c", "status.showUntrackedFiles=all", "status", "--porcelain", "-z"], { encoding: "utf8", windowsHide: true });
   if (r.status !== 0) return null;
-  const remaining = String(r.stdout).split(/\r?\n/).filter(Boolean).filter(line => {
-    const raw = line.slice(3).trim();
-    const text = raw.includes(" -> ") ? raw.split(" -> ").pop() : raw;
-    const cleaned = text.replace(/^"|"$/g, "").replace(/\\"/g, "\"");
-    return !samePath(resolve(gitRoot ?? target, cleaned), evidencePath);
-  });
+  const entries = String(r.stdout).split("\0").filter(Boolean);
+  const remaining = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    const status = entry.slice(0, 2);
+    const paths = [entry.slice(3)];
+    if (status.includes("R") || status.includes("C")) {
+      const source = entries[++i];
+      if (source !== undefined) paths.push(source);
+    }
+    const onlyEvidence = paths.length === 1 && samePath(resolve(gitRoot ?? target, paths[0]), evidencePath);
+    if (!onlyEvidence) remaining.push(entry);
+  }
   return remaining.length > 0;
 }
 
