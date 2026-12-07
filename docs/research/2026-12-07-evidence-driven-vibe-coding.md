@@ -81,7 +81,7 @@
 | [GitLab documentation workflow](https://docs.gitlab.com/development/documentation/workflow/) · [Diátaxis](https://diataxis.fr/start-here/) · [Michael Nygard ADR](https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions) | 文档与代码同变更审查；面向用户分类；ADR 被替代时保留理由与链接 | 不为每个小任务建立 ADR；Git 可恢复仅限已跟踪且可访问的历史 |
 | [Thoughtworks AI-driven documentation sprawl](https://www.thoughtworks.com/radar/techniques/ai-driven-documentation-sprawl) · [Agent instruction bloat](https://www.thoughtworks.com/radar/techniques/agent-instruction-bloat) | 主动剪枝、合并和精简 Agent 指令 | 行业观察，非统一阈值 |
 | [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/)（entropy and garbage collection） · [Maintaining software with GPT-6](https://developers.openai.com/blog/maintaining-software-with-the-gpt-6-family) | 规则机械化、持续清理、静态与运行期证据 | 案例不证明本项目已具备运行时强制 |
-| [Don't Over-Engineer It, arXiv:2612.04613](https://arxiv.org/abs/2612.04613)（2026-12-02 预印本） | SWE-bench Verified 6,790 agent-task pairs；最小修改约束实验涉及14模型，平均 OES 减40%，排除测试减14%，总体解决率变化不显著、个别模型退化 | 不把参考补丁行数当正确性证明；不照搬禁止测试/错误处理规则；无法推断 GPT 必然最严重或训练原因 |
+| [Don't Over-Engineer It, arXiv:2612.04613](https://arxiv.org/abs/2612.04613)（2026-12-02 预印本） | SWE-bench Verified 6,790 agent-task pairs（14个公开 Agent）；另一个干预实验涉及14模型/7供应商，平均 OES 减40%，排除测试减14%；参考补丁1–1.5倍组与超过10倍组的解决率分别为59.6%和34.8%（观察性关联）；总体解决率变化不显著、个别模型退化 | 不把参考补丁行数当正确性证明；不照搬禁止测试/错误处理规则；无法推断 GPT 必然最严重或训练原因 |
 | [Google code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) · [Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) · [YAGNI](https://martinfowler.com/bliki/Yagni.html) | 聚焦 diff，拒绝推测性抽象与无关改动 | 复杂度与行数只是信号，必要安全与可靠性保留 |
 | [GitHub Copilot Cleanup Specialist](https://docs.github.com/en/copilot/tutorials/customization-library/custom-agents/cleanup-specialist) · [Claude /simplify](https://code.claude.com/docs/zh-CN/commands) · [ECC refactor-clean](https://github.com/affaan-m/ECC/blob/main/commands/refactor-clean.md) | 复用、死代码、重复、质量及文档清理，前后验证 | 候选参考，不安装或自动执行；宿主命令能力需实测 |
 | [Knip](https://github.com/webpro-nl/knip) · [jscpd](https://github.com/kucherenko/jscpd) · [GitHub artifact retention](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts) | 未使用依赖/出口/文件、重复检测、按保留期清理产物 | 扫描是假阳性候选，动态入口需核验；CI 产物默认90天非永久证据 |
@@ -101,3 +101,22 @@
 - [ ] H09 真实项目卫生治理实测（NOT_RUN，不属本次文档 PR 的完成条件）。
 
 补充回读：候选 `a1794213021e609a57c8ec73aa876b72fa282b60` 的 GitHub 文件已回读并核查 H01–H07 对应内容，compare 相对于上一轮候选仅修改5个已有 Markdown 文件；无新增报告、运行时、测试或工作流。H08 仍需最终 SHA 的真实 CI 及独立验收；H09 仍 NOT_RUN。以上是作者的覆盖检查，不是独立审核。
+
+## 6. 两轮成果的严格收口复核（2026-12-07）
+
+在原候选 `7f4a6f909611afa146c79cf19d74cf40aeba536d` 上重新读取10个实际文档，核对两轮要求，不依据复选框本身判断完成。发现并补齐：
+
+| 复核发现 | 实际处置与归属 |
+|---|---|
+| H01/H02：保留策略缺少具体演进选择和目录示例 | 主方法补 Flow-back/Flow-forward/Living spec、目录仅示例、原生路径及证据边界；依据 [官方概念](https://github.com/github/spec-kit/blob/main/docs/concepts/spec-persistence.md) |
+| H04：原则已有，缺少容易理解的代码反例 | Brownfield 增加可信 Order 枚举 vs 重复校验的示例；明确边界条件 |
+| H07：卫生检查未在日常入口与总方法充分可发现 | README 和 METHOD 直接引用最小充分实现/交付收口；六能力层加两个横切视角，不增加阶段 |
+| H01–H07：研究入口分散 | UPSTREAM-SOURCES 指向本记录的补充研究，不复制来源表 |
+| H04：实证数据口径 | 复核 arXiv:2612.04613 摘要及正文，区分14个公开 Agent 的观察数据与14模型干预，保留59.6%/34.8%相关性，不以少行数证明正确性 |
+| D19/H08：CI 与独立 Reviewer 混合 | 分开记录；不由作者自批 |
+
+覆盖复核：D01–D05 研究/方法及来源；D06–D10 主方法工件/RTM/变更/四层验证；D11 协作；D12 Brownfield 18维；D13–D16 方法/Pilot/README/原生入口及效率试点；D17–D18 AGENTS/README/CLI 与公开边界。H01–H03 主方法/AGENTS；H04–H06 Brownfield/AGENTS（必要防御、减法、14类风险）；H07 Pilot/README/METHOD。D01–D18、H01–H07 是文档覆盖，不代表目标项目实际执行。
+
+原候选真实 CI：GitHub Actions [run 47762275210](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/actions/runs/47762275210)，verify job head 为 `7f4a6f909611afa146c79cf19d74cf40aeba536d`，catalog/DOM、依赖扫描、安全门禁、测试、Pages build、静态站点 smoke 全 success。收口后新候选需重新验证，旧绿灯不能代替新 SHA；最新实际 CI 以 PR check 为准。未运行本地 npm verify。D19/H08 独立 Reviewer 仍待执行；D20/H09 真实项目 NOT_RUN。仅完成作者复核，不冒充独立验收或产品发布。
+
+来源复核边界：本轮重新取得 Spec Kit 官方保留模型正文、Thoughtworks Agent instruction bloat 正文及文档蔓延检索结果、OpenAI maintenance 官方检索结果、arXiv:2612.04613 摘要/正文。其余链接沿用前两轮来源，不声称逐个重新打开核验；社区分享不是实证。若页面抓取不可用，不将其标为已读全文。
