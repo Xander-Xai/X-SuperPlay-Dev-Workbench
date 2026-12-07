@@ -53,6 +53,7 @@ xander <command> [options]
 | `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed`；本地修改过的 Skill 需显式 `--confirm-overwrite-modified` |
 | `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
 | `status` | 只读原生进度：目标、已完成、未完成、阻塞、下一步 | `--target`、`--json` |
+| `plan` | 只读合成 `AGENT_EXECUTION_CONTRACT`：唯一工作流、真实安装状态、当前阶段、证据门禁、下一步决策与阻断原因；不安装、不执行、不写目标 | `--target`、`--type`、`--task`、`--tier`、`--mode`、`--scope`、`--risk`、`--impact`、`--agent`、`--workflow`、`--requirement approved\|draft\|unknown`、`--requirement-ref`（可重复）、`--ledger`、`--evidence`、`--reviewer`、`--implementer`、`--release-authorized`、`--budget-exhausted`、`--json` |
 
 ### 退出码
 
@@ -69,6 +70,8 @@ xander init ../my-app --profile saas,web,backend --tier B --dry-run
 xander recommend --task feature --scope large --json
 xander upstream install --task feature --target ../my-app --agent codex --apply --confirm-reviewed
 xander status --target ../my-app --json
+xander plan --target ../my-app --type saas --task feature --requirement approved --json
+xander plan --target ../my-app --ledger docs/governance-ledger.md --evidence evidence.json --json
 xander task bug --type=saas --json
 xander route-pack mini-program --json
 xander recommend --task refactor --scope small --risk low --language python
@@ -94,6 +97,20 @@ xander playbook brownfield
 
 - **AI Hero**：有 `skills-lock.json`。`upstream restore` 用官方 `skills install --frozen-lockfile` 把缺失或被改动的 Skill 文件恢复到固定 commit；不升级，默认拒绝覆盖本地修改。
 - **Spec Kit**：没有锁恢复，也没有对应的 `upstream restore`。用 Git 恢复项目，或在空的干净目录重新 `specify init`；不要承诺不存在的恢复能力。
+
+## 3.1 `plan`：外部项目 Agent 执行契约
+
+`xander plan` 是外部目标项目 Coding Agent 的唯一机器入口（说明见 [AGENT_ENTRY.md](AGENT_ENTRY.md)）。它只读目标目录并组合既有规则，不调用模型、不安装、不执行工作流、不写目标文件。
+
+- 输出 `kind: AGENT_EXECUTION_CONTRACT`、`contractVersion: agent-execution-contract/v1`、`status: DERIVED_NOT_EXECUTED`。
+- `workflow` 来自 `recommend`；`--workflow` 固定选型，与规则一致记为 pinned，不一致标记为 override。`installState` 为 `NOT_REQUIRED / NOT_INSTALLED / FILES_PRESENT / FILES_VERIFIED / INTEGRATION_PRESENT / UNKNOWN`，文件存在不等于宿主已发现。
+- `capabilities.status` 分开记录五层：能力已定义 / 文件已安装 / 宿主已发现 / 原生已调用 / 工作流已验证；后三层没有真实回执时保持 `NOT_RUN`。
+- `--requirement` 决定澄清与批准：`unknown` → `NEEDS_CLARIFICATION`（低风险有界 `bug` / `documentation` / `dependency-update` 且 `--risk low` 例外）；`draft` → `AWAITING_APPROVAL`；`approved` 才进入执行判断。
+- `--ledger` 只检查 Owner 指定总账是否存在并输出指针；缺失 → `EXTERNAL_BLOCKED`，不初始化新任务清单。任意 Markdown 总账仍由 Agent 直接读取。
+- `--evidence` 导入 `LOCAL_EVIDENCE_REPORT`：证据默认不可信；缺少必需证据 → `NEEDS_EVIDENCE`；证据身份 `sourceCommit` 与当前 HEAD 不一致 → 过期证据阻断；同一阶段冲突证据不得晋级。
+- 评审阶段要求 `--reviewer` 与 `--implementer` 分离，否则 `NEEDS_INDEPENDENT_REVIEW`；发布/运行阶段无 `--release-authorized` 时返回 `OWNER_DECISION`；`--budget-exhausted` 返回 `STOP(BUDGET_EXHAUSTED)`。
+- 决策对象包含 `type`、`canProceed`、`reasons`、`blockers`、`nextAction`、可选 `nextCommand`；`STOP` 带 `COMPLETE / BUDGET_EXHAUSTED / NO_PROGRESS`。契约不推断任何交付层，`gates.deliveryState.consumerAccepted` 恒为 `false`。
+- 退出码：`0` 契约已生成（含阻断决策）；`2` 参数、目标或证据文件非法。契约是执行指导，不是授权，也不能强制控制外部 Agent。
 
 ## 4. 验证层级
 

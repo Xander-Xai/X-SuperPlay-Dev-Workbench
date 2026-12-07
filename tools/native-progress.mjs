@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// Read-only native task progress (AI Hero .scratch/, Spec Kit specs/).
+// Shared by `xander status` and `xander plan`. Never writes, never parses an
+// arbitrary governance ledger: a custom ledger is read by the agent itself.
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+
+export function readMaybe(file) { try { return readFileSync(file, "utf8"); } catch { return null; } }
+
+export function samePath(a, b) {
+  const ra = resolve(a);
+  const rb = resolve(b);
+  return process.platform === "win32" ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
+}
+
+export function targetRepoState(target) {
+  const git = (args) => spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
+  const top = git(["rev-parse", "--show-toplevel"]);
+  if (top.status !== 0) return { gitRoot: null, headSha: "UNKNOWN", dirty: null, isGitRoot: false };
+  const head = git(["rev-parse", "HEAD"]);
+  const status = git(["status", "--porcelain"]);
+  return {
+    gitRoot: resolve(top.stdout.trim()),
+    isGitRoot: samePath(resolve(top.stdout.trim()), resolve(target)),
+    headSha: head.status === 0 ? head.stdout.trim() : "UNKNOWN",
+    dirty: status.status === 0 ? status.stdout.trim().length > 0 : null
+  };
+}
+
+export function parseNativeMarkdown(text) {
+  const title = (text.match(/^#\s+(.+)$/m) ?? [])[1]?.trim() ?? null;
+  const status = (text.match(/^\*\*Status:\*\*\s*(\S+)/m) ?? text.match(/^Status:\s*(\S+)/m) ?? [])[1] ?? null;
+  const done = [...text.matchAll(/^\s*- \[[xX]\]\s*(.+)$/gm)].map(m => m[1].trim());
+  const pending = [...text.matchAll(/^\s*- \[ \]\s*(.+)$/gm)].map(m => m[1].trim());
+  const blockedBy = (text.match(/^\*\*Blocked by:\*\*\s*(.+)$/m) ?? text.match(/^Blocked by:\s*(.+)$/m) ?? [])[1]?.trim() ?? null;
+  return { title, status, done, pending, blockedBy };
+}
+
+export function listDirs(dir) {
+  try { return readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort(); }
+  catch { return []; }
+}
+
+export function aiHeroProgress(target) {
+  const root = join(target, ".scratch");
+  return listDirs(root)
+    .filter(name => existsSync(join(root, name, "spec.md")) || existsSync(join(root, name, "issues")))
+    .map(name => {
+      const spec = parseNativeMarkdown(readMaybe(join(root, name, "spec.md")) ?? "");
+      const issuesDir = join(root, name, "issues");
+      const issueFiles = (() => { try { return readdirSync(issuesDir).filter(f => f.endsWith(".md")).sort(); } catch { return []; } })();
+      const issues = issueFiles.map(file => ({ file, ...parseNativeMarkdown(readMaybe(join(issuesDir, file)) ?? "") }));
+      const completed = issues.filter(i => i.status === "done" || (i.pending.length === 0 && i.done.length > 0));
+      const pending = issues.filter(i => !completed.includes(i));
+      const blocked = pending.filter(i => {
+        if (!i.blockedBy || /^none/i.test(i.blockedBy)) return false;
+        const id = (i.blockedBy.match(/^(\d+)/) ?? [])[1];
+        return !(id && completed.some(c => c.file.startsWith(id)));
+      });
+      const next = pending.find(i => !blocked.includes(i)) ?? null;
+      return {
+        workflow: "ai-hero", feature: name, goal: spec.title, specStatus: spec.status,
+        done: completed.map(i => ({ file: i.file, title: i.title, items: i.done })),
+        pending: pending.map(i => ({ file: i.file, title: i.title, items: i.pending })),
+        blocked: blocked.map(i => ({ file: i.file, title: i.title, blockedBy: i.blockedBy })),
+        next: next
+          ? { file: next.file, title: next.title }
+          : issues.length
+            ? { file: null, title: "all tickets complete; run code review and human acceptance" }
+            : { file: null, title: "write or import a spec and tickets" }
+      };
+    });
+}
+
+export function specKitProgress(target) {
+  const featureJson = readMaybe(join(target, ".specify", "feature.json"));
+  let featureDir = null;
+  if (featureJson) {
+    try { const j = JSON.parse(featureJson); if (j.feature_directory) featureDir = join(target, j.feature_directory); } catch { /* ignore */ }
+  }
+  if (!featureDir) {
+    const dirs = listDirs(join(target, "specs"));
+    if (dirs.length) featureDir = join(target, "specs", dirs.sort().at(-1));
+  }
+  if (!featureDir || !existsSync(featureDir)) return [];
+  const tasksText = readMaybe(join(featureDir, "tasks.md")) ?? "";
+  const tasks = parseNativeMarkdown(tasksText);
+  const spec = parseNativeMarkdown(readMaybe(join(featureDir, "spec.md")) ?? "");
+  const title = (tasksText.match(/^#\s*Tasks:\s*(.+)$/m) ?? [])[1]?.trim() ?? null;
+  return [{
+    workflow: "spec-kit", feature: featureDir.split(/[\\/]/).filter(Boolean).at(-1), goal: spec.title ?? title,
+    specStatus: spec.status,
+    done: tasks.done.map(x => ({ title: x })),
+    pending: tasks.pending.map(x => ({ title: x })),
+    blocked: [],
+    next: tasks.pending.length ? { title: tasks.pending[0] } : { title: "tasks complete; run /speckit-converge and review" }
+  }];
+}

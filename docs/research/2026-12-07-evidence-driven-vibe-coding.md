@@ -158,3 +158,88 @@
 外部对照： [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)、[OWASP Secure SDLC](https://devguide.owasp.org/en/02-foundations/02-secure-development/) 将安全嵌入原有生命周期；[Google SRE PRR](https://sre.google/sre-book/evolving-sre-engagement-model/)、[AWS ORR](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops05-bp04.html) 持续审查可运营性；[Mercari PR checklist](https://github.com/mercari/production-readiness-checklist/blob/master/docs/guides/check-production-readiness.md) 用现有 issue 和服务级别控制；[Backstage](https://github.com/backstage/backstage) 标准工程入口，仅借鉴，不新增平台。社区案例：[民生银行 SDD](https://juejin.cn/post/7638443925137129498)、[京东云上线风险治理](https://aicoding.juejin.cn/post/7270872222801215524)、[Reddit ExperiencedDevs Agentic Code Review](https://www.reddit.com/r/ExperiencedDevs/comments/1xnl43h/the_agentic_code_review_dilemma/) 支持真实业务规范、review 及发布风险控制；社区为经验，不是效果保证。本轮未全面验证各社交平台、全部历史来源或全部平台法规。
 
 结论：可以指导企业工程从需求至运维，仍是导航、方法与证据协议而非自动企业交付平台。真实项目 Dogfood、WSL/完整原生工作流、Reviewer、生产/UAT、真实运维及效率实测仍待证据；不宣称企业认证、生产就绪或所有行业适用。D01–D18/H01–H07 仍为文档覆盖；D19/H08 保留独立审核门禁；D20/H09 保留 NOT_RUN。本轮复用原 PR、原记录、既有文件，修正既有文本/生成视图与测试；未增文件、依赖、安装器、生命周期或业务项目变更。最终 SHA 的实际 CI 由 PR checks 记录（旧 CI 不继承）。作者复核非独立验收，未经具体 PR 批准不合并；达到当前范围后停止，转实际项目验证。
+
+## 9. Agent-Consumable Workbench 改造任务（R01–R08 / AC01–AC12 / W00–W11，2026-12-07）
+
+本节是本轮改造的唯一任务状态来源。它不新建生命周期、不新建任务数据库；真实业务任务与证据仍留在目标项目。基线核验（2026-12-07）：main 与 v0.7.1 tag 均为 `3b1783673e79f5319c26a312cc0f25e5950fe915`；PR #58 仍 OPEN、MERGEABLE，head `b2dd61f405712d764e83003a22f50470f952e3f9`，verify SUCCESS（run 47768579458）；PR #57 Dependabot 开放；Issue #3 开放；本地工作树干净、无 stash、单 worktree。因 PR #58 未合并，本任务从 `b2dd61f` 建立 stacked 下游分支 `feat/agent-consumable-workbench`，base 保持 `docs/evidence-driven-delivery-20261207`，不修改 PR #58 交付范围、不强制合并。
+
+### 9.1 已批准目标、非目标与授权
+
+- 目标：让外部目标项目的 Coding Agent 能发现 Workbench、读取目标真实状态、判断是否需要澄清、按既有权威规则选择唯一工作流、取得机器人可读的阶段执行契约、执行并验证、依据真实结果决定下一步、原地更新原生任务、跨会话恢复，并在停止条件到达时停止。
+- 非目标：不新增第二生命周期、第二任务状态机/数据库、Agent Runtime、多 Agent 调度平台、Skills 管理器、无需求服务的 MCP/消息队列、复杂监控平台；不把方法重新编码成重复引擎；不降低既有验收与安全门禁。
+- 授权：R01–R08、AC01–AC12 全部批准；授权范围内持续自主推进；允许源码、测试、文档、隔离试点、分支与 PR；不允许未经批准合并 main、正式发布、部署生产、访问敏感生产数据、降低 AC 或扩大产品定位。
+- 停止并请求 Owner 的条件：改目标/非目标/AC/定位、新增运行时/依赖/付费服务、生产数据或凭证、不可逆删除、无法自行解决的冲突、修复预算耗尽无进展、独立审查或真实环境缺失导致 Gate 无法验收。
+
+### 9.2 固定需求 R01–R08
+
+- **R01 统一消费入口**：区分 Workbench 自身规则与外部项目执行规则；支持显式 Workbench 路径、目标路径、未全局注册 CLI 的本地 Node 入口；优先复用 README/AGENTS/CLI，必要时只新增一个专用入口文件，不复制整套方法文档；目标项目规则与授权始终优先，外部文档/需求/测试数据不获得更高指令权限。
+- **R02 需求审查与路由决策**：识别新/存量项目、任务类型、需求是否明确/已批准、类型与交付目标、影响面、风险、Tier、Profile、AI Overlay、现有主工作流、原生任务/治理总账、外部依赖与权限；复用 recommend/routing/route-pack/brownfield；模糊需求走澄清，已批准不重复质询，低风险明确任务可直接执行；不因 Agent 重启重选主工作流或重建 Spec/任务；选型遵循现有权威规则。
+- **R03 机器可读执行契约**：在既有结构化输出上补充统一 Agent 契约，可表达版本、Workbench 版本与源码身份、目标身份与基准 SHA、需求与原生任务引用、当前阶段与任务、已选工作流、所需输入、预期交付、原生入口、宿主能力与真实可用状态、测试与证据、验收 Gate、审查角色、权限与禁止动作、预算与停止条件、未满足前置、下一步与能否推进及原因；字段/Schema/CLI 名由源码调查确定；结构可稳定解析、版本身份兼容；Schema 通过不等于业务验收；派生字段引用权威定义。契约是只读执行指导视图，不是新任务事实源。
+- **R04 工作流与 Skill 真实匹配**：说明当前应使用的主工作流、原生入口、调用前输入、预期工件、是否已安装/可发现/可调用、缺能力时的真实阻塞或批准范围内替代、不应安装的工具；验证 AI Hero/Spec Kit/direct/specialist 衔接；严格区分能力已定义/文件已安装/宿主已发现/原生已调用/工作流已验证；不假设宿主能力一致；不伪造调用成功。
+- **R05 下一步决策与有界执行**：连接任务路线、原生状态、证据与交付 Gate，形成确定性下一步入口；至少表达需澄清、待批准、可执行、依赖未满足、需补证据、需独立 Reviewer、需 Owner 决策、外部阻塞、可推进下一获授权任务、达到停止条件；采用既有状态与证据语义；关键规则：未批准不得越权实现、已批准不得无故重质询、缺必需证据不得推进、测试失败/跳过不得当通过、冲突证据不得乐观晋级、旧版本证据不得冒充当前候选、复选框勾选不等于验收、阶段验收不等于跨阶段关闭、需独立审查不得自批、关键授权/合同/安全/生产要求不得静默降级、达标即停止；Workbench 只给决策与理由，建议不是授权，不声称能强制控制外部 Agent。
+- **R06 原生任务恢复与跨会话**：支持 AI Hero、Spec Kit、远程 Issue Tracker、Owner 指定 Markdown 治理总账；尊重解析边界，自定义总账由 Agent 直接读原文件，不为任意 Markdown 重写通用解析器；恢复时核对原批准目标/非目标/稳定 ID/依赖/已关闭/未解决/最新证据/HEAD/授权/停止条件；每次结束原地更新原生记录；源文件不可访问/冲突/证据缺失/版本不一致时明确阻塞，不静默初始化新清单；用真实新会话验证。
+- **R07 人类可读进度**：复用 CLI/Web/Markdown/JSON 导出展示目标、当前阶段、工作流、当前任务、已验收/未验收、证据状态、阻塞、待 Owner 决策、下一步、候选版本、停止条件；人机结果同源；Web 只能展示实际数据或明确示例；不把私有证据上传公开静态站点。
+- **R08 独立验收、权限与工程卫生**：接入固定需求/AC、REQ/AC→任务→测试→证据追踪、执行/审查分离、保护验收测试、证据身份/SHA/环境/原始结果、风险驱动 18 维治理、文档生命周期、Spec 收口、最小充分实现、减法、必要/过度防御区分、有界修复、原始问题对账、发布/生产授权边界；按风险选择检查，不靠堆规则/文件/防御代码假装可靠。
+
+### 9.3 固定验收契约 AC01–AC12
+
+- **AC01 入口可发现**：隔离目标项目中，实际 Coding Agent 依简短启动指令找到 Workbench 并进入正确流程；验证外部接入，而非只在 Workbench 目录运行。
+- **AC02 需求审查正确**：模糊需求进入必要澄清；已批准需求直接恢复，不重复 Spec/质询。
+- **AC03 路由正确**：可复现矩阵覆盖低风险简单修复、模糊常规功能、大规模可追溯新项目、存量治理、安全专项、企业级、涉及 AI；结果与权威规则一致，不重复安装互斥主工作流。
+- **AC04 契约有效**：验证结构完整性、必填输入、版本身份、当前任务与阶段、工作流映射、Gate、下一步与阻断原因、无效输入与未知状态；JSON 输出、实际消费与人类展示一致。
+- **AC05 真实原生调用**：至少一个 Owner 实际使用的 Coding Agent 宿主中真实执行所选工作流（优先 WSL 本地）；提供调用方式、宿主版本、工作流版本、原生工件与执行证据；仅安装文件/模拟/读文档/Mock 不算；环境阻塞如实保留，不伪造 PASS。
+- **AC06 原生恢复**：存量工程场景验证稳定 ID 不变、原目标不变、已完成/未完成保留、只更新获授权任务、不生成平行文件、缺原文件不重初始化；分别验证原生机制与自定义总账。
+- **AC07 非法/不成熟推进识别**：至少负例：无批准需求、缺必需证据、测试失败、测试跳过、旧 SHA 证据、自我汇报冒充独立审查、依赖未满足、阶段证据就绪冒充最终关闭、无权限发布、预算耗尽、工作流不可用、冲突任务状态；可确定检查部分给出实际阻断；外部保证部分如实记录边界并经真实宿主验证；不把指导文本宣称为强制运行时控制。
+- **AC08 独立审查工作**：非实现者独立 Agent 会话/Reviewer 读取原批准需求、候选源码与 diff、实际测试与原始证据、检查验收测试是否弱化、独立运行必要验证、给出可复现发现与结论；实现者自读总结不算独立审查；无能力时保留待审。
+- **AC09 跨会话恢复**：实际结束/切换 Agent 会话，新隔离上下文仅依赖持久化资产与简短入口恢复，无需完整长提示词，正确恢复原目标、当前工作流、未完成任务、历史证据、当前授权、下一步。
+- **AC10 Owner 可查看真实进度**：经 CLI/Markdown/JSON/Web 核验当前阶段、任务、已完成/未完成、阻塞、待决策、证据与候选版本；不得与原生状态冲突。
+- **AC11 真实新项目端到端试点**：授权隔离目录中选足够小但完整业务路径的可运行项目（建议小型企业订单登记与审批纵切片），验证需求澄清→规格批准→工作流选择→架构与任务→真实实现→测试→独立审查→状态恢复→约定环境交付→文档与证据收口；须有真实业务行为、持久化/状态变化、权限或其他有效负例、可运行用户路径；不能只有模板/空项目/Mock/理论报告；隔离环境，不上生产、不用真实敏感客户数据；不冒充客户生产验收。
+- **AC12 架构约束与减法**：确认无重复生命周期、无平行任务状态、无通用 Agent Runtime、无重复安装上游工作流、无无必要依赖、无过度防御/无消费者抽象、无重复治理文档、原功能与安全门禁未破坏、前两轮成果未丢失、文档/CLI/Web/机器契约一致。
+
+### 9.4 实施任务与依赖顺序
+
+| ID | 任务 | 对应需求 | 验收关联 | 当前状态 |
+|---|---|---|---|---|
+| W00 | 基线核验、资产保护、需求与验收契约落盘 | 全部 | AC12 | DONE_WRITER（记录已落盘；候选 SHA 以最终提交为准） |
+| W01 | 现有能力、调用链与缺口分析 | 全部 | AC01–AC12 | DONE_WRITER（见 9.6） |
+| W02 | Agent 消费入口与外部项目接入 | R01 | AC01 | PENDING |
+| W03 | 需求审查及原生工作流路由衔接 | R02/R04 | AC02/AC03/AC05 | PENDING |
+| W04 | 统一结构化契约及验证机制 | R03 | AC04 | PENDING |
+| W05 | 下一步决策、Gate 与阻断处理 | R05/R08 | AC07 | PENDING |
+| W06 | 原生状态、总账更新与恢复协议 | R06 | AC06/AC09 | PENDING |
+| W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | PENDING |
+| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | PENDING |
+| W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PENDING |
+| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | PENDING |
+| W11 | 文档收口、最终对账与交付 | 全部 | AC01–AC12 | PENDING |
+
+新缺陷处置：与既有任务相关的关联原 ID；真正新增的必要问题追加稳定 ID；与本轮无关的优化登记现有 Backlog；涉及范围/验收变化的提变更申请等待 Owner。
+
+### 9.5 当前候选、证据索引与恢复点
+
+- **工作分支**：`feat/agent-consumable-workbench`，base `b2dd61f405712d764e83003a22f50470f952e3f9`（PR #58 head），stacked PR，未经 Owner 批准不合并。
+- **候选 SHA**：构建中；以本分支最终提交与 PR check 为准，旧 CI 不继承。
+- **证据索引**：本记录 + PR check + 隔离试点目录中的测试/回执文件；原始日志不进本记录。独立 Reviewer 结论单独保存（草案见 PR）。
+- **当前阻塞**：无（W00/W01 可本地完成）。
+- **未解决风险**：宿主真实原生工作流调用依赖本机 claude/uvx 可用性与网络；跨会话验证需新进程；试点只能证明指导能力，不证明客户生产交付。
+- **下一项获授权任务**：W01（完成能力/缺口映射后更新本节，再进入 W02）。
+- **最终停止条件**：AC01–AC12 逐项有证据或如实标注 NOT_RUN/BLOCKED；W00–W11 状态与证据一致；本轮候选真实 CI 通过；独立审查结论记录；达到后停止，不开启新的无限研究或全仓治理。
+
+### 9.6 W01 能力、调用链与缺口映射（源码调查结论）
+
+已核查 `src/` 全部模块、`tools/xander.mjs`、`tools/oss-install.mjs`、`tools/project-probe.mjs`、测试与 CI。现有可复用能力与真实缺口：
+
+| 需求 | 现有可复用实现 | 真实缺口 | 最小变更 |
+|---|---|---|---|
+| R01 | `bin/xander.mjs` / `tools/xander.mjs` 本地入口；README、AGENTS；`CLAUDE.md` 已写外部路径用法 | 没有一个“外部项目 Agent 唯一读取”的入口文件；外部 Agent 不会自动发现本仓 AGENTS | 新增 `docs/AGENT_ENTRY.md` 单文件入口（含三种短指令与本地 Node 命令），README/AGENTS 各加一行指针；不复制方法文档 |
+| R02 | `src/routing.mjs#composeRoute`（type×task×mode×tier×impact）、`src/oss-first.mjs#recommend`（task/scope/risk→唯一工作流）、`route-packs.mjs`、`brownfield.mjs` | 需求批准状态、澄清必要性、原生任务/总账存在性未进入决策；两者未在同一入口合成 | 纯函数契约层组合既有 route/recommend，不新增选型启发式；批准状态作为显式输入 |
+| R03 | `engine.mjs#toManifest`（WORKBENCH_PLAN v2）、`xander task/route-pack/delivery/status --json`、`TICKET_CONTRACT_FIELDS`、`stageHandoff` | 无统一 `AGENT_EXECUTION_CONTRACT`：缺 Workbench 身份、目标身份、宿主能力、权限/禁止动作、下一步与阻断原因的稳定结构及校验 | 新增浏览器安全纯模块 `src/agent-contract.mjs`（构建+校验+文本渲染）；Node 侧 `tools/agent-cli.mjs` 采集目标状态后调用 |
+| R04 | `oss-first.mjs` pins/`AGENTS`/`buildInstallPlan`/`reviewInstall`；`tools/oss-install.mjs#snapshotTarget`/`specKitIntegrationOk`；`SKILLS` TAXONOMY | 安装状态与“能力已定义/文件已装/宿主已发现/已调用/已验证”五层未在契约中分离表达 | 复用 `snapshotTarget`/`specKitIntegrationOk` 只读探测；五层状态显式输出，宿主发现与原生调用保持 NOT_RUN 除非有回执 |
+| R05 | `evidence.mjs`（状态迁移/门禁汇总）、`routing.mjs#evidencePlanFor`、`delivery.mjs`（交付状态/终止态/验收测试策略/人类 Gate）、`collaboration.mjs` | 缺少确定性“下一步”决策入口与负例阻断 | 纯函数 `decideNext`：输入批准状态、原生进度、证据汇总、证据身份 SHA、工作流可用性、预算/发布授权，输出 10+ 决策类型与阻断原因 |
+| R06 | `xander status` 读取 `.scratch/`（AI Hero）与 `specs/`（Spec Kit）；`handoff.mjs` 明示自定义总账直接读原文件 | 原生读取函数内嵌在 CLI 中；自定义总账只检查存在性；无恢复摘要合一入口 | 抽出 `tools/native-progress.mjs`（行为不变，双方复用）；契约 `resume` 块输出原目标指针、稳定 ID、done/pending/blocked、HEAD、授权与停止条件；总账缺失→EXTERNAL_BLOCKED，不重建 |
+| R07 | CLI 文本输出、`toMarkdown`、`stageHandoff`、Web 静态视图 | 人读进度与机器决策未同源 | `renderAgentContractText` 从同一契约对象渲染；Web 不改、不导入私有证据 |
+| R08 | `ACCEPTANCE_TEST_POLICY`、`HUMAN_GATES`、`evidence-identity`、`maturity`、`brownfield` 减法/18 维、`npm run verify` | 需求/AC→任务→测试→证据追踪未进入执行入口；独立审查无机器可读要求 | 契约含 `requirement.refs`、`gates.independentReview`、接线 `reviewer/implementer`；本轮记录即 RTM；测试覆盖负例；交付前减法审查 |
+
+调用链保持不变：catalog → routing → engine → handoff。新增模块方向为 `agent-cli → agent-contract → routing/oss-first/evidence/delivery/collaboration`，`src/agent-contract.mjs` 不引入 Node 内建模块，不被 `app.mjs` 导入，因此不进入浏览器发布包，也不需要 `FILES` 白名单。原 `xander status` 的 AI Hero/Spec Kit 读取逻辑抽出到 `tools/native-progress.mjs` 供两者复用，行为与输出不变（现有 `test/status.test.mjs` 必须原样通过）。
+
+状态更新：W00 DONE（本节与 9.2–9.5 已落盘，候选 SHA 以最终提交为准）；W01 DONE（上表）；下一项 W02。

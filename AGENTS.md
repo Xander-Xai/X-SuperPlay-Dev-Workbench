@@ -15,6 +15,7 @@ This public repository owns the **website, public engineering methodology/adapta
 - Keep every exported evidence state NOT_RUN unless a different, explicit and verifiable evidence import is designed and independently audited.
 - Never add a public client-side GitHub token, API secret, remote script installer or production deployment action.
 - Run npm run verify. Code changes should also be smoke-tested with npm run dev and reviewed on mobile.
+- An external target project's Coding Agent consumes this repository only through [docs/AGENT_ENTRY.md](docs/AGENT_ENTRY.md): it reads that file, runs `xander plan --target <dir>` (read-only, offline, no writes) and follows the derived `AGENT_EXECUTION_CONTRACT`. The contract is advisory guidance, not authorization, not a second task database, and not runtime enforcement; the target project's own AGENTS/rules win. `xander plan` must never write to the target, install anything or claim a workflow invocation.
 - Change via topic branch/PR; keep accurate verification and outstanding UNKNOWNs. Do not claim UI screenshots or real-device tests without running them.
 
 ## Project boundaries

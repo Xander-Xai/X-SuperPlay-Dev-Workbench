@@ -28,6 +28,8 @@ import {
   SDLC_CROSSWALK
 } from "../src/delivery.mjs";
 import { runRecommendCli, runUpstreamCli } from "./oss-install.mjs";
+import { samePath, targetRepoState, aiHeroProgress, specKitProgress } from "./native-progress.mjs";
+import { runPlanCli } from "./agent-cli.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LEVEL_ORDER = { not_applicable: 0, optional: 1, recommended: 2, required: 3 };
@@ -444,12 +446,6 @@ function cmdInit(argv) {
 // ---------------------------------------------------------------- audit
 
 const extnameLower = n => { const i = n.lastIndexOf("."); return i < 0 ? "" : n.slice(i).toLowerCase(); };
-
-function samePath(a, b) {
-  const ra = resolve(a);
-  const rb = resolve(b);
-  return process.platform === "win32" ? ra.toLowerCase() === rb.toLowerCase() : ra === rb;
-}
 
 function inspectGitRepo(root) {
   const dotGit = join(root, ".git");
@@ -1343,20 +1339,6 @@ function cmdRoutePack(argv) {
 
 // ---------------------------------------------------------------- assemble
 
-function targetRepoState(target) {
-  const git = (args) => spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
-  const top = git(["rev-parse", "--show-toplevel"]);
-  if (top.status !== 0) return { gitRoot: null, headSha: "UNKNOWN", dirty: null };
-  const head = git(["rev-parse", "HEAD"]);
-  const status = git(["status", "--porcelain"]);
-  return {
-    gitRoot: resolve(top.stdout.trim()),
-    isGitRoot: samePath(resolve(top.stdout.trim()), resolve(target)),
-    headSha: head.status === 0 ? head.stdout.trim() : "UNKNOWN",
-    dirty: status.status === 0 ? status.stdout.trim().length > 0 : null
-  };
-}
-
 // ---------------------------------------------------------------- method / matrix / delivery / skills-matrix
 
 function methodTemplate() {
@@ -1439,78 +1421,6 @@ function cmdSkillsMatrix(argv) {
 
 // ---------------------------------------------------------------- native progress
 
-function readMaybe(file) { try { return readFileSync(file, "utf8"); } catch { return null; } }
-
-function parseNativeMarkdown(text) {
-  const title = (text.match(/^#\s+(.+)$/m) ?? [])[1]?.trim() ?? null;
-  const status = (text.match(/^\*\*Status:\*\*\s*(\S+)/m) ?? text.match(/^Status:\s*(\S+)/m) ?? [])[1] ?? null;
-  const done = [...text.matchAll(/^\s*- \[[xX]\]\s*(.+)$/gm)].map(m => m[1].trim());
-  const pending = [...text.matchAll(/^\s*- \[ \]\s*(.+)$/gm)].map(m => m[1].trim());
-  const blockedBy = (text.match(/^\*\*Blocked by:\*\*\s*(.+)$/m) ?? text.match(/^Blocked by:\s*(.+)$/m) ?? [])[1]?.trim() ?? null;
-  return { title, status, done, pending, blockedBy };
-}
-
-function listDirs(dir) {
-  try { return readdirSync(dir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort(); }
-  catch { return []; }
-}
-
-function aiHeroProgress(target) {
-  const root = join(target, ".scratch");
-  return listDirs(root)
-    .filter(name => existsSync(join(root, name, "spec.md")) || existsSync(join(root, name, "issues")))
-    .map(name => {
-      const spec = parseNativeMarkdown(readMaybe(join(root, name, "spec.md")) ?? "");
-      const issuesDir = join(root, name, "issues");
-      const issueFiles = (() => { try { return readdirSync(issuesDir).filter(f => f.endsWith(".md")).sort(); } catch { return []; } })();
-      const issues = issueFiles.map(file => ({ file, ...parseNativeMarkdown(readMaybe(join(issuesDir, file)) ?? "") }));
-      const completed = issues.filter(i => i.status === "done" || (i.pending.length === 0 && i.done.length > 0));
-      const pending = issues.filter(i => !completed.includes(i));
-      const blocked = pending.filter(i => {
-        if (!i.blockedBy || /^none/i.test(i.blockedBy)) return false;
-        const id = (i.blockedBy.match(/^(\d+)/) ?? [])[1];
-        return !(id && completed.some(c => c.file.startsWith(id)));
-      });
-      const next = pending.find(i => !blocked.includes(i)) ?? null;
-      return {
-        workflow: "ai-hero", feature: name, goal: spec.title, specStatus: spec.status,
-        done: completed.map(i => ({ file: i.file, title: i.title, items: i.done })),
-        pending: pending.map(i => ({ file: i.file, title: i.title, items: i.pending })),
-        blocked: blocked.map(i => ({ file: i.file, title: i.title, blockedBy: i.blockedBy })),
-        next: next
-          ? { file: next.file, title: next.title }
-          : issues.length
-            ? { file: null, title: "all tickets complete; run code review and human acceptance" }
-            : { file: null, title: "write or import a spec and tickets" }
-      };
-    });
-}
-
-function specKitProgress(target) {
-  const featureJson = readMaybe(join(target, ".specify", "feature.json"));
-  let featureDir = null;
-  if (featureJson) {
-    try { const j = JSON.parse(featureJson); if (j.feature_directory) featureDir = join(target, j.feature_directory); } catch { /* ignore */ }
-  }
-  if (!featureDir) {
-    const dirs = listDirs(join(target, "specs"));
-    if (dirs.length) featureDir = join(target, "specs", dirs.sort().at(-1));
-  }
-  if (!featureDir || !existsSync(featureDir)) return [];
-  const tasksText = readMaybe(join(featureDir, "tasks.md")) ?? "";
-  const tasks = parseNativeMarkdown(tasksText);
-  const spec = parseNativeMarkdown(readMaybe(join(featureDir, "spec.md")) ?? "");
-  const title = (tasksText.match(/^#\s+Tasks:\s*(.+)$/m) ?? [])[1]?.trim() ?? null;
-  return [{
-    workflow: "spec-kit", feature: basename(featureDir), goal: spec.title ?? title,
-    specStatus: spec.status,
-    done: tasks.done.map(x => ({ title: x })),
-    pending: tasks.pending.map(x => ({ title: x })),
-    blocked: [],
-    next: tasks.pending.length ? { title: tasks.pending[0] } : { title: "tasks complete; run /speckit-converge and review" }
-  }];
-}
-
 function cmdStatus(argv) {
   let target = ".";
   for (let i = 0; i < argv.length; i++) {
@@ -1576,6 +1486,11 @@ function usage() {
     "  xander upstream plan|install [--task <id>] [--scope small|feature|large] [--risk low|medium|high] [--workflow <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
     "  xander upstream restore --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
     "  xander status --target <dir> [--json]",
+    "  xander plan --target <dir> [--type <t>] [--task <id>] [--tier A|B|C|D] [--mode new|existing]",
+    "              [--scope small|feature|large] [--risk low|medium|high] [--impact <scope>] [--agent <id>]",
+    "              [--workflow <id>] [--requirement approved|draft|unknown] [--requirement-ref <id>]...",
+    "              [--ledger <path>] [--evidence <file>] [--reviewer <id>] [--implementer <id>]",
+    "              [--release-authorized] [--budget-exhausted] [--json]",
     "",
     "Fallback without npm link: `node <workbench>/tools/xander.mjs <command>` or `npm run xander -- <command>`.",
     "Default commands do not use the network. init never overwrites existing files.",
@@ -1605,6 +1520,7 @@ export function main(argv = process.argv.slice(2)) {
     case "recommend": return runRecommendCli(rest);
     case "upstream": return runUpstreamCli(rest);
     case "status": return cmdStatus(rest);
+    case "plan": return runPlanCli(rest);
     case "version": console.log(RUNTIME.name + " " + RUNTIME.version); return 0;
     default: console.error("Unknown command: " + cmd + "\n\n" + usage()); return 2;
   }
