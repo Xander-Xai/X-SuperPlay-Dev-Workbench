@@ -4,7 +4,7 @@
 
 ## 1. 安装、更新与卸载（本地全局 `xander`）
 
-需要先在本地克隆 `X-SuperPlay-Dev-Workbench`（本仓库保持 `private: true`，不发布到 npm 公共仓库）。
+需要先在本地克隆 `X-SuperPlay-Dev-Workbench`（npm 包设置为 `private: true`，不发布到 npm 公共仓库；GitHub 仓库为公开仓库）。
 
 - **前置检查**（建议先确认没有同名冲突，不覆盖其他全局工具）：
   - `node -v`（要求 `>=20`）、`npm -v`、`npm prefix -g`
