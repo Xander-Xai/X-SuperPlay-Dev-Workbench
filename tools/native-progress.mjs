@@ -2,7 +2,7 @@
 // Read-only native task progress (AI Hero .scratch/, Spec Kit specs/).
 // Shared by `xander status` and `xander plan`. Never writes, never parses an
 // arbitrary governance ledger: a custom ledger is read by the agent itself.
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -77,28 +77,42 @@ export function aiHeroProgress(target) {
 
 // Remote issue trackers are read through a local, read-only export. `plan`
 // never authenticates or calls the network; the agent or human exports first.
+// A specified export must exist and be readable: a typo is an error, not a
+// silent "no tracker".
 export function issueTrackerProgress(file) {
+  let stat;
+  try { stat = statSync(file); } catch { throw new Error("issue export not found or unreadable: " + file); }
+  if (!stat.isFile()) throw new Error("issue export is not a file: " + file);
+  if (stat.size > 2 * 1024 * 1024) throw new Error("issue export exceeds 2 MiB");
   const raw = readMaybe(file);
-  if (raw === null) return [];
+  if (raw === null) throw new Error("issue export not readable: " + file);
   let parsed;
   try { parsed = JSON.parse(raw); } catch { throw new Error("issue export must be JSON"); }
   const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.issues) ? parsed.issues : null;
   if (!list || list.length > 500) throw new Error("issue export must be an array (max 500) or {issues:[...]}");
   const issues = list.map((issue, index) => {
     if (!issue || typeof issue !== "object") throw new Error("invalid issue at index " + index);
-    const id = String(issue.id ?? issue.number ?? "").trim();
-    const title = String(issue.title ?? "").trim();
+    const rawId = issue.id ?? issue.number ?? "";
+    const rawTitle = issue.title ?? "";
+    if (!["string", "number"].includes(typeof rawId) || !["string", "number"].includes(typeof rawTitle))
+      throw new Error("issue at index " + index + " needs string id/title");
+    const id = String(rawId).trim().slice(0, 200);
+    const title = String(rawTitle).trim().slice(0, 200);
     if (!id && !title) throw new Error("issue at index " + index + " needs an id or title");
     const state = String(issue.state ?? issue.status ?? "open").toLowerCase();
     const closed = ["closed", "done", "completed", "resolved"].includes(state);
     const blockedBy = issue.blockedBy ?? issue.blocked_by ?? [];
+    if (!Array.isArray(blockedBy) || blockedBy.some(v => !["string", "number"].includes(typeof v)))
+      throw new Error("issue " + (id || index) + " blockedBy must be an array of ids");
     return {
       id: id || "issue-" + index,
-      title: (title || id).slice(0, 200),
+      title: title || id,
       closed,
-      blockedBy: Array.isArray(blockedBy) ? blockedBy.map(String) : (blockedBy ? [String(blockedBy)] : [])
+      blockedBy: blockedBy.map(v => String(v).trim().slice(0, 100)).filter(Boolean)
     };
   });
+  const ids = issues.map(i => i.id);
+  if (new Set(ids).size !== ids.length) throw new Error("issue export contains duplicate ids");
   const closedIds = new Set(issues.filter(i => i.closed).map(i => i.id));
   const open = issues.filter(i => !i.closed);
   const blocked = open.filter(i => i.blockedBy.some(id => !closedIds.has(id)));
@@ -120,7 +134,8 @@ export function issueTrackerProgress(file) {
   }];
 }
 
-export function specKitProgress(target) {  const featureJson = readMaybe(join(target, ".specify", "feature.json"));
+export function specKitProgress(target) {
+  const featureJson = readMaybe(join(target, ".specify", "feature.json"));
   let featureDir = null;
   if (featureJson) {
     try { const j = JSON.parse(featureJson); if (j.feature_directory) featureDir = join(target, j.feature_directory); } catch { /* ignore */ }

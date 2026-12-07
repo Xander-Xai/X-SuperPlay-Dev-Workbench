@@ -39,7 +39,7 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 | `--requirement-ref <id>` | 可重复；需求 / AC 引用。`approved` 但没有引用且没有非空治理总账时仍为 `AWAITING_APPROVAL` |
 | `--ledger <path>` | Owner 指定的治理总账（相对目标）；缺失时明确 BLOCKED，不重建 |
 | `--evidence <file>` | 导入 `LOCAL_EVIDENCE_REPORT` JSON（只读、不可信）；路径相对目标，绝对路径可直接使用。证据必须位于目标外或 Git 忽略路径，不能是目标内未提交文件 |
-| `--issues <export.json>` | 远程 Issue Tracker 的只读本地导出（数组或 `{issues:[{id,title,state,blockedBy}]}`）；`plan` 不联网、不读凭证 |
+| `--issues <export.json>` | 远程 Issue Tracker 的只读本地导出（数组或 `{issues:[{id,title,state,blockedBy}]}`）；路径相对目标，必须存在且可读；最多 500 条 / 2 MiB；`closed/done/completed/resolved` 视为关闭，未知阻塞 ID 视为未满足，重复 ID 报错；`plan` 不联网、不读凭证 |
 | `--reviewer <id>`、`--implementer <id>` | 独立审查身份；两者必须同时给出且不同，省略任一都不算独立审查 |
 | `--release-authorized`、`--budget-exhausted`、`--no-progress` | 显式人类决定 |
 | `--json` | 机器可读契约；省略时输出同一契约的人读摘要 |
@@ -91,7 +91,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 ## 恢复执行协议
 
 1. 先读目标项目的 `AGENTS.md` / `CLAUDE.md` 与真实 CI；目标规则优先。
-2. 原生任务：AI Hero 读 `.scratch/<feature>/`，Spec Kit 读 `.specify/feature.json` 指向的 `specs/<n>-<feature>/`（`xander status --target <dir> --json` 只读支持这两种格式）。远程 Issue Tracker 先用其官方工具导出为本地 JSON，再用 `plan --issues <export.json>` 读取；`plan` 不联网、不读凭证。
+2. 原生任务：AI Hero 读 `.scratch/<feature>/`，Spec Kit 读 `.specify/feature.json` 指向的 `specs/<n>-<feature>/`（`xander status --target <dir> --json` 只读支持这两种格式）。远程 Issue Tracker 先用其官方工具导出为本地 JSON，再用 `plan --issues <export.json>` 读取；路径相对目标，缺失/不可读/目录/重复 ID 都会报错退出 2。`plan` 不联网、不读凭证；与证据一起导入时，导出文件也应放在目标外或 Git 忽略路径。
 3. 自定义治理总账：**直接读取 Owner 指定的原文件**。`xander plan --ledger` 只检查存在性并输出指针，不解析任意 Markdown；文件缺失时保持 `EXTERNAL_BLOCKED`，不得新建平行任务清单。
 4. 恢复前核对：原批准目标与禁止项、稳定任务 ID、依赖、已关闭/未解决事项、最新证据、当前 HEAD、授权与停止条件。
 5. 每次执行结束，在原生记录或原总账中**原地**更新对应条目（状态差量、证据位置、候选 SHA、阻塞/恢复条件、下一步）；未触及条目保持不变；不新建 v2/final 报告。

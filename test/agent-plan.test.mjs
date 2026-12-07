@@ -413,6 +413,22 @@ test("plan rejects invalid inputs with exit code 2", () => {
     const badIssues = runPlan(["--target", dir, "--issues", "issues.json"]);
     assert.equal(badIssues.status, 2);
     assert.match(badIssues.stderr, /issue export/);
+
+    const missingIssues = runPlan(["--target", dir, "--issues", "missing.json"]);
+    assert.equal(missingIssues.status, 2);
+    assert.match(missingIssues.stderr, /not found/);
+
+    mkdirSync(join(dir, "issuesdir"), { recursive: true });
+    const dirIssues = runPlan(["--target", dir, "--issues", "issuesdir"]);
+    assert.equal(dirIssues.status, 2);
+    assert.match(dirIssues.stderr, /not a file/);
+
+    writeFileSync(join(dir, "duplicates.json"), JSON.stringify([
+      { id: "1", title: "first" }, { id: "1", title: "second" }
+    ]));
+    const duplicateIssues = runPlan(["--target", dir, "--issues", "duplicates.json"]);
+    assert.equal(duplicateIssues.status, 2);
+    assert.match(duplicateIssues.stderr, /duplicate/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
