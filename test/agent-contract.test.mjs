@@ -514,6 +514,11 @@ test("validation rejects a native sequence that breaks the pinned order", () => 
   const missingCommand = JSON.parse(JSON.stringify(c));
   missingCommand.stage.nativeEntry.sequence = ["/speckit-plan"];
   assert.ok(validateAgentContract(missingCommand).some(e => /command must appear/.test(e)));
+  // A malformed non-array sequence is reported, never thrown.
+  const malformed = JSON.parse(JSON.stringify(c));
+  malformed.stage.nativeEntry.sequence = 42;
+  assert.doesNotThrow(() => validateAgentContract(malformed));
+  assert.ok(validateAgentContract(malformed).some(e => /sequence must be an array/.test(e)));
 });
 
 test("text rendering comes from the same contract object", () => {

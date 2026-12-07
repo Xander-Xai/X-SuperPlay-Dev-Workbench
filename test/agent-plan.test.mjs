@@ -315,6 +315,7 @@ test("plan reports an all-blocked AI Hero backlog as blocked, not complete", () 
     assert.equal(text.status, 0, text.stderr);
     assert.match(text.stdout, /决策：BLOCKED_DEPENDENCY/);
     assert.match(text.stdout, /原生任务：ai-hero/);
+    assert.match(text.stdout, /其中阻塞 1/);
     assert.match(text.stdout, /all remaining tickets are blocked/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

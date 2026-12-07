@@ -93,10 +93,11 @@ const STAGE_NATIVE_COMMANDS = Object.freeze({
   })
 });
 
-// The pinned upstream invocation order, independent of which workbench stage is
-// current. This is navigation, not a second workflow engine: it lets a consumer
-// see that /speckit-analyze precedes /speckit-implement even when the current
-// stage is implementation.
+// Canonical order of the installed Spec Kit 1.4.5 core skills, used for
+// navigation only. The bundled workflow.yml covers specify -> plan -> tasks ->
+// implement; the SKILL files add the optional analyze gate (before implement)
+// and converge (after implement). clarify/checklist are optional and are not
+// stage-mapped. This is not a second workflow engine.
 const STAGE_NATIVE_SEQUENCE = Object.freeze({
   "spec-kit": Object.freeze([
     "/speckit-specify", "/speckit-plan", "/speckit-tasks",
@@ -784,7 +785,7 @@ export function validateAgentContract(contract) {
              !nativeSequence.includes(contract.stage.nativeEntry.command))
       errors.push("contract stage nativeEntry.command must appear in its sequence");
     // Pinned Spec Kit v1.4.5: analyze is a pre-implementation read-only gate.
-    if (contract.stage.nativeEntry.workflow === "spec-kit") {
+    if (Array.isArray(nativeSequence) && contract.stage.nativeEntry.workflow === "spec-kit") {
       const analyze = nativeSequence.indexOf("/speckit-analyze");
       const implement = nativeSequence.indexOf("/speckit-implement");
       if (analyze !== -1 && implement !== -1 && analyze > implement)
@@ -827,6 +828,18 @@ export function validateAgentContract(contract) {
 
 export function renderAgentContractText(contract) {
   const d = contract.decision;
+  const nt = contract.nativeTask;
+  // AI Hero's pending bucket already includes blocked issues; say so instead of
+  // presenting pending and blocked as disjoint counts.
+  const blockedInsidePending = nt?.mechanism === "ai-hero" && nt.totals.blocked > 0;
+  const nativeProgress = nt && nt.mechanism !== "none"
+    ? "原生任务：" + nt.mechanism +
+      " · 完成 " + nt.totals.done +
+      " / 待办 " + nt.totals.pending +
+      (blockedInsidePending ? "（其中阻塞 " + nt.totals.blocked + "）" : " / 阻塞 " + nt.totals.blocked) +
+      (nt.next?.title ? " · 下一个 " + nt.next.title : "") +
+      (nt.ignored?.length ? " · 已忽略历史来源 " + nt.ignored.join(", ") : "")
+    : null;
   const lines = [
     "Workbench · Agent 执行契约（" + contract.contractVersion + "）",
     "状态：" + contract.status + "。这是只读执行指导，不是授权，也不是任务事实来源。",
@@ -848,12 +861,7 @@ export function renderAgentContractText(contract) {
         (contract.stage.nativeEntry.hostApplicable ? "" : "（宿主未就绪）")
       : null,
     contract.nativeTask && contract.nativeTask.mechanism !== "none"
-      ? "原生任务：" + contract.nativeTask.mechanism +
-        " · 完成 " + contract.nativeTask.totals.done +
-        " / 待办 " + contract.nativeTask.totals.pending +
-        " / 阻塞 " + contract.nativeTask.totals.blocked +
-        (contract.nativeTask.next?.title ? " · 下一个 " + contract.nativeTask.next.title : "") +
-        (contract.nativeTask.ignored?.length ? " · 已忽略历史来源 " + contract.nativeTask.ignored.join(", ") : "")
+      ? nativeProgress
       : null,
     "证据：" + (contract.evidence
       ? contract.evidence.source + " · " + contract.evidence.identityStatus +
