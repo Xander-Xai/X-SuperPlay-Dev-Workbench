@@ -79,6 +79,8 @@ npm run dev        # http://127.0.0.1:4173
 
 执行手册：[防漂移与证据闭环](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [独立协作](docs/COLLABORATION.md) · [18维治理与代码减法](docs/methods/BROWNFIELD-ENGINEERING.md) · [真实交付试点](docs/methods/PROJECT-PILOT.md) · [调研及 To-Do 覆盖对账](docs/research/2026-12-07-evidence-driven-vibe-coding.md)。
 
+企业项目：使用 `xander route-pack enterprise --json` 查看专项路线、`xander task feature --type=enterprise --tier=A --mode=new --json` 查看任务证据计划（已有项目改 `--mode=existing`）；主工作流仍由 `xander recommend --task feature --scope large --risk high --type enterprise --traceability --json` 选择。详见 [企业生产准备与交付指南](docs/learning/PRODUCT-GUIDES.md#企业-web--管理系统)，先确定实际合同和适用义务。静态 `maturity` 不代表生产就绪。
+
 以上是执行方法，不代表 Workbench 自动执行、运行时强制约束或真实产品验收已经完成。
 
 ## 核心命令
