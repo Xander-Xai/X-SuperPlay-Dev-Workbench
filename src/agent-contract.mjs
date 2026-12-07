@@ -54,6 +54,38 @@ export const DECISION_MEANINGS = Object.freeze({
 
 const LOW_RISK_DIRECT_TASKS = Object.freeze(["bug", "documentation", "dependency-update"]);
 
+// Navigation only: which native command covers a stage for a given workflow.
+// Command names are reused from brownfield.nativeEntryFor and the pinned
+// upstream skill sets; this is not a second skill registry.
+const STAGE_NATIVE_COMMANDS = Object.freeze({
+  "spec-kit": Object.freeze({
+    intake: "/speckit-specify",
+    discovery: "/speckit-specify",
+    specification: "/speckit-specify",
+    architecture: "/speckit-plan",
+    planning: "/speckit-plan",
+    implementation: "/speckit-implement",
+    verification: "/speckit-analyze",
+    review: "/speckit-converge",
+    release: null,
+    operation: null,
+    postmortem: null
+  }),
+  "ai-hero": Object.freeze({
+    intake: "/grill-with-docs",
+    discovery: "/wayfinder",
+    specification: "/to-spec",
+    architecture: "/codebase-design",
+    planning: "/to-tickets",
+    implementation: "/implement",
+    verification: "/tdd",
+    review: "/code-review",
+    release: null,
+    operation: null,
+    postmortem: null
+  })
+});
+
 const isNonEmptyString = v => typeof v === "string" && v.trim().length > 0;
 const arrayOfStrings = v => Array.isArray(v) && v.every(x => typeof x === "string" && x.trim());
 
@@ -116,6 +148,31 @@ function requiredByStage(route) {
     if (Array.isArray(required)) map[stage.id] = required;
   }
   return map;
+}
+
+// The current stage's native entry, inputs, expected artifacts, host
+// applicability and invocation status. Invocation always stays NOT_RUN: this
+// contract is read-only and never claims a host called the workflow.
+function buildStageNativeEntry({ workflowId, stage, agent, installState }) {
+  if (!stage) return null;
+  const command = STAGE_NATIVE_COMMANDS[workflowId]?.[stage.id] ?? null;
+  const framework = workflowId === "ai-hero" || workflowId === "spec-kit";
+  const hostApplicable = !framework ||
+    installState === "FILES_PRESENT" || installState === "FILES_VERIFIED" || installState === "INTEGRATION_PRESENT";
+  return {
+    workflow: workflowId ?? null,
+    agent: agent ?? null,
+    command,
+    framework,
+    hostApplicable,
+    installState: installState ?? "UNKNOWN",
+    invocation: "NOT_RUN",
+    invocationNote: command
+      ? "原生命令未在真实宿主调用；需要宿主回执才能升级为 NATIVE_INVOKED。"
+      : "该阶段使用项目已有工具或人工 Gate，没有上游原生命令。",
+    inputs: stage.inputs ?? [],
+    expectedArtifacts: stage.outputs ?? []
+  };
 }
 
 // Decide the single next action. Deterministic order matters: approval and
@@ -196,13 +253,19 @@ export function decideNext(context) {
     });
   }
 
-  // 5. Unmet native dependencies.
+  // 5. Native dependencies. A blocked downstream task must not deadlock a
+  // project that still has an executable (pending) task. Only when every
+  // remaining open task is blocked is the project itself dependency-blocked.
+  const executableNative = native.totals.pending > 0;
   if (native.totals.blocked > 0) {
     const blockedTitles = native.workflows
       .flatMap(w => (w.blocked ?? []).map(b => (b.title ?? b.file ?? "?") + (b.blockedBy ? " (" + b.blockedBy + ")" : "")))
       .slice(0, 5);
-    block("DEPENDENCY_BLOCKED", "存在依赖未满足的任务：" + blockedTitles.join("；"));
-    return base("BLOCKED_DEPENDENCY", { nextAction: "先完成或解除被依赖项，再继续当前任务。" });
+    if (!executableNative) {
+      block("DEPENDENCY_BLOCKED", "存在依赖未满足的任务，且没有其它可执行任务：" + blockedTitles.join("；"));
+      return base("BLOCKED_DEPENDENCY", { nextAction: "先完成或解除被依赖项，再继续当前任务。" });
+    }
+    add("DOWNSTREAM_BLOCKED", "存在被依赖阻塞的后续任务：" + blockedTitles.join("；") + "；先执行已可用的任务，不要全局停止。");
   }
 
   // 6. Evidence identity and conflicts. Imported evidence must be tied to a
@@ -266,6 +329,26 @@ export function decideNext(context) {
   }
 
   if (!currentStage) {
+    // Final closure requires the original native tasks to be disposed of, not
+    // only route-stage evidence. A custom governance ledger is read directly by
+    // the agent, so the contract must not infer its closure.
+    if (native.mechanism === "governance-ledger") {
+      add("LEDGER_UNVERIFIED", "路线阶段证据已完成，但自定义治理总账由 Agent 直接读取；契约未解析其任务，不得自动推断整体完成。");
+      return base("OWNER_DECISION", {
+        stageBasis,
+        nextAction: "直接读取并核对治理总账的剩余条目；确认全部关闭或由 Owner 确认后，再声明完成。",
+        requiredGate: "ledger"
+      });
+    }
+    if (native.mechanism !== "none" && !native.allDone) {
+      const resume = routeStages.find(s => s.id === "implementation") ?? routeStages[routeStages.length - 1] ?? null;
+      add("NATIVE_TASKS_PENDING", "路线阶段证据已完成，但原生任务仍有未关闭项（pending " + native.totals.pending + "）；阶段证据不能代替原生任务处置，不得整体 COMPLETE。");
+      return base("CAN_EXECUTE", {
+        currentStageId: resume?.id ?? null,
+        stageBasis: "NATIVE_TASKS_PENDING",
+        nextAction: "继续完成可执行的原生任务并在原生记录中更新真实状态；全部关闭后再判断整体完成。"
+      });
+    }
     // Final closure still passes the human gates: independent review for a
     // route that contains review, and Owner authorization for release.
     if (routeStages.some(s => s.id === "review")) {
@@ -301,9 +384,44 @@ export function decideNext(context) {
     return base("NEEDS_EVIDENCE", { currentStageId: currentStage.id, stageBasis, nextAction: "执行当前阶段必需验证并导入证据，再更新原生任务状态。" });
   }
 
-  // 9. Current-stage evidence and role gates.
+  // 9. Current-stage evidence and role gates. A stage with no evidence at all
+  // has not started: starting it is allowed, while completion still requires
+  // every required gate. Only a stage that ran and is missing or failed evidence
+  // returns NEEDS_EVIDENCE.
   if (evidence && !stageSatisfied(currentStage.id)) {
-    const gate = summarizeStageGate(summaryStages?.[currentStage.id], requiredMap[currentStage.id] ?? []);
+    const stageSummary = summaryStages?.[currentStage.id];
+    const attempted = (stageSummary?.items?.length ?? 0) > 0;
+    const gate = summarizeStageGate(stageSummary, requiredMap[currentStage.id] ?? []);
+    if (!attempted) {
+      if (currentStage.id === "review") {
+        add("REVIEW_NOT_STARTED", "评审阶段尚无证据；评审必须由独立 Reviewer 完成，不能自批。");
+        return base("NEEDS_INDEPENDENT_REVIEW", {
+          currentStageId: currentStage.id,
+          stageBasis,
+          nextAction: "由独立 Reviewer 读取原始需求、候选 diff、测试与证据并给出明确结论。",
+          requiredGate: "review"
+        });
+      }
+      if (currentStage.id === "release" || currentStage.id === "operation") {
+        if (options.releaseAuthorized !== true) {
+          add("RELEASE_REQUIRES_OWNER", "发布/生产运行需要 Owner 授权与真实回执。");
+          return base("OWNER_DECISION", {
+            currentStageId: currentStage.id,
+            stageBasis,
+            nextAction: "请 Owner 授予发布/生产授权，并提供回滚与备份证据。",
+            requiredGate: currentStage.id === "release" ? "release" : "production-access"
+          });
+        }
+        add("STAGE_NOT_STARTED", "阶段 " + currentStage.id + " 尚未执行；已获授权可以开始，完成仍需真实回执。");
+        return base("CAN_EXECUTE", { currentStageId: currentStage.id, stageBasis, nextAction: "执行当前阶段并保存真实回执。" });
+      }
+      add("STAGE_NOT_STARTED", "阶段 " + currentStage.id + " 尚无任何证据，视为尚未执行；允许开始，完成仍需必需证据。");
+      return base("CAN_EXECUTE", {
+        currentStageId: currentStage.id,
+        stageBasis,
+        nextAction: "开始执行当前阶段的最小可验证变更；完成后导入必需证据再判断推进。"
+      });
+    }
     if (currentStage.id === "review") {
       add("REVIEW_EVIDENCE_MISSING", "评审阶段缺少所需证据或存在阻断观察：" + ((gate.missing.length ? gate.missing : gate.observations).join(", ") || "review"));
       return base("NEEDS_EVIDENCE", { currentStageId: currentStage.id, stageBasis, nextAction: "先完成评审证据，再考虑关闭评审阶段。" });
@@ -464,6 +582,9 @@ export function buildAgentContract(input = {}) {
       reason: recommendation?.reason ?? null,
       override: recommendation?.override === true,
       confidence: recommendation?.confidence ?? null,
+      recovered: recommendation?.recovered === true,
+      existingWorkflow: recommendation?.existingWorkflow ?? null,
+      conflictWithExisting: recommendation?.conflictWithExisting === true,
       alternatives: recommendation?.alternatives ?? [],
       doNotInstall: recommendation?.doNotInstall ?? [],
       specialist: recommendation?.specialist ?? null,
@@ -493,7 +614,13 @@ export function buildAgentContract(input = {}) {
       outputs: currentStage.outputs,
       gate: currentStage.gate,
       requiredEvidence: currentStage.evidencePlan?.required ?? [],
-      stopWhen: currentStage.stopWhen
+      stopWhen: currentStage.stopWhen,
+      nativeEntry: buildStageNativeEntry({
+        workflowId: recommendation?.workflow ?? null,
+        stage: currentStage,
+        agent: options.agent ?? workflowState?.agent ?? null,
+        installState: workflowState?.installState ?? "UNKNOWN"
+      })
     } : null,
     nativeTask: {
       mechanism: native.mechanism,
@@ -602,6 +729,14 @@ export function validateAgentContract(contract) {
   for (const layer of ["HOST_DISCOVERED", "NATIVE_INVOKED", "WORKFLOW_VERIFIED"])
     if (contract.capabilities?.status?.[layer] !== "NOT_RUN")
       errors.push("contract must not claim " + layer + " without a host receipt");
+  if (contract.stage?.nativeEntry && contract.stage.nativeEntry.invocation !== "NOT_RUN")
+    errors.push("contract stage nativeEntry must not claim invocation without a host receipt");
+  for (const flag of ["recovered", "conflictWithExisting"])
+    if (typeof contract.workflow?.[flag] !== "boolean")
+      errors.push("contract workflow." + flag + " must be boolean");
+  if (contract.workflow?.existingWorkflow != null &&
+      !["direct", "ai-hero", "spec-kit", "specialist"].includes(contract.workflow.existingWorkflow))
+    errors.push("contract workflow.existingWorkflow is not a known workflow");
   if (!DECISION_TYPES.includes(contract.decision?.type)) errors.push("contract decision type invalid");
   if (typeof contract.decision?.canProceed !== "boolean") errors.push("contract decision canProceed must be boolean");
   const expectedCanProceed = ["CAN_EXECUTE", "CAN_ADVANCE"].includes(contract.decision?.type);
@@ -647,6 +782,11 @@ export function renderAgentContractText(contract) {
     "主工作流：" + (contract.workflow.id ?? "UNKNOWN") + " · 安装状态 " + contract.workflow.installState +
       (contract.workflow.reason ? " · " + contract.workflow.reason : ""),
     "当前阶段：" + (contract.stage ? contract.stage.index + "/" + contract.stage.total + " · " + contract.stage.id + "（" + contract.stage.basis + "）" : "无"),
+    contract.stage?.nativeEntry?.command
+      ? "原生入口：" + contract.stage.nativeEntry.command + " · " + contract.stage.nativeEntry.invocation +
+        " · 宿主 " + (contract.stage.nativeEntry.agent ?? "UNKNOWN") +
+        (contract.stage.nativeEntry.hostApplicable ? "" : "（宿主未就绪）")
+      : null,
     "证据：" + (contract.evidence
       ? contract.evidence.source + " · " + contract.evidence.identityStatus +
         (contract.evidence.stale ? " · 过期（旧 SHA）" : "") + " · 阶段门禁 " + contract.gates.stageGate.state

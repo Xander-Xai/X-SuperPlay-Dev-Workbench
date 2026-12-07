@@ -94,7 +94,11 @@ test("plan resumes native AI Hero tasks without a task database", () => {
     assert.equal(c.nativeTask.totals.pending, 1);
     assert.equal(c.decision.type, "CAN_EXECUTE");
     assert.equal(c.stage.id, "implementation");
-    assert.equal(c.capabilities.status.FILES_INSTALLED, "NOT_REQUIRED");
+    // The existing AI Hero footprint is recovered instead of switching to the
+    // low-risk "direct" heuristic for this bug.
+    assert.equal(c.workflow.id, "ai-hero");
+    assert.equal(c.workflow.recovered, true);
+    assert.equal(c.capabilities.status.FILES_INSTALLED, "FILES_PRESENT");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -114,11 +118,89 @@ test("plan reads Spec Kit native tasks and honors an explicit workflow pin", () 
     assert.equal(r.status, 0, r.stderr);
     const c = JSON.parse(r.stdout);
     assert.equal(c.workflow.id, "spec-kit");
+    assert.equal(c.workflow.existingWorkflow, "spec-kit");
+    assert.equal(c.workflow.conflictWithExisting, false);
     assert.ok(["FILES_PRESENT", "INTEGRATION_PRESENT"].includes(c.workflow.installState));
     assert.equal(c.nativeTask.mechanism, "spec-kit");
     assert.equal(c.decision.type, "CAN_EXECUTE");
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plan recovers an existing Spec Kit project instead of silently switching workflows", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-recover-"));
+  try {
+    initRepo(dir);
+    mkdirSync(join(dir, ".specify"), { recursive: true });
+    mkdirSync(join(dir, "specs", "001-orders"), { recursive: true });
+    writeFileSync(join(dir, ".specify", "feature.json"), JSON.stringify({ feature_directory: "specs/001-orders" }));
+    writeFileSync(join(dir, "specs", "001-orders", "spec.md"), "# Orders\n\n**Status**: Approved\n");
+    writeFileSync(join(dir, "specs", "001-orders", "tasks.md"), "# Tasks: Orders\n\n- [ ] T001 open\n");
+
+    // No --workflow: the existing Spec Kit footprint wins over the feature
+    // heuristic (which would otherwise select AI Hero).
+    const r = runPlan(["--target", dir, "--type", "saas", "--task", "feature",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.workflow.id, "spec-kit");
+    assert.equal(c.workflow.recovered, true);
+    assert.equal(c.workflow.existingWorkflow, "spec-kit");
+    assert.equal(c.workflow.override, false);
+    assert.match(c.workflow.reason, /recovered/);
+
+    // An explicit different pin is recorded as a conflict, never silent.
+    const pinned = runPlan(["--target", dir, "--type", "saas", "--task", "feature", "--workflow", "ai-hero",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(pinned.status, 0, pinned.stderr);
+    const pc = JSON.parse(pinned.stdout);
+    assert.equal(pc.workflow.id, "ai-hero");
+    assert.equal(pc.workflow.conflictWithExisting, true);
+    assert.equal(pc.workflow.existingWorkflow, "spec-kit");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plan fails closed when two existing workflows conflict", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-conflict-"));
+  try {
+    initRepo(dir);
+    mkdirSync(join(dir, ".specify"), { recursive: true });
+    writeFileSync(join(dir, ".specify", "feature.json"), JSON.stringify({ feature_directory: "specs/001-x" }));
+    mkdirSync(join(dir, ".scratch", "demo"), { recursive: true });
+    writeFileSync(join(dir, ".scratch", "demo", "spec.md"), "# Demo\n");
+    const r = runPlan(["--target", dir, "--task", "feature", "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /Multiple existing workflows/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plan lets a not-yet-started stage begin without lowering its gate", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-start-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-evidence-"));
+  try {
+    const head = initRepo(dir);
+    const evidencePath = join(outside, "evidence.json");
+    writeFileSync(evidencePath, JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [{ stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" }],
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: head, locator: "commit " + head }]
+    }));
+    const r = runPlan(["--target", dir, "--task", "bug", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", evidencePath, "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.stage.id, "verification");
+    assert.equal(c.decision.type, "CAN_EXECUTE");
+    assert.ok(c.decision.reasons.some(x => x.code === "STAGE_NOT_STARTED"));
+    assert.equal(c.gates.stageGate.complete, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   }
 });
 
@@ -390,7 +472,20 @@ test("plan reads a local export of a remote issue tracker without network", () =
     const c = JSON.parse(r.stdout);
     assert.equal(c.nativeTask.mechanism, "issue-tracker");
     assert.deepEqual(c.nativeTask.totals, { done: 1, pending: 1, blocked: 1 });
-    assert.equal(c.decision.type, "BLOCKED_DEPENDENCY");
+    // T2 is executable; the blocked T3 must not deadlock the whole project.
+    assert.equal(c.decision.type, "CAN_EXECUTE");
+    assert.ok(c.decision.reasons.some(x => x.code === "DOWNSTREAM_BLOCKED"));
+    assert.equal(c.nativeTask.next.id, "2");
+
+    const allBlocked = join(outside, "all-blocked.json");
+    writeFileSync(allBlocked, JSON.stringify({ tracker: "github", issues: [
+      { id: "1", title: "blocked item", state: "open", blockedBy: ["9"] }
+    ] }));
+    const r2 = runPlan(["--target", dir, "--task", "bug", "--scope", "small", "--risk", "low",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--issues", allBlocked, "--json"]);
+    assert.equal(r2.status, 0, r2.stderr);
+    const c2 = JSON.parse(r2.stdout);
+    assert.equal(c2.decision.type, "BLOCKED_DEPENDENCY");
   } finally {
     rmSync(dir, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });

@@ -101,10 +101,27 @@ test("a missing governance ledger is an external block and never re-initializes 
   assert.ok(c.decision.reasons.some(r => /不得初始化/.test(r.message)));
 });
 
-test("missing required evidence blocks stage advancement", () => {
-  const c = contract({ evidence: report([verified("implementation", "test")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD }) });
+test("a stage that ran but is missing required evidence cannot close", () => {
+  const c = contract({
+    evidence: report([
+      verified("implementation", "test"),
+      // Architecture ran but only produced a non-required observation; its
+      // required review evidence is missing.
+      verified("architecture", "doc-update")
+    ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD })
+  });
   assert.equal(c.decision.type, "NEEDS_EVIDENCE");
   assert.ok(c.decision.blockers.some(b => b.code === "STAGE_EVIDENCE_MISSING"));
+});
+
+test("a stage with no evidence at all has not started and may begin", () => {
+  const c = contract({
+    evidence: report([verified("implementation", "test")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD })
+  });
+  assert.equal(c.decision.type, "CAN_EXECUTE");
+  assert.equal(c.stage.id, "architecture");
+  assert.ok(c.decision.reasons.some(r => r.code === "STAGE_NOT_STARTED"));
+  assert.equal(c.gates.stageGate.complete, false);
 });
 
 test("stale evidence from an old SHA is rejected", () => {
@@ -136,16 +153,17 @@ test("native checkboxes reported done without evidence are not closure", () => {
   assert.ok(c.decision.reasons.some(r => r.code === "NATIVE_DONE_WITHOUT_EVIDENCE"));
 });
 
-test("native tasks advance past implementation once its evidence is complete", () => {
+test("native tasks advance past implementation and the next unstarted stage may begin", () => {
   const evidence = report([verified("implementation", "test")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
   const c = contract({
+    task: "bug",
     evidence,
     workflowState: { id: "spec-kit", installState: "FILES_PRESENT", installCommand: null, agent: "claude-code", hostSkillDir: { path: ".claude/skills", present: true } },
     native: { workflows: [{ workflow: "spec-kit", feature: "f", done: [], pending: [{ title: "T1" }], blocked: [], next: { title: "T1" } }] }
   });
-  assert.notEqual(c.stage.id, "implementation");
-  assert.equal(c.decision.type, "NEEDS_EVIDENCE");
-  assert.ok(c.decision.reasons.some(r => r.code === "STAGE_EVIDENCE_MISSING"));
+  assert.equal(c.stage.id, "verification");
+  assert.equal(c.decision.type, "CAN_EXECUTE");
+  assert.ok(c.decision.reasons.some(r => r.code === "STAGE_NOT_STARTED"));
 });
 
 test("a remote issue export resumes as a native mechanism", () => {
@@ -160,12 +178,22 @@ test("a remote issue export resumes as a native mechanism", () => {
   assert.equal(c.decision.type, "CAN_EXECUTE");
 });
 
-test("unmet native dependency blocks the task", () => {
+test("an executable task proceeds even when downstream tasks are blocked", () => {
   const c = contract({
-    native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [{ title: "02" }], blocked: [{ title: "03", blockedBy: "02" }], next: null }] }
+    native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [{ title: "02" }], blocked: [{ title: "03", blockedBy: "02" }], next: { title: "02" } }] }
+  });
+  assert.equal(c.decision.type, "CAN_EXECUTE");
+  assert.ok(c.decision.reasons.some(r => r.code === "DOWNSTREAM_BLOCKED"));
+  assert.ok(!c.decision.reasons.some(r => r.code === "DEPENDENCY_BLOCKED"));
+});
+
+test("a project with no executable task and unmet dependencies is blocked", () => {
+  const c = contract({
+    native: { workflows: [{ workflow: "ai-hero", feature: "f", done: [], pending: [], blocked: [{ title: "03", blockedBy: "02" }], next: null }] }
   });
   assert.equal(c.decision.type, "BLOCKED_DEPENDENCY");
   assert.equal(c.decision.canProceed, false);
+  assert.ok(c.decision.reasons.some(r => r.code === "DEPENDENCY_BLOCKED"));
 });
 
 test("independent review is required and self-review is rejected", () => {
@@ -333,6 +361,59 @@ test("stage basis reports how the current stage was chosen", () => {
   assert.equal(advanced.stage.basis, "FIRST_INCOMPLETE_EVIDENCE_STAGE");
 });
 
+const allBugStageEvidence = () => report([
+  verified("implementation", "test"),
+  verified("verification", "test"),
+  verified("verification", "integration-probe"),
+  verified("review", "review")
+], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
+
+test("complete route evidence does not close a project with pending native tasks", () => {
+  const c = contract({
+    task: "bug",
+    evidence: allBugStageEvidence(),
+    native: { workflows: [{ workflow: "issue-tracker", feature: "export", done: [], pending: [{ id: "2", title: "still open" }], blocked: [], next: { id: "2", title: "still open" } }] }
+  });
+  assert.notEqual(c.decision.type, "STOP");
+  assert.equal(c.decision.type, "CAN_EXECUTE");
+  assert.ok(c.decision.reasons.some(r => r.code === "NATIVE_TASKS_PENDING"));
+  assert.equal(c.nativeTask.totals.pending, 1);
+});
+
+test("a custom governance ledger is never inferred complete", () => {
+  const c = contract({
+    task: "bug",
+    requirement: { status: "approved", refs: [], ledger: { path: "docs/ledger.md", exists: true, nonEmpty: true, title: "Ledger" } },
+    evidence: allBugStageEvidence()
+  });
+  assert.notEqual(c.decision.type, "STOP");
+  assert.equal(c.decision.type, "OWNER_DECISION");
+  assert.ok(c.decision.reasons.some(r => r.code === "LEDGER_UNVERIFIED"));
+});
+
+test("the current stage exposes its native entry, inputs, artifacts and invocation status", () => {
+  const evidence = report([verified("implementation", "test")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
+  const c = contract({
+    task: "bug",
+    evidence,
+    workflowState: { id: "spec-kit", installState: "FILES_PRESENT", installCommand: null, agent: "claude-code", hostSkillDir: { path: ".claude/skills", present: true } },
+    recommendation: recommend({ task: "bug", scope: "feature", workflow: "spec-kit" }),
+    options: { agent: "claude-code" }
+  });
+  assert.equal(c.stage.id, "verification");
+  assert.equal(c.stage.nativeEntry.workflow, "spec-kit");
+  assert.equal(c.stage.nativeEntry.command, "/speckit-analyze");
+  assert.equal(c.stage.nativeEntry.invocation, "NOT_RUN");
+  assert.equal(c.stage.nativeEntry.hostApplicable, true);
+  assert.ok(c.stage.nativeEntry.inputs.length > 0);
+  assert.ok(c.stage.nativeEntry.expectedArtifacts.length > 0);
+
+  const direct = contract({ workflowState: directState, recommendation: recommend({ task: "bug", scope: "small", risk: "low" }) });
+  assert.equal(direct.workflow.id, "direct");
+  assert.equal(direct.stage.nativeEntry.command, null);
+  assert.equal(direct.stage.nativeEntry.framework, false);
+});
+
 test("validation rejects tampered or unknown-state contracts", () => {
   const c = contract();
   const bad = JSON.parse(JSON.stringify(c));
@@ -340,11 +421,15 @@ test("validation rejects tampered or unknown-state contracts", () => {
   bad.route.stages[0].state = "VERIFIED";
   bad.gates.deliveryState.consumerAccepted = true;
   bad.workflow.installState = "MAYBE";
+  bad.stage.nativeEntry.invocation = "NATIVE_INVOKED";
+  bad.workflow.recovered = "yes";
   const errors = validateAgentContract(bad);
   assert.ok(errors.some(e => /decision type/.test(e)));
   assert.ok(errors.some(e => /NOT_RUN/.test(e)));
   assert.ok(errors.some(e => /consumer acceptance/.test(e)));
   assert.ok(errors.some(e => /installState/.test(e)));
+  assert.ok(errors.some(e => /nativeEntry/.test(e)));
+  assert.ok(errors.some(e => /recovered/.test(e)));
 });
 
 test("text rendering comes from the same contract object", () => {

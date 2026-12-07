@@ -103,12 +103,14 @@ xander playbook brownfield
 `xander plan` 是外部目标项目 Coding Agent 的唯一机器入口（说明见 [AGENT_ENTRY.md](AGENT_ENTRY.md)）。它只读目标目录并组合既有规则，不调用模型、不安装、不执行工作流、不写目标文件。
 
 - 输出 `kind: AGENT_EXECUTION_CONTRACT`、`contractVersion: agent-execution-contract/v1`、`status: DERIVED_NOT_EXECUTED`。
-- `workflow` 来自 `recommend`；`--workflow` 固定选型，与规则一致记为 pinned，不一致标记为 override。`installState` 为 `NOT_REQUIRED / NOT_INSTALLED / FILES_PRESENT / FILES_VERIFIED / INTEGRATION_PRESENT / UNKNOWN`，文件存在不等于宿主已发现。
+- `workflow` 来自 `recommend`；`--workflow` 固定选型，与规则一致记为 pinned，不一致标记为 override。未给 `--workflow` 时，若目标已有主工作流 footprint（`.specify` / `specs`、`.scratch`、`skills-lock.json`）则恢复该工作流并记 `recovered`，不按当前任务启发式静默切换；显式选型与既有 footprint 不一致时记 `conflictWithExisting`；两种主工作流 footprint 同时存在时退出 2，要求显式 `--workflow`。`installState` 为 `NOT_REQUIRED / NOT_INSTALLED / FILES_PRESENT / FILES_VERIFIED / INTEGRATION_PRESENT / UNKNOWN`，文件存在不等于宿主已发现。
 - `capabilities.status` 分开记录五层：能力已定义 / 文件已安装 / 宿主已发现 / 原生已调用 / 工作流已验证；后三层没有真实回执时保持 `NOT_RUN`。
+- `stage.nativeEntry` 给出当前阶段的原生命令入口（如 `/speckit-plan`、`/to-tickets`）、宿主适用性、安装状态、必要输入与预期工件；`invocation` 恒为 `NOT_RUN`，除非有真实宿主回执。direct / specialist 无上游原生命令，`command` 为 `null`。
 - `--requirement` 决定澄清与批准：`unknown` → `NEEDS_CLARIFICATION`（低风险有界 `bug` / `documentation` / `dependency-update`，且显式 `--risk low` 与 `--scope small` 时例外）；`draft` → `AWAITING_APPROVAL`；`approved` 但没有 `--requirement-ref` 且没有非空 `--ledger` 时同样 `AWAITING_APPROVAL`（批准不可追溯）；有可追溯批准后才进入执行判断。
 - `--ledger` 只检查 Owner 指定总账是否存在并输出指针；缺失 → `EXTERNAL_BLOCKED`，不初始化新任务清单。任意 Markdown 总账仍由 Agent 直接读取，契约不解析其条目。
 - `--evidence` 导入 `LOCAL_EVIDENCE_REPORT`：证据默认不可信；缺少必需证据 → `NEEDS_EVIDENCE`；没有 `sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、工作树有未提交改动或状态未知、或身份 `sourceCommit` 与当前 HEAD 不一致（过期）都会阻断；同一阶段内 `VERIFIED` 与 `BLOCKED` 冲突，或路线内阶段存在任意 `BLOCKED` / `UNKNOWN` 观察，也不得晋级。证据文件是输入，不是候选的一部分：必须放在目标外，或目标内被 Git 忽略的路径。目标内任何未提交路径（含证据文件本身、重命名、删除）都阻断；不要用“提交证据后立即导入”规避。`git status` 强制 `--untracked-files=all`，不受本地 `status.showUntrackedFiles=no` 影响；`--assume-unchanged` / `--skip-worktree` 等 Git 机制属于已知不可检测边界。
 - `--issues` 读取远程 Issue Tracker 的本地只读导出（数组或 `{issues:[...]}`）：路径相对目标，必须存在且可读，最多 500 条 / 2 MiB，重复 ID 或非法字段退出 2；`blockedBy` 必须是 ID 数组；`state` 精确小写匹配 `closed/done/completed/resolved` 才算关闭，未知阻塞 ID 视为未满足；id/title 截断 200、阻塞引用截断 100。`plan` 不联网、不读凭证。
+- 原生任务依赖与关闭：存在可执行的 pending 任务时，被阻塞的后续任务只记 `DOWNSTREAM_BLOCKED`，不整体 `BLOCKED_DEPENDENCY`；仅当没有可执行任务且仍有被依赖阻塞任务时才 `BLOCKED_DEPENDENCY`。路线阶段证据齐全但原生任务未关闭时不得 `STOP(COMPLETE)`；自定义治理总账由 Agent 直接读取，契约不自动推断完成（`LEDGER_UNVERIFIED`）。尚无证据的阶段视为未开始，可开始执行（`STAGE_NOT_STARTED`），完成仍需全部必需证据。
 - 评审阶段要求同时给出且不同的 `--reviewer` 与 `--implementer`，省略任一或相同均为 `NEEDS_INDEPENDENT_REVIEW`；发布/运行阶段无 `--release-authorized` 时返回 `OWNER_DECISION`；`--budget-exhausted` 返回 `STOP(BUDGET_EXHAUSTED)`，`--no-progress` 返回 `STOP(NO_PROGRESS)`。
 - 决策对象包含 `type`、`canProceed`、`reasons`、`blockers`、`nextAction`、可选 `nextCommand`；`STOP` 带 `stopReason`（`COMPLETE / BUDGET_EXHAUSTED / NO_PROGRESS`），并把终止原因映射到既有 `LOOP_TERMINAL_STATES`（`decision.loopTerminal`）。契约不推断任何交付层，`gates.deliveryState.consumerAccepted` 恒为 `false`。
 - 退出码：`0` 契约已生成（含阻断决策）；`2` 参数、目标或证据文件非法。契约是执行指导，不是授权，也不能强制控制外部 Agent。

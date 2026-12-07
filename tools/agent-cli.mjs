@@ -132,7 +132,22 @@ function loadEvidence(target, evidencePath) {
 // live outside the target or in a Git-ignored path; any uncommitted path in the
 // target, including the evidence file itself, means the worktree is not HEAD.
 
-function workflowState(target, agent, workflowId, selection, nativeWorkflows = []) {
+// Detect the project's existing main workflow from persisted artifacts so a new
+// session continues it instead of silently re-selecting from heuristics. A
+// project with two footprints is an explicit conflict, never an automatic pick.
+function detectExistingWorkflow(target, snap, nativeWorkflows) {
+  const signals = [];
+  if (nativeWorkflows.some(w => w.workflow === "ai-hero") || snap.hasAiHeroLock === true)
+    signals.push("ai-hero");
+  if (nativeWorkflows.some(w => w.workflow === "spec-kit") || snap.specKitPresent === true || existsSync(join(target, ".specify")))
+    signals.push("spec-kit");
+  const unique = [...new Set(signals)];
+  if (unique.length === 0) return null;
+  if (unique.length > 1) return { conflict: true, workflows: unique };
+  return { conflict: false, workflow: unique[0] };
+}
+
+function workflowState(target, agent, workflowId, selection, nativeWorkflows = [], snapshot = null) {
   const hostSkillDirPath = join(target, OSS_AGENTS[agent].skillDir);
   let hostDirPresent = false;
   try { hostDirPresent = readdirSync(hostSkillDirPath).length > 0; } catch { hostDirPresent = false; }
@@ -141,7 +156,7 @@ function workflowState(target, agent, workflowId, selection, nativeWorkflows = [
   if (workflowId === "direct" || workflowId === "specialist")
     return { id: workflowId, installState: "NOT_REQUIRED", installCommand: null, agent, hostSkillDir };
   if (workflowId === "ai-hero") {
-    const snap = snapshotTarget(target, ROOT, "NOT_RUN", agent);
+    const snap = snapshot ?? snapshotTarget(target, ROOT, "NOT_RUN", agent);
     const nativePresent = nativeWorkflows.some(w => w.workflow === "ai-hero");
     const installState = snap.lockIntegrity === "PASS" ? "FILES_VERIFIED"
       : snap.hasAiHeroLock || nativePresent ? "FILES_PRESENT" : "NOT_INSTALLED";
@@ -169,16 +184,27 @@ export function buildPlan(input = {}) {
     type, task: opts.task, tier: opts.tier, mode, impact: normalizeImpact(opts.impact),
     addons: opts.addons
   });
+  const issues = opts.issues ? issueTrackerProgress(resolve(target, opts.issues)) : [];
+  const native = { workflows: [...aiHeroProgress(target), ...specKitProgress(target), ...issues] };
+  const snap = snapshotTarget(target, ROOT, "NOT_RUN", opts.agent);
+  const detected = detectExistingWorkflow(target, snap, native.workflows);
+  if (detected?.conflict) {
+    throw new Error("Multiple existing workflows detected in target (" + detected.workflows.join(", ") +
+      "); pass --workflow to choose one or remove the conflicting footprint. Refusing to switch silently.");
+  }
+  const recovering = !opts.workflow && detected !== null;
   const selection = recommend({
     task: opts.task, mode, scope: opts.scope, risk: opts.risk,
-    traceability: opts.traceability, newProduct: opts.newProduct, workflow: opts.workflow
+    traceability: opts.traceability, newProduct: opts.newProduct,
+    workflow: recovering ? detected.workflow : opts.workflow,
+    recovered: recovering
   });
   if (selection.status !== "CANDIDATE") {
     throw new Error("Workflow selection blocked: " + selection.reason);
   }
-  const issues = opts.issues ? issueTrackerProgress(resolve(target, opts.issues)) : [];
-  const native = { workflows: [...aiHeroProgress(target), ...specKitProgress(target), ...issues] };
-  const wfState = workflowState(target, opts.agent, selection.workflow, selection, native.workflows);
+  selection.existingWorkflow = detected?.workflow ?? null;
+  selection.conflictWithExisting = !!(opts.workflow && detected && detected.workflow !== opts.workflow);
+  const wfState = workflowState(target, opts.agent, selection.workflow, selection, native.workflows, snap);
   const ledger = ledgerInfo(target, opts.ledger);
   let evidence = null;
   let evidenceSource = null;
@@ -209,6 +235,7 @@ export function buildPlan(input = {}) {
     evidenceSource,
     options: {
       scope: opts.scope, risk: opts.risk, reviewer: opts.reviewer, implementer: opts.implementer,
+      agent: opts.agent,
       releaseAuthorized: opts.releaseAuthorized, budgetExhausted: opts.budgetExhausted,
       noProgress: opts.noProgress
     },
@@ -259,7 +286,7 @@ export function planUsage() {
     "  --addons ai-application,rag,agent,payments   AI overlay / payment obligations",
     "  --impact unknown|docs|deterministic|contract|state|security|model-behavior",
     "  --agent claude-code|codex  host that will run the workflow (default claude-code)",
-    "  --workflow <id>           pin direct|ai-hero|spec-kit|specialist; divergence is reported as override",
+    "  --workflow <id>           pin direct|ai-hero|spec-kit|specialist; omit to recover the project's existing workflow (never silently switched)",
     "  --requirement approved|draft|unknown   approval state (default unknown → clarification)",
     "  --requirement-ref <id>    repeatable requirement/AC reference",
     "  --ledger <path>           Owner-specified governance ledger (relative to target); missing → BLOCKED",
