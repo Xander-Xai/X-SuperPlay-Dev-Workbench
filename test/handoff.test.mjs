@@ -51,3 +51,15 @@ test("unrecognized phase is rejected",()=>{
   assert.throws(()=>stageHandoff(p,"not-real"),/Unknown lifecycle stage/);
   assert.throws(()=>stageHandoff(null,"intake"),/Invalid plan/);
 });
+
+test("existing governance ledger is resumed without parallel records or self-acceptance",()=>{
+  const p=assemble({type:"enterprise",mode:"existing"});
+  const prompt=stageHandoff(p,"discovery");
+  assert.match(prompt,/直接读取该原文件/);
+  assert.match(prompt,/不解析任意 Markdown 总账/);
+  assert.match(prompt,/原地更新稳定 ID、状态差量、证据位置、候选 SHA/);
+  assert.match(prompt,/阶段证据就绪、阶段验收、跨阶段问题最终关闭/);
+  assert.match(prompt,/非 writer 核验/);
+  assert.match(prompt,/私有记录不得提交公开仓/);
+  assert.match(prompt,/NOT_RUN/);
+});
