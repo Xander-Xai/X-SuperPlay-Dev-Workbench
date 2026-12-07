@@ -59,3 +59,15 @@ git rev-parse HEAD
 | [github/spec-kit](https://github.com/github/spec-kit) | `v1.4.5` / PyPI `specify-cli==1.4.5` | `6ba8beefff8d6408cadd62038e92d459093e33a8` | MIT | `NOT_RUN`：`uvx` 未执行 |
 
 这些行只证明版本被核过，不证明安装、加载或工作流跑通。细节见 [2026-11-30 对账](../research/2026-11-30-oss-first.md)。
+
+## 2026-12-07 防漂移与可信交付补充来源
+
+只读方法研究，不修改安装 pin、不新增安装或许可证授权。完整来源及取舍见 [调研与落盘对账](../research/2026-12-07-evidence-driven-vibe-coding.md)。
+
+- [Spec Kit agentic SDD](https://github.github.com/spec-kit/reference/agentic-sdd.html)：规范、计划、任务、跨工件分析、converge；不能代替实际验收。
+- [OpenSpec concepts](https://github.com/Fission-AI/OpenSpec/blob/main/docs/concepts.md)：稳定规范与变更/归档分离；只借鉴思想，不安装第三主工作流。
+- [Anthropic long-running harness](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents)（2025-11-26）、[generator/evaluator](https://www.anthropic.com/research/harness-design-long-running-apps)（2026-03-24）：跨会话、真实运行、独立评估，不假定多 Agent 总是更优。
+- [snarktank/ralph](https://github.com/snarktank/ralph)、[obra/superpowers](https://github.com/obra/superpowers)：持久化进度与规范/质量双轴评审；不安装、不无限循环。
+- [NIST evaluation cheating](https://www.nist.gov/caissi/4-practices-detecting-and-preventing-evaluation-cheating)、[Playwright best practices](https://playwright.dev/docs/best-practices)：独立负例、留出测试、用户可观察行为。
+- [OWASP ASVS](https://owasp.org/projects/ASVS)、[NIST SSDF](https://csrc.nist.gov/Projects/SSDF)、[Google Well-Architected](https://docs.cloud.google.com/architecture/framework)、[Google SRE canarying](https://sre.google/workbook/canarying-releases/)、[DORA](https://dora.dev/guides/dora-metrics/)：风险检查、发布回滚、交付实效。
+- [掘金：民生银行规格驱动](https://juejin.cn/post/7638443925137129498)：行业实践分享，不能外推为普遍效果。社区经验与正式研究分别标注。
