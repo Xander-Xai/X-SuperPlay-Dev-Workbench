@@ -23,7 +23,7 @@ const PLAN_FLAGS = new Set([
   "--agent", "--workflow", "--requirement", "--requirement-ref", "--ledger", "--evidence",
   "--reviewer", "--implementer", "--addons"
 ]);
-const PLAN_BOOLS = new Set(["--json", "--release-authorized", "--budget-exhausted", "--traceability", "--new-product"]);
+const PLAN_BOOLS = new Set(["--json", "--release-authorized", "--budget-exhausted", "--no-progress", "--traceability", "--new-product"]);
 
 const readMaybe = p => { try { return readFileSync(p, "utf8"); } catch { return null; } };
 
@@ -37,7 +37,7 @@ export function parsePlanArgs(argv = []) {
     target: ".", type: null, task: "feature", tier: "B", mode: null, scope: null, risk: null,
     impact: "unknown", agent: "claude-code", workflow: null, requirement: "unknown",
     requirementRefs: [], addons: [], ledger: null, evidence: null, reviewer: null, implementer: null,
-    json: false, releaseAuthorized: false, budgetExhausted: false,
+    json: false, releaseAuthorized: false, budgetExhausted: false, noProgress: false,
     traceability: false, newProduct: false
   };
   for (let i = 0; i < argv.length; i++) {
@@ -199,7 +199,8 @@ export function buildPlan(input = {}) {
     evidenceSource,
     options: {
       scope: opts.scope, risk: opts.risk, reviewer: opts.reviewer, implementer: opts.implementer,
-      releaseAuthorized: opts.releaseAuthorized, budgetExhausted: opts.budgetExhausted
+      releaseAuthorized: opts.releaseAuthorized, budgetExhausted: opts.budgetExhausted,
+      noProgress: opts.noProgress
     },
     workbenchRoot: ROOT,
     workbenchSha: workbenchSha()
@@ -244,6 +245,7 @@ export function planUsage() {
     "  --tier A|B|C|D            engineering tier (default B)",
     "  --mode new|existing       inferred from the target when omitted",
     "  --scope small|feature|large --risk low|medium|high",
+    "  --traceability / --new-product   workflow-selection inputs for spec-kit",
     "  --addons ai-application,rag,agent,payments   AI overlay / payment obligations",
     "  --impact unknown|docs|deterministic|contract|state|security|model-behavior",
     "  --agent claude-code|codex  host that will run the workflow (default claude-code)",
@@ -253,7 +255,7 @@ export function planUsage() {
     "  --ledger <path>           Owner-specified governance ledger (relative to target); missing → BLOCKED",
     "  --evidence <file>         import a LOCAL_EVIDENCE_REPORT JSON (read-only, untrusted)",
     "  --reviewer <id> --implementer <id>   independent review identity",
-    "  --release-authorized / --budget-exhausted   explicit human decisions",
+    "  --release-authorized / --budget-exhausted / --no-progress   explicit human decisions",
     "  --json                    machine-readable contract",
     "",
     "Exit 0: contract produced (a blocking decision is still exit 0). Exit 2: invalid input.",

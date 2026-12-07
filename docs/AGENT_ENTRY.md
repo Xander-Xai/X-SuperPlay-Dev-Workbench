@@ -32,14 +32,15 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 | `--task <id>` | 13 类任务之一；默认 `feature` |
 | `--tier A\|B\|C\|D` | 工程等级；默认 `B` |
 | `--mode new\|existing` | 省略时按目标是否有 Git HEAD / 原生任务推断 |
-| `--scope small\|feature\|large`、`--risk low\|medium\|high` | 工作流选型输入 |
+| `--scope small\|feature\|large`、`--risk low\|medium\|high` | 工作流选型输入；低风险直做例外要求显式 `--scope small` |
+| `--traceability`、`--new-product` | 工作流选型输入（偏向 spec-kit） |
 | `--addons ai-application,rag,agent,payments` | AI Overlay / 支付义务；影响证据计划（如 eval） |
 | `--requirement approved\|draft\|unknown` | 需求批准状态；默认 `unknown` → 需澄清 |
-| `--requirement-ref <id>` | 可重复；需求 / AC 引用 |
+| `--requirement-ref <id>` | 可重复；需求 / AC 引用。`approved` 但没有引用且没有存在的总账时仍为 `AWAITING_APPROVAL` |
 | `--ledger <path>` | Owner 指定的治理总账（相对目标）；缺失时明确 BLOCKED，不重建 |
-| `--evidence <file>` | 导入 `LOCAL_EVIDENCE_REPORT` JSON（只读、不可信） |
-| `--reviewer <id>`、`--implementer <id>` | 独立审查身份；相同则拒绝自批 |
-| `--release-authorized`、`--budget-exhausted` | 显式人类决定 |
+| `--evidence <file>` | 导入 `LOCAL_EVIDENCE_REPORT` JSON（只读、不可信）；路径相对目标，绝对路径可直接使用 |
+| `--reviewer <id>`、`--implementer <id>` | 独立审查身份；两者必须同时给出且不同，省略任一都不算独立审查 |
+| `--release-authorized`、`--budget-exhausted`、`--no-progress` | 显式人类决定 |
 | `--json` | 机器可读契约；省略时输出同一契约的人读摘要 |
 
 ## 三种短启动指令（场景）
@@ -73,8 +74,8 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 
 | 决策 | 含义 |
 |---|---|
-| `NEEDS_CLARIFICATION` | 需求不明确，先澄清；低风险有界修复例外 |
-| `AWAITING_APPROVAL` | 需求是草案，等待 Owner 批准 |
+| `NEEDS_CLARIFICATION` | 需求不明确，先澄清；低风险有界修复（显式 `--scope small` + `--risk low`）例外 |
+| `AWAITING_APPROVAL` | 需求是草案，或标记为已批准但没有需求引用 / 治理总账，批准不可追溯 |
 | `CAN_EXECUTE` | 可以执行当前获授权任务 |
 | `BLOCKED_DEPENDENCY` | 原生任务依赖未满足 |
 | `NEEDS_EVIDENCE` | 缺必需证据、证据冲突或过期（旧 SHA） |
@@ -84,7 +85,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 | `CAN_ADVANCE` | 当前阶段证据成立，可推进下一阶段 |
 | `STOP` | 达到停止条件（`COMPLETE` / `BUDGET_EXHAUSTED` / `NO_PROGRESS`） |
 
-确定性规则（不可由 Agent 自行放宽）：未批准不得实现；已批准不得无故重质询；缺证据、测试失败/跳过、冲突或旧 SHA 证据不得推进；勾选复选框不等于验收；阶段验收不等于跨阶段关闭；评审不得自批；发布需要人类 Gate；达标即停止。
+确定性规则（不可由 Agent 自行放宽）：未批准不得实现；已批准必须有可追溯引用；缺身份链、目标不可识别 HEAD、工作树不干净、冲突或旧 SHA 证据不得推进；阶段内任一 `BLOCKED` / `UNKNOWN` 观察都阻断该阶段；勾选复选框不等于验收；阶段验收不等于跨阶段关闭；评审必须同时给出独立的 reviewer 与 implementer；发布需要人类 Gate；无新证据或预算耗尽即停止。
 
 ## 恢复执行协议
 
@@ -98,7 +99,9 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 
 - 证据导入格式：`{"schemaVersion":1,"kind":"LOCAL_EVIDENCE_REPORT","status":"IMPORTED_NOT_TRUSTED",items:[...],identities:[...]}`；导入只是声明，默认不可信。
 - `items[].state` 只使用 `NOT_RUN / BLOCKED / IN_PROGRESS / VERIFIED / UNKNOWN`；`VERIFIED` 必须带 `command`、`result`、`artifact` 且 `layer` 属于已执行层。
+- 没有 `identities[].sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、或目标工作树有未提交改动时，导入证据不能证明当前候选，契约返回 `NEEDS_EVIDENCE`。
 - `identities[].sourceCommit` 与目标当前 HEAD 不一致时，契约标记证据过期（`STALE_EVIDENCE`），不得沿用。
+- 同一阶段内 `VERIFIED` 与 `BLOCKED` 并存视为冲突；阶段内非必需类型的 `BLOCKED` / `UNKNOWN` 观察同样阻断该阶段。
 - 五层能力状态分开记录；安装文件、读文档、Mock 或作者自述都不能升级为 `NATIVE_INVOKED` / `WORKFLOW_VERIFIED`。
 
 ## 边界

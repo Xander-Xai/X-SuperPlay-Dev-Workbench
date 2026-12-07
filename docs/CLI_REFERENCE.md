@@ -70,8 +70,8 @@ xander init ../my-app --profile saas,web,backend --tier B --dry-run
 xander recommend --task feature --scope large --json
 xander upstream install --task feature --target ../my-app --agent codex --apply --confirm-reviewed
 xander status --target ../my-app --json
-xander plan --target ../my-app --type saas --task feature --requirement approved --json
-xander plan --target ../my-app --ledger docs/governance-ledger.md --evidence evidence.json --json
+xander plan --target ../my-app --type saas --task feature --requirement approved --requirement-ref SPEC-001 --json
+xander plan --target ../my-app --requirement approved --requirement-ref SPEC-001 --ledger docs/governance-ledger.md --evidence evidence.json --json
 xander task bug --type=saas --json
 xander route-pack mini-program --json
 xander recommend --task refactor --scope small --risk low --language python
@@ -105,11 +105,11 @@ xander playbook brownfield
 - 输出 `kind: AGENT_EXECUTION_CONTRACT`、`contractVersion: agent-execution-contract/v1`、`status: DERIVED_NOT_EXECUTED`。
 - `workflow` 来自 `recommend`；`--workflow` 固定选型，与规则一致记为 pinned，不一致标记为 override。`installState` 为 `NOT_REQUIRED / NOT_INSTALLED / FILES_PRESENT / FILES_VERIFIED / INTEGRATION_PRESENT / UNKNOWN`，文件存在不等于宿主已发现。
 - `capabilities.status` 分开记录五层：能力已定义 / 文件已安装 / 宿主已发现 / 原生已调用 / 工作流已验证；后三层没有真实回执时保持 `NOT_RUN`。
-- `--requirement` 决定澄清与批准：`unknown` → `NEEDS_CLARIFICATION`（低风险有界 `bug` / `documentation` / `dependency-update` 且 `--risk low` 例外）；`draft` → `AWAITING_APPROVAL`；`approved` 才进入执行判断。
-- `--ledger` 只检查 Owner 指定总账是否存在并输出指针；缺失 → `EXTERNAL_BLOCKED`，不初始化新任务清单。任意 Markdown 总账仍由 Agent 直接读取。
-- `--evidence` 导入 `LOCAL_EVIDENCE_REPORT`：证据默认不可信；缺少必需证据 → `NEEDS_EVIDENCE`；证据身份 `sourceCommit` 与当前 HEAD 不一致 → 过期证据阻断；同一阶段冲突证据不得晋级。
-- 评审阶段要求 `--reviewer` 与 `--implementer` 分离，否则 `NEEDS_INDEPENDENT_REVIEW`；发布/运行阶段无 `--release-authorized` 时返回 `OWNER_DECISION`；`--budget-exhausted` 返回 `STOP(BUDGET_EXHAUSTED)`。
-- 决策对象包含 `type`、`canProceed`、`reasons`、`blockers`、`nextAction`、可选 `nextCommand`；`STOP` 带 `COMPLETE / BUDGET_EXHAUSTED / NO_PROGRESS`。契约不推断任何交付层，`gates.deliveryState.consumerAccepted` 恒为 `false`。
+- `--requirement` 决定澄清与批准：`unknown` → `NEEDS_CLARIFICATION`（低风险有界 `bug` / `documentation` / `dependency-update`，且显式 `--risk low` 与 `--scope small` 时例外）；`draft` → `AWAITING_APPROVAL`；`approved` 但没有 `--requirement-ref` 且没有存在的 `--ledger` 时同样 `AWAITING_APPROVAL`（批准不可追溯）；有可追溯批准后才进入执行判断。
+- `--ledger` 只检查 Owner 指定总账是否存在并输出指针；缺失 → `EXTERNAL_BLOCKED`，不初始化新任务清单。任意 Markdown 总账仍由 Agent 直接读取，契约不解析其条目。
+- `--evidence` 导入 `LOCAL_EVIDENCE_REPORT`：证据默认不可信；缺少必需证据 → `NEEDS_EVIDENCE`；没有 `sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、目标工作树有未提交改动、或身份 `sourceCommit` 与当前 HEAD 不一致（过期）都会阻断；同一阶段内 `VERIFIED` 与 `BLOCKED` 冲突，或存在任意 `BLOCKED` / `UNKNOWN` 观察，也不得晋级。
+- 评审阶段要求同时给出且不同的 `--reviewer` 与 `--implementer`，省略任一或相同均为 `NEEDS_INDEPENDENT_REVIEW`；发布/运行阶段无 `--release-authorized` 时返回 `OWNER_DECISION`；`--budget-exhausted` 返回 `STOP(BUDGET_EXHAUSTED)`，`--no-progress` 返回 `STOP(NO_PROGRESS)`。
+- 决策对象包含 `type`、`canProceed`、`reasons`、`blockers`、`nextAction`、可选 `nextCommand`；`STOP` 带 `stopReason`（`COMPLETE / BUDGET_EXHAUSTED / NO_PROGRESS`），并把终止原因映射到既有 `LOOP_TERMINAL_STATES`（`decision.loopTerminal`）。契约不推断任何交付层，`gates.deliveryState.consumerAccepted` 恒为 `false`。
 - 退出码：`0` 契约已生成（含阻断决策）；`2` 参数、目标或证据文件非法。契约是执行指导，不是授权，也不能强制控制外部 Agent。
 
 ## 4. 验证层级

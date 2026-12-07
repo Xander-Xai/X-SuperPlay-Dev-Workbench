@@ -204,6 +204,90 @@ test("an unavailable workflow is an external block with an install path, not a f
   assert.notEqual(present.decision.type, "EXTERNAL_BLOCKED");
 });
 
+test("evidence without an identity chain is rejected", () => {
+  const c = contract({ evidence: report([verified("implementation", "test")]) });
+  assert.equal(c.decision.type, "NEEDS_EVIDENCE");
+  assert.ok(c.decision.reasons.some(r => r.code === "MISSING_EVIDENCE_IDENTITY"));
+});
+
+test("evidence against a dirty worktree or unknown SHA is rejected", () => {
+  const identity = { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit" };
+  const dirty = contract({ evidence: report([verified("implementation", "test")], identity), targetExtra: { dirty: true } });
+  assert.equal(dirty.decision.type, "NEEDS_EVIDENCE");
+  assert.ok(dirty.decision.reasons.some(r => r.code === "DIRTY_TARGET_EVIDENCE"));
+  const unknownSha = contract({ evidence: report([verified("implementation", "test")], identity), targetExtra: { headSha: "UNKNOWN" } });
+  assert.equal(unknownSha.decision.type, "NEEDS_EVIDENCE");
+  assert.ok(unknownSha.decision.reasons.some(r => r.code === "UNKNOWN_TARGET_SHA"));
+});
+
+test("custom ledger is a pointer, not parsed progress", () => {
+  const c = contract({
+    requirement: { status: "approved", refs: [], ledger: { path: "docs/ledger.md", exists: true, title: "Ledger" } }
+  });
+  assert.equal(c.nativeTask.mechanism, "governance-ledger");
+  assert.match(c.nativeTask.ledgerNote, /不解析/);
+  assert.ok(c.decision.reasons.some(r => r.code === "LEDGER_NOT_PARSED"));
+});
+
+test("blocked or unknown observations block a stage even without required kinds", () => {
+  const items = [
+    verified("architecture", "review"),
+    verified("implementation", "test"),
+    verified("verification", "test"),
+    verified("verification", "integration-probe"),
+    verified("review", "review"),
+    { stage: "specification", kind: "doc-update", state: "BLOCKED", command: "cmd", result: "blocked", artifact: "art" }
+  ];
+  const c = contract({
+    evidence: report(items, { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit" })
+  });
+  assert.notEqual(c.decision.type, "STOP");
+  assert.equal(c.decision.type, "NEEDS_EVIDENCE");
+});
+
+test("self-review is rejected when the implementer is omitted", () => {
+  const evidence = report([
+    verified("architecture", "review"),
+    verified("implementation", "test"),
+    verified("verification", "test"),
+    verified("verification", "integration-probe"),
+    verified("review", "review")
+  ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit" });
+  const omitted = contract({ evidence, options: { reviewer: "agent-a" } });
+  assert.equal(omitted.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+});
+
+test("the low-risk exception requires an explicit small scope", () => {
+  const c = contract({
+    task: "bug",
+    requirement: { status: "unknown", refs: [] },
+    options: { scope: null, risk: "low" }
+  });
+  assert.equal(c.decision.type, "NEEDS_CLARIFICATION");
+});
+
+test("approved work without a traceable reference awaits approval", () => {
+  const c = contract({ requirement: { status: "approved", refs: [] } });
+  assert.equal(c.decision.type, "AWAITING_APPROVAL");
+  assert.ok(c.decision.reasons.some(r => r.code === "APPROVAL_REFERENCE_MISSING"));
+});
+
+test("no-progress stops execution and maps to the existing terminal state", () => {
+  const c = contract({ options: { noProgress: true } });
+  assert.equal(c.decision.type, "STOP");
+  assert.equal(c.decision.stopReason, "NO_PROGRESS");
+  assert.deepEqual(c.decision.loopTerminal, { id: "NO_PROGRESS", evidenceState: "UNKNOWN" });
+});
+
+test("stage basis reports how the current stage was chosen", () => {
+  const ledger = { status: "approved", refs: [], ledger: { path: "l.md", exists: true, title: "l" } };
+  const native = contract({ requirement: ledger });
+  assert.equal(native.stage.basis, "NATIVE_TASKS");
+  const evidence = report([verified("implementation", "test")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit" });
+  const advanced = contract({ requirement: ledger, evidence });
+  assert.equal(advanced.stage.basis, "FIRST_INCOMPLETE_EVIDENCE_STAGE");
+});
+
 test("validation rejects tampered or unknown-state contracts", () => {
   const c = contract();
   const bad = JSON.parse(JSON.stringify(c));

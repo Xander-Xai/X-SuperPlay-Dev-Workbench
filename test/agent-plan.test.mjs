@@ -86,7 +86,7 @@ test("plan resumes native AI Hero tasks without a task database", () => {
     writeFileSync(join(dir, ".scratch", "demo", "issues", "01-a.md"), "# 01: A\n\n**Blocked by:** None\n\n- [x] one\n");
     writeFileSync(join(dir, ".scratch", "demo", "issues", "02-b.md"), "# 02: B\n\n**Blocked by:** 01: A\n\n- [ ] two\n");
     const r = runPlan(["--target", dir, "--task", "bug", "--scope", "small", "--risk", "low",
-      "--requirement", "approved", "--json"]);
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
     assert.equal(r.status, 0, r.stderr);
     const c = JSON.parse(r.stdout);
     assert.equal(c.nativeTask.mechanism, "ai-hero");
@@ -110,7 +110,7 @@ test("plan reads Spec Kit native tasks and honors an explicit workflow pin", () 
     writeFileSync(join(dir, "specs", "001-orders", "spec.md"), "# Orders\n\n**Status**: Approved\n");
     writeFileSync(join(dir, "specs", "001-orders", "tasks.md"), "# Tasks: Orders\n\n- [ ] T001 open\n");
     const r = runPlan(["--target", dir, "--type", "saas", "--task", "feature", "--workflow", "spec-kit",
-      "--requirement", "approved", "--json"]);
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
     assert.equal(r.status, 0, r.stderr);
     const c = JSON.parse(r.stdout);
     assert.equal(c.workflow.id, "spec-kit");
@@ -124,21 +124,84 @@ test("plan reads Spec Kit native tasks and honors an explicit workflow pin", () 
 
 test("plan rejects stale evidence from an older SHA", () => {
   const dir = mkdtempSync(join(tmpdir(), "workbench-plan-stale-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-evidence-"));
   try {
     initRepo(dir);
     const oldSha = "b".repeat(40);
-    writeFileSync(join(dir, "evidence.json"), JSON.stringify({
+    const evidencePath = join(outside, "evidence.json");
+    writeFileSync(evidencePath, JSON.stringify({
       schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
       items: [{ stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" }],
       identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: oldSha, locator: "commit " + oldSha }]
     }));
     const r = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
-      "--requirement", "approved", "--evidence", "evidence.json", "--json"]);
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", evidencePath, "--json"]);
     assert.equal(r.status, 0, r.stderr);
     const c = JSON.parse(r.stdout);
     assert.equal(c.evidence.stale, true);
     assert.equal(c.decision.type, "NEEDS_EVIDENCE");
     assert.ok(c.decision.reasons.some(x => x.code === "STALE_EVIDENCE"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("plan rejects evidence from a dirty worktree or without an identity chain", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-dirty-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-evidence-"));
+  try {
+    const head = initRepo(dir);
+    const identity = { kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: head, locator: "commit " + head };
+    const item = { stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" };
+    const withIdentity = join(outside, "with-identity.json");
+    writeFileSync(withIdentity, JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [item], identities: [identity]
+    }));
+    writeFileSync(join(dir, "README.md"), "# target\n\nuncommitted\n");
+    const dirty = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", withIdentity, "--json"]);
+    assert.equal(dirty.status, 0, dirty.stderr);
+    const dirtyContract = JSON.parse(dirty.stdout);
+    assert.equal(dirtyContract.decision.type, "NEEDS_EVIDENCE");
+    assert.ok(dirtyContract.decision.reasons.some(x => x.code === "DIRTY_TARGET_EVIDENCE"));
+
+    spawnSync("git", ["-C", dir, "checkout", "--", "README.md"], { encoding: "utf8" });
+    const anonymous = join(outside, "anonymous.json");
+    writeFileSync(anonymous, JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [item], identities: []
+    }));
+    const missing = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", anonymous, "--json"]);
+    assert.equal(missing.status, 0, missing.stderr);
+    const missingContract = JSON.parse(missing.stdout);
+    assert.equal(missingContract.decision.type, "NEEDS_EVIDENCE");
+    assert.ok(missingContract.decision.reasons.some(x => x.code === "MISSING_EVIDENCE_IDENTITY"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("plan stops on no-progress or an untraceable approval", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-stop-"));
+  try {
+    initRepo(dir);
+    const noProgress = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--no-progress", "--json"]);
+    assert.equal(noProgress.status, 0, noProgress.stderr);
+    const stopped = JSON.parse(noProgress.stdout);
+    assert.equal(stopped.decision.type, "STOP");
+    assert.equal(stopped.decision.stopReason, "NO_PROGRESS");
+
+    const bare = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--json"]);
+    assert.equal(bare.status, 0, bare.stderr);
+    const blocked = JSON.parse(bare.stdout);
+    assert.equal(blocked.decision.type, "AWAITING_APPROVAL");
+    assert.ok(blocked.decision.reasons.some(x => x.code === "APPROVAL_REFERENCE_MISSING"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -155,7 +218,7 @@ test("routing matrix matches the authoritative selection across seven scenarios"
       { name: "existing large refactor", args: ["--task", "refactor", "--scope", "large", "--risk", "medium", "--mode", "existing"], workflow: "spec-kit" },
       { name: "security specialist", args: ["--task", "security"], workflow: "specialist" },
       { name: "enterprise traceable", args: ["--task", "feature", "--type", "enterprise", "--scope", "large", "--traceability"], workflow: "spec-kit" },
-      { name: "AI overlay", args: ["--task", "feature", "--type", "saas", "--addons", "ai-application", "--requirement", "approved"], workflow: "ai-hero", ai: true }
+      { name: "AI overlay", args: ["--task", "feature", "--type", "saas", "--addons", "ai-application", "--requirement", "approved", "--requirement-ref", "REQ-AI"], workflow: "ai-hero", ai: true }
     ];
     for (const c of cases) {
       const r = runPlan(["--target", dir, "--json", ...c.args]);
