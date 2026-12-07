@@ -146,7 +146,7 @@ xander skills-matrix --json   # 本地/外部 Skills 与验证层
 
 ## 交付质量、追踪与完成判定（2026-12-07）
 
-产品工程、Spec Engineering、Harness Engineering、Loop Engineering、Verification Engineering、Delivery & Operations 是互补能力层，映射现有 11 阶段。SDD（规范驱动，非 FDD 特性驱动）明确行为；TDD 验证实现、BDD/ATDD 验证业务与 AC、DDD 按需建模、CI/CD/DevSecOps/SRE 保障交付安全与运行；Skill 仅提供可复用过程知识。任何单一方法都不能证明完整商业交付。
+产品工程、Spec Engineering、Harness Engineering、Loop Engineering、Verification Engineering、Delivery & Operations 是互补能力层，映射现有 11 阶段。SDD（规范驱动，非 FDD 特性驱动）明确行为；TDD 验证实现、BDD/ATDD 验证业务与 AC、DDD 按需建模、CI/CD/DevSecOps/SRE 保障交付安全与运行；Skill 仅提供可复用过程知识。任何单一方法都不能证明完整商业交付。质量治理（Quality Governance）与工程卫生（Engineering Hygiene）是横贯这些能力的两个补充视角，合计八个理解视角，不增加第12阶段或第二套 Gate。文档/Spec 生命周期与最小充分实现分别归主方法和 Brownfield；在现有 Planning/Implementation/Review/Release/Operation/Postmortem 收口，具体见 Pilot。
 
 执行详见 [防漂移契约](methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md)、[独立协作](COLLABORATION.md)、[18维风险检查](methods/BROWNFIELD-ENGINEERING.md)、[真实试点](methods/PROJECT-PILOT.md)。18 个质量维度不等于已有 18 项活动，也不新增 Gate；按既有 Profile 和任务风险选择。需求→AC→任务→测试→证据追踪、防篡改建议先在真实项目实施；Ticket 契约仍是 CONTRACT_DEFINED_NOT_RUNTIME_ENFORCED，不能把建议当工具强制能力。
 
