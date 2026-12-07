@@ -51,6 +51,9 @@ test("each route carries its platform and compliance tokens", () => {
   assert.match(text("enterprise"), /UAT/);
   assert.match(text("enterprise"), /职责分离/);
   assert.match(text("enterprise"), /SCIM/);
+  assert.match(text("enterprise"), /SLO、容量、RTO\/RPO/);
+  assert.match(text("enterprise"), /ORR\/PRR/);
+  assert.match(text("enterprise"), /现有必需 Gate 不得静默跳过或降级/);
   assert.match(text("mini-program"), /ICP/);
   assert.match(text("mini-program"), /requirePrivacyAuthorize/);
   assert.match(text("mini-program"), /内容安全/);
