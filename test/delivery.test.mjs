@@ -47,7 +47,8 @@ test("18 activities cover all stages, each with one primary owner and full field
     for(const key of ["happyPath","negative","greenfield","brownfield","skillNote"])
       assert.ok(typeof a[key]==="string"&&a[key].trim(),a.id+" "+key);
     assert.match(a.skillNote,/许可=MIT/,a.id);
-    assert.match(a.skillNote,/CANDIDATE/,a.id);
+    assert.match(a.skillNote,/状态=TAXONOMY/,a.id);
+    assert.match(a.skillNote,/不是可安装 Skill/,a.id);
   }
   assert.deepEqual(activitiesForStage("implementation").map(a=>a.id),["A07","A09","A10","A11","A13"]);
 });
