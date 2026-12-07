@@ -185,6 +185,60 @@ test("plan rejects evidence from a dirty worktree or without an identity chain",
   }
 });
 
+test("plan accepts an in-target evidence file as the only uncommitted path, but not other changes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-inrepo-"));
+  try {
+    const head = initRepo(dir);
+    writeFileSync(join(dir, "evidence.json"), JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [{ stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" }],
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: head, locator: "commit " + head }]
+    }));
+    const base = ["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", "evidence.json", "--json"];
+
+    const only = runPlan(base);
+    assert.equal(only.status, 0, only.stderr);
+    const allowed = JSON.parse(only.stdout);
+    assert.equal(allowed.target.dirty, false);
+    assert.ok(!allowed.decision.reasons.some(x => x.code === "DIRTY_TARGET_EVIDENCE"));
+
+    writeFileSync(join(dir, "extra.mjs"), "export const x = 1;\n");
+    const extra = runPlan(base);
+    assert.equal(extra.status, 0, extra.stderr);
+    const blocked = JSON.parse(extra.stdout);
+    assert.equal(blocked.target.dirty, true);
+    assert.ok(blocked.decision.reasons.some(x => x.code === "DIRTY_TARGET_EVIDENCE"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plan still sees untracked files when the target hides them in Git config", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-hidden-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-evidence-"));
+  try {
+    const head = initRepo(dir);
+    spawnSync("git", ["-C", dir, "config", "status.showUntrackedFiles", "no"], { encoding: "utf8" });
+    writeFileSync(join(dir, "hidden.mjs"), "export const hidden = 1;\n");
+    const evidencePath = join(outside, "evidence.json");
+    writeFileSync(evidencePath, JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [{ stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" }],
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: head, locator: "commit " + head }]
+    }));
+    const r = runPlan(["--target", dir, "--task", "feature", "--workflow", "direct",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--evidence", evidencePath, "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.target.dirty, true);
+    assert.ok(c.decision.reasons.some(x => x.code === "DIRTY_TARGET_EVIDENCE"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
 test("plan stops on no-progress or an untraceable approval", () => {
   const dir = mkdtempSync(join(tmpdir(), "workbench-plan-stop-"));
   try {

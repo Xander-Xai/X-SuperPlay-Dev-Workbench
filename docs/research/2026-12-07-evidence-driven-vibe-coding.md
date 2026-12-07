@@ -208,9 +208,9 @@
 | W05 | 下一步决策、Gate 与阻断处理 | R05/R08 | AC07 | DONE_WRITER（决策 + 负例测试） |
 | W06 | 原生状态、总账更新与恢复协议 | R06 | AC06/AC09 | DONE_WRITER（native-progress 抽取；总账缺失阻断；恢复测试待回收） |
 | W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | DONE_WRITER（同一契约渲染） |
-| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | FIX_ROUND_DONE（首轮独立审查 REJECT；B1–B4 与 N 项已修复；verify 240；复审待回收） |
+| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | FIX_ROUND_2_DONE（两轮审查均 REJECT；残余 B1 已修复；verify 244；第三轮复审待回收） |
 | W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PARTIAL_BLOCKED（Spec Kit FILES_VERIFIED；原生调用被宿主策略拒绝；WSL 无 Linux Node；跨会话恢复 PASS_WITH_CAVEATS） |
-| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | IN_PROGRESS（10/10 测试通过；试点缺口修正与独立审查待收口） |
+| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | FIX_ROUND_DONE（14/14；跨进程锁已加固；试点复审待回收） |
 | W11 | 文档收口、最终对账与交付 | 全部 | AC01–AC12 | PENDING |
 
 新缺陷处置：与既有任务相关的关联原 ID；真正新增的必要问题追加稳定 ID；与本轮无关的优化登记现有 Backlog；涉及范围/验收变化的提变更申请等待 Owner。
@@ -248,13 +248,13 @@
 
 - **W02 入口**：新增 `docs/AGENT_ENTRY.md`；README、AGENTS、CLI_REFERENCE 各加指针；`xander plan` 为唯一外部机器入口；未注册全局 CLI 时用 `node <workbench>/tools/xander.mjs plan`。没有复制方法文档，没有新增运行时。
 - **W03 路由**：`plan` 直接调用既有 `composeRoute` 与 `recommend`，不新增选型启发式；批准状态、scope/risk、工作流 pin 作为显式输入；`--workflow` 与规则一致记 pinned、不一致记 override。
-- **W04 契约**：新增 `src/agent-contract.mjs`（浏览器安全纯函数：构建、确定性决策、校验、文本渲染）与 `tools/agent-cli.mjs`（只读采集目标状态）。契约 `AGENT_EXECUTION_CONTRACT v1`，状态 `DERIVED_NOT_EXECUTED`；必填字段、版本、阶段、工作流、安装状态、五层能力、证据、Gate、权限、预算、停止条件与决策均由 `validateAgentContract` 校验。契约测试 25 项纯函数 + 11 项 CLI 集成。
-- **W05 决策**：`decideNext` 覆盖需澄清、待批准、可执行、依赖未满足、需证据（缺失/身份链缺失/目标不可识别/工作区不干净/冲突/旧 SHA）、需独立审查（reviewer 与 implementer 必须同时给出且不同）、需 Owner（发布/运行/预算）、外部阻塞（总账缺失、工作流未安装）、可推进、停止；低风险例外要求显式 `scope=small`；批准必须有引用或存在的总账。全部负例真实运行。
+- **W04 契约**：新增 `src/agent-contract.mjs`（浏览器安全纯函数：构建、确定性决策、校验、文本渲染）与 `tools/agent-cli.mjs`（只读采集目标状态）。契约 `AGENT_EXECUTION_CONTRACT v1`，状态 `DERIVED_NOT_EXECUTED`；必填字段、版本、阶段、工作流、安装状态、五层能力、证据、Gate、权限、预算、停止条件与决策均由 `validateAgentContract` 校验。契约测试 27 项纯函数 + 13 项 CLI 集成。
+- **W05 决策**：`decideNext` 覆盖需澄清、待批准、可执行、依赖未满足、需证据（缺失/身份链缺失/目标不可识别/工作区不干净或未知/冲突/旧 SHA/阻断观察）、需独立审查（reviewer 与 implementer 必须同时给出且不同）、需 Owner（发布/运行/预算）、外部阻塞（总账缺失、工作流未安装）、可推进、停止；低风险例外要求显式 `scope=small`；批准必须有引用或非空总账。全部负例真实运行。
 - **W06 恢复**：AI Hero / Spec Kit 读取器抽到 `tools/native-progress.mjs`，`status` 行为不变（原测试通过）；自定义总账只检查存在性并输出指针，缺失即 `EXTERNAL_BLOCKED`，不重建；契约显式声明总账不解析。
 - **W07 人读视图**：`renderAgentContractText` 从同一契约对象渲染；Web 未修改、未导入任何目标证据。
-- **W08 测试与审查**：`npm run verify` 本地 240 passed / 0 failed；`npm run build` 通过。首轮独立审查结论为 REJECT（见 9.9），修复后复审待回收；在复审通过前 W08 不记为完成。
+- **W08 测试与审查**：`npm run verify` 本地 244 passed / 0 failed；`npm run build` 通过。首轮独立审查 REJECT，修复后第二轮复审仍发现 B1 残余绕过（未知 dirty 被当作干净、`status.showUntrackedFiles=no`、证据在目标内的自锁问题），已再次修复；第三轮复审待回收。复审通过前 W08 不记为完成。
 - **W09 真实宿主**：Windows 11 上 Node v24.16.0、Claude Code 2.1.296、uvx 0.13.6 可用；在隔离试点中以 pinned 官方安装器真实安装 Spec Kit 1.4.5（`FILES_VERIFIED`，receipt `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot\.x-superplay\upstream-receipts\2026-12-07T08-33-41-695Z.json`），安装器明确 `AGENT_LOADED: NOT_RUN`、原生工作流未由安装器调用。随后尝试以 `claude -p "/speckit-specify ..."` 在真实 Claude Code 宿主中原生调用，被宿主 auto-mode 权限分类器拒绝；按规则不绕过，`NATIVE_INVOKED` 与 `WORKFLOW_VERIFIED` 保持 `NOT_RUN/BLOCKED`。WSL 仅能访问 `/mnt/c` 的 Windows Node，没有 Linux 原生 Node ≥20，WSL 宿主保持 `NOT_RUN`（与此前 README 记录一致）。
-- **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。`node --test` 9/9 通过；证据 `evidence/test-output.txt` 与 `evidence/evidence-report.json`（sourceCommit 96edf7d，`LOCAL_TESTED`）。用 Workbench 契约验证：批准需求 + 总账 + Spec Kit 安装后为 `CAN_EXECUTE`；导入证据后推进到 architecture 并要求 review 证据；旧 SHA 证据被识别为过期。独立审查与恢复结论待补。
+- **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。最终候选 `76a2761`，`node --test` 14/14 通过；证据 `evidence/test-output.txt` 随代码提交，环境证据报告在仓库外（sourceCommit `76a2761`、`stale=false`、工作树干净），避免“提交证据即移动 HEAD”的自我过期。首轮试点独立审查 REJECT（跨进程并发声明不成立、桌面截图早于文案修复、金额取整）；已改为跨进程独占锁 + 唯一临时文件 + expected-status CAS，新增真实双进程竞争测试（10 单连续 10 轮各只有一个赢家，输家 409），修正取整与截图并重跑证据。复审待回收。
 
 工程记录只保留上述索引与结论；原始测试输出、安装回执与试点证据留在试点目录与 PR checks，不复制进本记录。
 
@@ -265,8 +265,8 @@
   1. 请求头身份可伪造 → 改为 `/login` 签发服务端 HMAC 演示令牌，业务请求只接受 Bearer；伪造 `x-user`/`x-role` 返回 401；测试覆盖。
   2. 页面交互未被自动化证明 → 总账明确 `AC05 浏览器交互 NOT_RUN`，HTTP 只证明页面可服务；不把 200 当浏览器主路径通过。
   3. 总账引用了不存在的 `evidence/http-smoke.txt` → 改为实际证据文件。
-  4. 证据身份与提交 SHA 的循环问题 → 证据在代码候选 HEAD 上重新运行并写入 `sourceCommit`；证据文件在试点中保持工作区修改，避免“提交证据即移动 HEAD”使自身过期；契约与总账均标注该边界。
-- 试点当前：HEAD `2292ab380aaa5a386aee1bd358433360251ac57f`，`node --test` 10/10；`evidence/evidence-report.json` 的 `sourceCommit` 与 HEAD 一致，`stale=false`；独立审查仍 PENDING。
+  4. 证据身份与提交 SHA 的循环问题 → 证据在代码候选 HEAD 上重新运行并写入 `sourceCommit`；最终证据报告移到仓库外的环境证据目录，工作树保持干净，避免“提交证据即移动 HEAD”使自身过期；契约与总账均标注该边界。
+- 试点当前：HEAD `76a2761be2cb0ea9e61d9055269bf65c26fe7cf7`，`node --test` 14/14；环境证据报告 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot-evidence\evidence-report.json` 的 `sourceCommit` 与 HEAD 一致、`stale=false`、工作树干净；试点复审待回收。
 - 边界：以上是隔离试点的工程证据，不代表客户生产验收、UAT 或独立安全审计。
 
 ### 9.9 首轮独立审查与修复轮（AC08，2026-12-07）
@@ -287,3 +287,23 @@
 - **验证**：`test/agent-contract.test.mjs` 25 项、`test/agent-plan.test.mjs` 11 项，共 36 项全部通过；`npm run verify` 240 passed / 0 failed；`npm run build` 通过。新增负例覆盖 B1–B4、批准无引用、无进展、dirty 目标、缺失身份链、阶段 basis 与总账指针语义。
 - **复审状态**：`PENDING`。复审未通过前，W08/W10 不记为完成，也不合并 PR。
 - **仍为 NOT_RUN/BLOCKED**：真实宿主原生工作流调用（宿主策略拒绝，未绕过）、WSL Linux 宿主（无 Linux Node）、试点浏览器交互自动化（HTTP 只证明可服务）。
+
+### 9.9.1 第二轮独立审查与修复（AC08/AC11，2026-12-07）
+
+- **审查对象**：Workbench 候选 `2386c09`；试点候选 `d12d903`。均为新上下文独立 Reviewer 会话。
+- **Workbench 第二轮结论**：`REJECT`。B2/B3/B4 与 STOP 映射已确认修复；B1 仅部分修复：
+  - `git status` 失败时 `dirty=null` 被当作干净，证据可晋级 `STOP COMPLETE`。
+  - 目标设置 `status.showUntrackedFiles=no` 时未跟踪文件被隐藏，脏检查被绕过。
+  - 文档要求“原地记录证据”，但目标内未提交证据会触发 `DIRTY_TARGET_EVIDENCE`，形成证据生命周期自锁。
+  - 另发现：`gates.stageGate.complete` 与决策不一致、非必需观察沿用 “缺必需证据” 文案、reviewer 身份仅精确比较、空总账被当作可追溯批准、路线外阶段冲突会阻断、文档 flag 漂移、校验冗余。
+- **Workbench 修复**：
+  1. `targetRepoState` 强制 `-c status.showUntrackedFiles=normal`；`git status` 失败保持 `null`，契约要求 `dirty === false` 才接受证据。
+  2. `--evidence` 位于目标内时，仅该证据路径不计为脏；其他未提交改动仍阻断。文档明确证据通常放仓库外或 Git 忽略路径，提交证据会使 `sourceCommit` 过期。
+  3. 决策与契约共用同一 `summarizeStageGate`；`gates.stageGate` 与决策一致，阻断观察使用独立 `STAGE_OBSERVATION_BLOCKED`。
+  4. reviewer/implementer 比较做 trim + 大小写归一；空总账（`nonEmpty=false`）不再算可追溯批准；冲突只检查路线内阶段。
+  5. 清理重复/不可达校验；同步 `AGENT_ENTRY` / `CLI_REFERENCE` 的 flag 与证据规则。
+- **试点第一轮结论**：`REJECT`（跨进程并发声明不成立：两个 OS 进程可同时成功，失败方得到 500；桌面截图早于文案修复；`0.001` 取整为 0）。
+- **试点修复**：文件仓库改为跨进程独占锁 + 唯一临时文件 + 原子替换重试；`update` 在锁内重读文件并校验 expected status；新增两个独立 OS 进程竞争 10 单的测试（连续 10 轮通过，每单一个赢家、输家 `ALREADY_DECIDED`）；金额先取整再校验；重新生成桌面与 390px 截图；证据报告移到仓库外并以最终 HEAD 绑定。
+- **验证**：Workbench 契约测试 40 项（27 纯 + 13 CLI）全部通过；`npm run verify` 244 passed / 0 failed；`npm run build` 通过。试点 `node --test` 14/14，工作树干净；用 `xander plan` 导入外部证据得到 `stale=false`，当前阶段 `review`、决策 `NEEDS_EVIDENCE(REVIEW_EVIDENCE_MISSING)`。
+- **复审状态**：Workbench 第三轮与试点第二轮均 `PENDING`。任一项未通过前，W08/W10 不记为完成，也不合并 PR。
+- **仍为 NOT_RUN/BLOCKED**：真实宿主原生工作流调用、WSL Linux 宿主、试点浏览器内点击主路径。

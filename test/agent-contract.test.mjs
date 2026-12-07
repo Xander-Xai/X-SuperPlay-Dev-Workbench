@@ -166,6 +166,8 @@ test("independent review is required and self-review is rejected", () => {
   ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
   const selfReview = contract({ evidence, options: { reviewer: "agent-a", implementer: "agent-a" } });
   assert.equal(selfReview.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+  const alias = contract({ evidence, options: { reviewer: "Agent-B", implementer: " agent-b " } });
+  assert.equal(alias.decision.type, "NEEDS_INDEPENDENT_REVIEW");
   const independent = contract({ evidence, options: { reviewer: "agent-b", implementer: "agent-a" } });
   assert.ok(["CAN_ADVANCE", "STOP"].includes(independent.decision.type));
 });
@@ -210,14 +212,38 @@ test("evidence without an identity chain is rejected", () => {
   assert.ok(c.decision.reasons.some(r => r.code === "MISSING_EVIDENCE_IDENTITY"));
 });
 
-test("evidence against a dirty worktree or unknown SHA is rejected", () => {
+test("evidence against a dirty, unknown or unidentifiable target is rejected", () => {
   const identity = { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit" };
-  const dirty = contract({ evidence: report([verified("implementation", "test")], identity), targetExtra: { dirty: true } });
-  assert.equal(dirty.decision.type, "NEEDS_EVIDENCE");
-  assert.ok(dirty.decision.reasons.some(r => r.code === "DIRTY_TARGET_EVIDENCE"));
+  for (const dirty of [true, null]) {
+    const c = contract({ evidence: report([verified("implementation", "test")], identity), targetExtra: { dirty } });
+    assert.equal(c.decision.type, "NEEDS_EVIDENCE", "dirty=" + dirty);
+    assert.ok(c.decision.reasons.some(r => r.code === "DIRTY_TARGET_EVIDENCE"), "dirty=" + dirty);
+  }
   const unknownSha = contract({ evidence: report([verified("implementation", "test")], identity), targetExtra: { headSha: "UNKNOWN" } });
   assert.equal(unknownSha.decision.type, "NEEDS_EVIDENCE");
   assert.ok(unknownSha.decision.reasons.some(r => r.code === "UNKNOWN_TARGET_SHA"));
+});
+
+test("an existing but empty ledger is not traceable approval", () => {
+  const c = contract({
+    requirement: { status: "approved", refs: [], ledger: { path: "docs/ledger.md", exists: true, nonEmpty: false, title: null } }
+  });
+  assert.equal(c.decision.type, "AWAITING_APPROVAL");
+  assert.ok(c.decision.reasons.some(r => r.code === "APPROVAL_REFERENCE_MISSING"));
+});
+
+test("a conflict outside the route does not block the route", () => {
+  const identity = { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit" };
+  const c = contract({
+    task: "bug",
+    requirement: { status: "approved", refs: ["B1"] },
+    evidence: report([
+      verified("implementation", "test"),
+      verified("release", "receipt"),
+      { stage: "release", kind: "receipt", state: "BLOCKED", command: "cmd", result: "failed", artifact: "art" }
+    ], identity)
+  });
+  assert.ok(!c.decision.reasons.some(r => r.code === "CONFLICTING_EVIDENCE"));
 });
 
 test("custom ledger is a pointer, not parsed progress", () => {
@@ -243,6 +269,9 @@ test("blocked or unknown observations block a stage even without required kinds"
   });
   assert.notEqual(c.decision.type, "STOP");
   assert.equal(c.decision.type, "NEEDS_EVIDENCE");
+  assert.ok(c.decision.reasons.some(r => r.code === "STAGE_OBSERVATION_BLOCKED"));
+  assert.equal(c.gates.stageGate.complete, false);
+  assert.equal(c.gates.stageGate.state, "BLOCKED");
 });
 
 test("self-review is rejected when the implementer is omitted", () => {

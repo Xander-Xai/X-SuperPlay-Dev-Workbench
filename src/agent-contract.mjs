@@ -64,11 +64,30 @@ function normRequirement(input = {}) {
     ? {
         path: String(input.ledger.path ?? ""),
         exists: input.ledger.exists === true,
+        nonEmpty: input.ledger.nonEmpty !== false,
         title: isNonEmptyString(input.ledger.title) ? input.ledger.title.slice(0, 200) : null
       }
     : null;
   return { status, refs, ledger };
 }
+
+// One view of a stage's gate, shared by the decision and the exported contract,
+// so a machine consumer cannot read "complete" while the decision says blocked.
+function summarizeStageGate(st, required = []) {
+  const items = st?.items ?? [];
+  const blocked = items.some(i => i.state === "BLOCKED");
+  const unknown = items.some(i => i.state === "UNKNOWN");
+  const conflict = blocked && items.some(i => i.state === "VERIFIED");
+  const complete = !!st && (st.complete || required.length === 0) && !blocked && !unknown && !conflict;
+  return {
+    blocked, unknown, conflict, complete,
+    missing: st?.missing ?? [],
+    observations: items.filter(i => i.state === "BLOCKED" || i.state === "UNKNOWN").map(i => i.kind),
+    state: blocked ? "BLOCKED" : unknown ? "UNKNOWN" : complete ? "VERIFIED" : (st?.state ?? "NOT_RUN")
+  };
+}
+
+const normalizedId = v => (isNonEmptyString(v) ? v.trim().toLowerCase() : "");
 
 function normNative(native) {
   const workflows = Array.isArray(native?.workflows) ? native.workflows : [];
@@ -143,12 +162,14 @@ export function decideNext(context) {
     return base("STOP", { stopReason: "NO_PROGRESS", nextAction: "汇报当前假设、失败证据与阻塞，等待新的根因假设或 Owner 决策。" });
   }
 
-  // 3. Approval gates. An approved requirement needs a traceable reference.
-  // A low-risk, bounded fix (explicit small scope) may proceed without prior
-  // approval; anything else with draft/unknown requirements must not implement.
-  if (requirement.status === "approved" && requirement.refs.length === 0 && !requirement.ledger?.exists) {
-    add("APPROVAL_REFERENCE_MISSING", "需求标记为已批准但没有需求/AC 引用或治理总账；批准不可追溯。");
-    return base("AWAITING_APPROVAL", { nextAction: "提供 --requirement-ref 或 --ledger，使批准可追溯。" });
+  // 3. Approval gates. An approved requirement needs a traceable reference or a
+  // non-empty governance ledger. A low-risk, bounded fix (explicit small scope)
+  // may proceed without prior approval; anything else with draft/unknown
+  // requirements must not implement.
+  const ledgerTraceable = requirement.ledger?.exists === true && requirement.ledger.nonEmpty !== false;
+  if (requirement.status === "approved" && requirement.refs.length === 0 && !ledgerTraceable) {
+    add("APPROVAL_REFERENCE_MISSING", "需求标记为已批准但没有需求/AC 引用，也没有非空的治理总账；批准不可追溯。");
+    return base("AWAITING_APPROVAL", { nextAction: "提供 --requirement-ref，或指向非空的 --ledger，使批准可追溯。" });
   }
   if (requirement.status === "draft") {
     add("REQUIREMENT_DRAFT", "需求仍是草案；等待批准，不进入实现。");
@@ -200,16 +221,17 @@ export function decideNext(context) {
       block("UNKNOWN_TARGET_SHA", "目标不是可识别 HEAD 的 Git 仓库；证据无法绑定到候选。");
       return base("NEEDS_EVIDENCE", { nextAction: "在 Git 仓库的明确 HEAD 上执行验证并记录身份。" });
     }
-    if (target?.dirty === true) {
-      block("DIRTY_TARGET_EVIDENCE", "目标工作树有未提交改动；证据不能证明当前候选（可能包含未验证改动）。");
-      return base("NEEDS_EVIDENCE", { nextAction: "提交或还原工作树改动，在干净的候选 HEAD 上重新执行验证。" });
+    if (target?.dirty !== false) {
+      block("DIRTY_TARGET_EVIDENCE", "目标工作树有未提交改动或状态未知；证据不能证明当前候选（可能包含未验证改动）。");
+      return base("NEEDS_EVIDENCE", { nextAction: "在干净、状态可确认的候选 HEAD 上重新执行验证；证据文件本身不算改动。" });
     }
     if (evidence.stale) {
       block("STALE_EVIDENCE", "导入证据的 sourceCommit 与目标当前 HEAD 不一致；旧证据不能证明当前候选。");
       return base("NEEDS_EVIDENCE", { nextAction: "在目标当前 HEAD 上重新执行必需验证并导入新证据。" });
     }
+    const routeIds = new Set((route?.stages ?? []).map(s => s.id));
     const conflicting = Object.entries(evidence.summary.stages ?? {})
-      .filter(([, s]) => stageConflict(s)).map(([id]) => id);
+      .filter(([id, s]) => routeIds.has(id) && stageConflict(s)).map(([id]) => id);
     if (conflicting.length) {
       block("CONFLICTING_EVIDENCE", "阶段存在冲突证据（VERIFIED 与 BLOCKED 并存）：" + conflicting.join(", ") + "；不得乐观晋级。");
       return base("NEEDS_EVIDENCE", { nextAction: "复核冲突来源，重新执行并保留可核验的原始结果。" });
@@ -225,15 +247,7 @@ export function decideNext(context) {
   // A stage with no required evidence kind has nothing required to prove, but
   // any BLOCKED/UNKNOWN observation in that stage still blocks it. Stages with
   // required kinds must have every gate VERIFIED.
-  const stageSatisfied = sid => {
-    const st = summaryStages?.[sid];
-    if (!st) return false;
-    const required = requiredMap[sid] ?? [];
-    const items = st.items ?? [];
-    const blockedObservation = items.some(i => i.state === "BLOCKED" || i.state === "UNKNOWN");
-    if (blockedObservation || stageConflict(st)) return false;
-    return st.complete || required.length === 0;
-  };
+  const stageSatisfied = sid => summarizeStageGate(summaryStages?.[sid], requiredMap[sid] ?? []).complete;
   let currentStage = null;
   let stageBasis = "ROUTE_FIRST_STAGE_NO_EVIDENCE";
   const allStagesComplete = evidence && routeStages.length > 0 && routeStages.every(s => stageSatisfied(s.id));
@@ -256,7 +270,7 @@ export function decideNext(context) {
     if (routeStages.some(s => s.id === "review")) {
       const reviewer = options.reviewer ?? null;
       const implementer = options.implementer ?? null;
-      const independent = isNonEmptyString(reviewer) && isNonEmptyString(implementer) && reviewer !== implementer;
+      const independent = normalizedId(reviewer) !== "" && normalizedId(implementer) !== "" && normalizedId(reviewer) !== normalizedId(implementer);
       if (!independent) {
         add("INDEPENDENT_REVIEW_REQUIRED", "路线包含评审阶段；最终关闭前必须由与实现者不同的独立 Reviewer 评审。");
         return base("NEEDS_INDEPENDENT_REVIEW", {
@@ -288,19 +302,23 @@ export function decideNext(context) {
 
   // 9. Current-stage evidence and role gates.
   if (evidence && !stageSatisfied(currentStage.id)) {
-    const missing = summaryStages?.[currentStage.id]?.missing ?? [];
+    const gate = summarizeStageGate(summaryStages?.[currentStage.id], requiredMap[currentStage.id] ?? []);
     if (currentStage.id === "review") {
-      add("REVIEW_EVIDENCE_MISSING", "评审阶段缺少所需证据：" + (missing.join(", ") || "review"));
+      add("REVIEW_EVIDENCE_MISSING", "评审阶段缺少所需证据或存在阻断观察：" + ((gate.missing.length ? gate.missing : gate.observations).join(", ") || "review"));
       return base("NEEDS_EVIDENCE", { currentStageId: currentStage.id, stageBasis, nextAction: "先完成评审证据，再考虑关闭评审阶段。" });
     }
-    block("STAGE_EVIDENCE_MISSING", "当前阶段缺少必需证据：" + (missing.join(", ") || "UNKNOWN") + "。");
+    if (gate.blocked || gate.unknown) {
+      block("STAGE_OBSERVATION_BLOCKED", "当前阶段存在 BLOCKED/UNKNOWN 观察：" + (gate.observations.join(", ") || "UNKNOWN") + "；观察不得被忽略。");
+      return base("NEEDS_EVIDENCE", { currentStageId: currentStage.id, stageBasis, nextAction: "复核并清除阻断观察，重新执行后导入新证据。" });
+    }
+    block("STAGE_EVIDENCE_MISSING", "当前阶段缺少必需证据：" + (gate.missing.join(", ") || "UNKNOWN") + "。");
     return base("NEEDS_EVIDENCE", { currentStageId: currentStage.id, stageBasis, nextAction: "执行并记录当前阶段的必需验证；UNKNOWN 不等于 PASS。" });
   }
 
   if (currentStage.id === "review") {
     const reviewer = options.reviewer ?? null;
     const implementer = options.implementer ?? null;
-    const independent = isNonEmptyString(reviewer) && isNonEmptyString(implementer) && reviewer !== implementer;
+    const independent = normalizedId(reviewer) !== "" && normalizedId(implementer) !== "" && normalizedId(reviewer) !== normalizedId(implementer);
     if (!independent) {
       add("INDEPENDENT_REVIEW_REQUIRED", "评审必须由与实现者不同的非实现者完成；需要同时给出 --reviewer 与 --implementer。");
       return base("NEEDS_INDEPENDENT_REVIEW", {
@@ -499,13 +517,12 @@ export function buildAgentContract(input = {}) {
     } : null,
     gates: {
       stageGate: currentStage ? {
-        state: evidence ? (evidence.summary.stages?.[currentStage.id]?.state ?? "NOT_RUN") : "NOT_RUN",
-        complete: evidence ? !!evidence.summary.stages?.[currentStage.id]?.complete : false,
-        missing: evidence ? (evidence.summary.stages?.[currentStage.id]?.missing ?? []) : (currentStage.evidencePlan?.required ?? []),
-        conflict: evidence ? (() => {
-          const items = evidence.summary.stages?.[currentStage.id]?.items ?? [];
-          return items.some(i => i.state === "BLOCKED") && items.some(i => i.state === "VERIFIED");
-        })() : false
+        ...(evidence
+          ? (() => {
+              const g = summarizeStageGate(evidence.summary.stages?.[currentStage.id], currentStage.evidencePlan?.required ?? []);
+              return { state: g.state, complete: g.complete, missing: g.missing, conflict: g.conflict };
+            })()
+          : { state: "NOT_RUN", complete: false, missing: currentStage.evidencePlan?.required ?? [], conflict: false })
       } : { state: "UNKNOWN", complete: false, missing: [], conflict: false },
       deliveryState: {
         state: "NOT_INFERRED",
@@ -576,8 +593,6 @@ export function validateAgentContract(contract) {
       if (!EVIDENCE_KINDS.includes(kind)) errors.push("contract stage " + stage.id + " has unknown evidence kind " + kind);
     if (stage.state !== "NOT_RUN") errors.push("contract stage " + stage.id + " must start NOT_RUN");
   }
-  if (contract.workflow?.id !== null && !["direct", "ai-hero", "spec-kit", "specialist"].includes(contract.workflow?.id))
-    errors.push("contract workflow id invalid");
   if (!["direct", "ai-hero", "spec-kit", "specialist"].includes(contract.workflow?.id))
     errors.push("contract workflow id must be one of the four workflows");
   if (!WORKFLOW_INSTALL_STATES.includes(contract.workflow?.installState)) errors.push("contract installState invalid");
@@ -601,9 +616,6 @@ export function validateAgentContract(contract) {
     errors.push("contract CAN_EXECUTE requires nextAction");
   if (contract.evidence && contract.evidence.trusted !== false)
     errors.push("contract must not mark imported evidence trusted");
-  if (contract.evidence && contract.evidence.identityPresent === true &&
-      contract.workflow?.installState && contract.evidence.sourceCommit === "UNKNOWN")
-    errors.push("contract evidence identity is inconsistent");
   if (contract.gates?.deliveryState?.state !== "NOT_INFERRED")
     errors.push("contract must not infer a delivery state");
   if (contract.gates?.deliveryState?.consumerAccepted !== false)
@@ -614,8 +626,6 @@ export function validateAgentContract(contract) {
     errors.push("contract permissions.forbidden must not be empty");
   if (!Number.isFinite(contract.budget?.maxAttemptsPerTicket)) errors.push("contract budget missing");
   if (!Array.isArray(contract.stopConditions) || !contract.stopConditions.length) errors.push("contract stopConditions missing");
-  if (contract.gates?.deliveryState?.consumerAccepted !== false)
-    errors.push("contract must not infer consumer acceptance");
   return errors;
 }
 

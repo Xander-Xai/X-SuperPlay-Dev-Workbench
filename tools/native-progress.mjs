@@ -19,7 +19,9 @@ export function targetRepoState(target) {
   const top = git(["rev-parse", "--show-toplevel"]);
   if (top.status !== 0) return { gitRoot: null, headSha: "UNKNOWN", dirty: null, isGitRoot: false };
   const head = git(["rev-parse", "HEAD"]);
-  const status = git(["status", "--porcelain"]);
+  // Force untracked enumeration so a local status.showUntrackedFiles=no cannot
+  // hide uncommitted work; a failed status stays null (unknown), never clean.
+  const status = spawnSync("git", ["-C", target, "-c", "status.showUntrackedFiles=normal", "status", "--porcelain"], { encoding: "utf8", windowsHide: true });
   return {
     gitRoot: resolve(top.stdout.trim()),
     isGitRoot: samePath(resolve(top.stdout.trim()), resolve(target)),

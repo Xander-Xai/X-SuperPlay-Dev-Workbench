@@ -12,7 +12,7 @@ import { composeRoute, IMPACT_SCOPES, normalizeImpact } from "../src/routing.mjs
 import { recommend, upstreamInstallCommand, AGENTS as OSS_AGENTS } from "../src/oss-first.mjs";
 import { normalizeEvidenceReport } from "../src/evidence.mjs";
 import { buildAgentContract, validateAgentContract, renderAgentContractText } from "../src/agent-contract.mjs";
-import { aiHeroProgress, specKitProgress, targetRepoState } from "./native-progress.mjs";
+import { aiHeroProgress, specKitProgress, samePath, targetRepoState } from "./native-progress.mjs";
 import { snapshotTarget, specKitIntegrationOk } from "./oss-install.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -97,16 +97,18 @@ function ledgerInfo(target, ledgerPath) {
   if (!ledgerPath) return null;
   const path = resolve(target, ledgerPath);
   let exists = false;
+  let nonEmpty = false;
   let title = null;
   try {
     const st = lstatSync(path);
     exists = st.isFile() && !st.isSymbolicLink();
+    nonEmpty = exists && st.size > 0;
     if (exists && st.size <= MAX_EVIDENCE_BYTES) {
       const text = readMaybe(path) ?? "";
       title = (text.match(/^#\s+(.+)$/m) ?? [])[1]?.trim().slice(0, 200) ?? null;
     }
   } catch { exists = false; }
-  return { path, exists, title };
+  return { path, exists, nonEmpty, title };
 }
 
 function loadEvidence(target, evidencePath) {
@@ -121,6 +123,21 @@ function loadEvidence(target, evidencePath) {
     throw new Error("Cannot read evidence report: " + e.message);
   }
   return { report: normalizeEvidenceReport(raw), source: path };
+}
+
+// An imported evidence file may live inside the target and still be untracked;
+// that one path does not change the candidate under test. Any other modified or
+// untracked path keeps the worktree dirty and is rejected by the contract.
+function dirtyExcludingEvidence(target, gitRoot, evidencePath) {
+  const r = spawnSync("git", ["-C", target, "-c", "status.showUntrackedFiles=normal", "status", "--porcelain"], { encoding: "utf8", windowsHide: true });
+  if (r.status !== 0) return null;
+  const remaining = String(r.stdout).split(/\r?\n/).filter(Boolean).filter(line => {
+    const raw = line.slice(3).trim();
+    const text = raw.includes(" -> ") ? raw.split(" -> ").pop() : raw;
+    const cleaned = text.replace(/^"|"$/g, "").replace(/\\"/g, "\"");
+    return !samePath(resolve(gitRoot ?? target, cleaned), evidencePath);
+  });
+  return remaining.length > 0;
 }
 
 function workflowState(target, agent, workflowId, selection, nativeWorkflows = []) {
@@ -181,7 +198,9 @@ export function buildPlan(input = {}) {
     path: target,
     gitRoot: git.gitRoot,
     headSha: git.headSha,
-    dirty: git.dirty,
+    dirty: evidence && git.dirty === true
+      ? dirtyExcludingEvidence(target, git.gitRoot, evidenceSource)
+      : git.dirty,
     isGitRoot: git.isGitRoot
   };
   const contract = buildAgentContract({
@@ -253,7 +272,8 @@ export function planUsage() {
     "  --requirement approved|draft|unknown   approval state (default unknown → clarification)",
     "  --requirement-ref <id>    repeatable requirement/AC reference",
     "  --ledger <path>           Owner-specified governance ledger (relative to target); missing → BLOCKED",
-    "  --evidence <file>         import a LOCAL_EVIDENCE_REPORT JSON (read-only, untrusted)",
+    "  --evidence <file>         import a LOCAL_EVIDENCE_REPORT JSON (read-only, untrusted);",
+    "                            an in-target file must be the only uncommitted path, else commit, ignore or move it outside",
     "  --reviewer <id> --implementer <id>   independent review identity",
     "  --release-authorized / --budget-exhausted / --no-progress   explicit human decisions",
     "  --json                    machine-readable contract",
