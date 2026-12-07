@@ -48,7 +48,7 @@ const A = (o) => Object.freeze({
   brownfield: o.brownfield
 });
 
-const LOCAL_SKILL_NOTE = "本地候选 Skill：来源=冻结快照语义重写（src/catalog.mjs），许可=MIT，状态=CANDIDATE；未在真实项目执行，安装≠调用≠验证。";
+const LOCAL_SKILL_NOTE = "本地能力分类：来源=src/catalog.mjs，许可=MIT（本仓映射文本），状态=TAXONOMY；不是可安装 Skill。上游候选 CANDIDATE 不等于已安装、调用或验证。";
 const EXTERNAL_SKILL_NOTE = "外部 Skill 仅作候选：需用户显式触发、核对许可证与 pin 后由目标项目自行安装，本仓库不 Vendor。";
 
 export const ACTIVITIES = Object.freeze([
