@@ -202,15 +202,15 @@
 |---|---|---|---|---|
 | W00 | 基线核验、资产保护、需求与验收契约落盘 | 全部 | AC12 | DONE_WRITER（记录已落盘；候选 SHA 以最终提交为准） |
 | W01 | 现有能力、调用链与缺口分析 | 全部 | AC01–AC12 | DONE_WRITER（见 9.6） |
-| W02 | Agent 消费入口与外部项目接入 | R01 | AC01 | PENDING |
-| W03 | 需求审查及原生工作流路由衔接 | R02/R04 | AC02/AC03/AC05 | PENDING |
-| W04 | 统一结构化契约及验证机制 | R03 | AC04 | PENDING |
-| W05 | 下一步决策、Gate 与阻断处理 | R05/R08 | AC07 | PENDING |
-| W06 | 原生状态、总账更新与恢复协议 | R06 | AC06/AC09 | PENDING |
-| W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | PENDING |
-| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | PENDING |
-| W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PENDING |
-| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | PENDING |
+| W02 | Agent 消费入口与外部项目接入 | R01 | AC01 | DONE_WRITER（AGENT_ENTRY + plan；见 9.7） |
+| W03 | 需求审查及原生工作流路由衔接 | R02/R04 | AC02/AC03/AC05 | DONE_WRITER（复用 composeRoute/recommend） |
+| W04 | 统一结构化契约及验证机制 | R03 | AC04 | DONE_WRITER（契约 + 校验 + 17 项测试） |
+| W05 | 下一步决策、Gate 与阻断处理 | R05/R08 | AC07 | DONE_WRITER（决策 + 负例测试） |
+| W06 | 原生状态、总账更新与恢复协议 | R06 | AC06/AC09 | DONE_WRITER（native-progress 抽取；总账缺失阻断；恢复测试待回收） |
+| W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | DONE_WRITER（同一契约渲染） |
+| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | REVIEW_PENDING（verify 227 通过；独立审查待回收） |
+| W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PARTIAL_BLOCKED（Spec Kit FILES_VERIFIED；原生调用被宿主策略拒绝；WSL 无 Linux Node；恢复测试待回收） |
+| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | IN_PROGRESS（9/9 测试通过；独立审查待回收） |
 | W11 | 文档收口、最终对账与交付 | 全部 | AC01–AC12 | PENDING |
 
 新缺陷处置：与既有任务相关的关联原 ID；真正新增的必要问题追加稳定 ID；与本轮无关的优化登记现有 Backlog；涉及范围/验收变化的提变更申请等待 Owner。
@@ -243,3 +243,17 @@
 调用链保持不变：catalog → routing → engine → handoff。新增模块方向为 `agent-cli → agent-contract → routing/oss-first/evidence/delivery/collaboration`，`src/agent-contract.mjs` 不引入 Node 内建模块，不被 `app.mjs` 导入，因此不进入浏览器发布包，也不需要 `FILES` 白名单。原 `xander status` 的 AI Hero/Spec Kit 读取逻辑抽出到 `tools/native-progress.mjs` 供两者复用，行为与输出不变（现有 `test/status.test.mjs` 必须原样通过）。
 
 状态更新：W00 DONE（本节与 9.2–9.5 已落盘，候选 SHA 以最终提交为准）；W01 DONE（上表）；下一项 W02。
+
+### 9.7 实施证据（W02–W10，2026-12-07）
+
+- **W02 入口**：新增 `docs/AGENT_ENTRY.md`；README、AGENTS、CLI_REFERENCE 各加指针；`xander plan` 为唯一外部机器入口；未注册全局 CLI 时用 `node <workbench>/tools/xander.mjs plan`。没有复制方法文档，没有新增运行时。
+- **W03 路由**：`plan` 直接调用既有 `composeRoute` 与 `recommend`，不新增选型启发式；批准状态、scope/risk、工作流 pin 作为显式输入；`--workflow` 与规则一致记 pinned、不一致记 override。
+- **W04 契约**：新增 `src/agent-contract.mjs`（浏览器安全纯函数：构建、确定性决策、校验、文本渲染）与 `tools/agent-cli.mjs`（只读采集目标状态）。契约 `AGENT_EXECUTION_CONTRACT v1`，状态 `DERIVED_NOT_EXECUTED`；必填字段、版本、阶段、工作流、安装状态、五层能力、证据、Gate、权限、预算、停止条件与决策均由 `validateAgentContract` 校验。
+- **W05 决策**：`decideNext` 覆盖需澄清、待批准、可执行、依赖未满足、需证据（缺失/冲突/旧 SHA）、需独立审查（含自批拒绝）、需 Owner（发布/运行/预算）、外部阻塞（总账缺失、工作流未安装）、可推进、停止。负例测试 17 项（纯函数）+ 8 项 CLI 集成，全部真实运行。
+- **W06 恢复**：AI Hero / Spec Kit 读取器抽到 `tools/native-progress.mjs`，`status` 行为不变（原测试通过）；自定义总账只检查存在性并输出指针，缺失即 `EXTERNAL_BLOCKED`，不重建。
+- **W07 人读视图**：`renderAgentContractText` 从同一契约对象渲染；Web 未修改、未导入任何目标证据。
+- **W08 测试与审查**：`npm run verify` 本地 227 passed / 0 failed；`npm run build` 通过。独立 Reviewer 会话与本轮新会话恢复测试已派发，结论待回收后补录；在结论到达前 W08 保持 `REVIEW_PENDING`，不得记为通过。
+- **W09 真实宿主**：Windows 11 上 Node v24.16.0、Claude Code 2.1.296、uvx 0.13.6 可用；在隔离试点中以 pinned 官方安装器真实安装 Spec Kit 1.4.5（`FILES_VERIFIED`，receipt `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot\.x-superplay\upstream-receipts\2026-12-07T08-33-41-695Z.json`），安装器明确 `AGENT_LOADED: NOT_RUN`、原生工作流未由安装器调用。随后尝试以 `claude -p "/speckit-specify ..."` 在真实 Claude Code 宿主中原生调用，被宿主 auto-mode 权限分类器拒绝；按规则不绕过，`NATIVE_INVOKED` 与 `WORKFLOW_VERIFIED` 保持 `NOT_RUN/BLOCKED`。WSL 仅能访问 `/mnt/c` 的 Windows Node，没有 Linux 原生 Node ≥20，WSL 宿主保持 `NOT_RUN`（与此前 README 记录一致）。
+- **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。`node --test` 9/9 通过；证据 `evidence/test-output.txt` 与 `evidence/evidence-report.json`（sourceCommit 96edf7d，`LOCAL_TESTED`）。用 Workbench 契约验证：批准需求 + 总账 + Spec Kit 安装后为 `CAN_EXECUTE`；导入证据后推进到 architecture 并要求 review 证据；旧 SHA 证据被识别为过期。独立审查与恢复结论待补。
+
+工程记录只保留上述索引与结论；原始测试输出、安装回执与试点证据留在试点目录与 PR checks，不复制进本记录。
