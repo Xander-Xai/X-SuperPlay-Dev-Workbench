@@ -69,7 +69,9 @@ export function aiHeroProgress(target) {
         next: next
           ? { file: next.file, title: next.title }
           : issues.length
-            ? { file: null, title: "all tickets complete; run code review and human acceptance" }
+            ? (pending.length
+                ? { file: null, title: "all remaining tickets are blocked by unmet dependencies" }
+                : { file: null, title: "all tickets complete; run code review and human acceptance" })
             : { file: null, title: "write or import a spec and tickets" }
       };
     });

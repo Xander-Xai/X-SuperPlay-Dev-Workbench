@@ -409,6 +409,50 @@ test("a custom governance ledger is never inferred complete", () => {
   assert.ok(c.decision.reasons.some(r => r.code === "LEDGER_UNVERIFIED"));
 });
 
+test("a ledger plus a completed native workflow still never infers overall completion", () => {
+  // Owner-specified governance ledger AND a native workflow whose tasks are all
+  // closed: the unparsed ledger must still block automatic COMPLETE.
+  const c = contract({
+    task: "bug",
+    requirement: { status: "approved", refs: [], ledger: { path: "GOVERNANCE_LEDGER.md", exists: true, nonEmpty: true, title: "Ledger" } },
+    evidence: allBugStageEvidence(),
+    native: { workflows: [{ workflow: "spec-kit", feature: "001-x", done: [{ title: "T1" }, { title: "T2" }], pending: [], blocked: [], next: null }] }
+  });
+  assert.notEqual(c.decision.type, "STOP");
+  assert.equal(c.decision.type, "OWNER_DECISION");
+  assert.ok(c.decision.reasons.some(r => r.code === "LEDGER_UNVERIFIED"));
+  assert.equal(c.decision.requiredGate, "ledger");
+  // The native workflow is still reported, and the ledger note is present.
+  assert.equal(c.nativeTask.mechanism, "spec-kit");
+  assert.match(c.nativeTask.ledgerNote, /不解析/);
+
+  // Pending native tasks still take precedence so the agent keeps working;
+  // completion is still never inferred.
+  const pending = contract({
+    task: "bug",
+    requirement: { status: "approved", refs: [], ledger: { path: "GOVERNANCE_LEDGER.md", exists: true, nonEmpty: true, title: "Ledger" } },
+    evidence: allBugStageEvidence(),
+    native: { workflows: [{ workflow: "spec-kit", feature: "001-x", done: [], pending: [{ title: "T1" }], blocked: [], next: { title: "T1" } }] }
+  });
+  assert.equal(pending.decision.type, "CAN_EXECUTE");
+  assert.ok(pending.decision.reasons.some(r => r.code === "NATIVE_TASKS_PENDING"));
+});
+
+test("non-authoritative historical workflows are reported but never counted", () => {
+  const c = contract({
+    task: "bug",
+    evidence: allBugStageEvidence(),
+    native: {
+      workflows: [{ workflow: "spec-kit", feature: "001-x", done: [], pending: [{ title: "T1" }], blocked: [], next: { title: "T1" } }],
+      ignored: ["ai-hero"]
+    }
+  });
+  assert.equal(c.nativeTask.mechanism, "spec-kit");
+  assert.deepEqual(c.nativeTask.ignored, ["ai-hero"]);
+  assert.deepEqual(c.nativeTask.totals, { done: 0, pending: 1, blocked: 0 });
+  assert.match(renderAgentContractText(c), /已忽略历史来源 ai-hero/);
+});
+
 test("the current stage exposes its native entry, inputs, artifacts and invocation status", () => {
   const evidence = report([verified("implementation", "test")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
   const c = contract({
@@ -420,11 +464,17 @@ test("the current stage exposes its native entry, inputs, artifacts and invocati
   });
   assert.equal(c.stage.id, "verification");
   assert.equal(c.stage.nativeEntry.workflow, "spec-kit");
-  assert.equal(c.stage.nativeEntry.command, "/speckit-analyze");
+  // v1.4.5: analyze is a pre-implementation gate, so the post-implementation
+  // verification step is /speckit-converge.
+  assert.equal(c.stage.nativeEntry.command, "/speckit-converge");
   assert.equal(c.stage.nativeEntry.invocation, "NOT_RUN");
   assert.equal(c.stage.nativeEntry.hostApplicable, true);
   assert.ok(c.stage.nativeEntry.inputs.length > 0);
   assert.ok(c.stage.nativeEntry.expectedArtifacts.length > 0);
+  // The full pinned order is exposed, with analyze before implement.
+  const seq = c.stage.nativeEntry.sequence;
+  assert.deepEqual(seq, ["/speckit-specify", "/speckit-plan", "/speckit-tasks", "/speckit-analyze", "/speckit-implement", "/speckit-converge"]);
+  assert.ok(seq.indexOf("/speckit-analyze") < seq.indexOf("/speckit-implement"));
 
   const direct = contract({ workflowState: directState, recommendation: recommend({ task: "bug", scope: "small", risk: "low" }) });
   assert.equal(direct.workflow.id, "direct");
@@ -448,6 +498,22 @@ test("validation rejects tampered or unknown-state contracts", () => {
   assert.ok(errors.some(e => /installState/.test(e)));
   assert.ok(errors.some(e => /nativeEntry/.test(e)));
   assert.ok(errors.some(e => /recovered/.test(e)));
+});
+
+test("validation rejects a native sequence that breaks the pinned order", () => {
+  const c = contract({
+    workflowState: { id: "spec-kit", installState: "FILES_PRESENT", installCommand: null, agent: "claude-code", hostSkillDir: { path: ".claude/skills", present: true } },
+    recommendation: recommend({ task: "bug", scope: "feature", workflow: "spec-kit" })
+  });
+  assert.deepEqual(validateAgentContract(c), []);
+  const bad = JSON.parse(JSON.stringify(c));
+  bad.stage.nativeEntry.sequence = ["/speckit-implement", "/speckit-analyze"];
+  bad.stage.nativeEntry.command = "/speckit-implement";
+  const errors = validateAgentContract(bad);
+  assert.ok(errors.some(e => /analyze before/.test(e)));
+  const missingCommand = JSON.parse(JSON.stringify(c));
+  missingCommand.stage.nativeEntry.sequence = ["/speckit-plan"];
+  assert.ok(validateAgentContract(missingCommand).some(e => /command must appear/.test(e)));
 });
 
 test("text rendering comes from the same contract object", () => {

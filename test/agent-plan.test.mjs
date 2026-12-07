@@ -214,6 +214,113 @@ test("plan fails closed when two existing workflows conflict", () => {
   }
 });
 
+test("plan ignores non-authoritative workflow footprints when one is pinned", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-source-"));
+  try {
+    initRepo(dir);
+    // Spec Kit footprint: one pending native task.
+    mkdirSync(join(dir, ".specify"), { recursive: true });
+    mkdirSync(join(dir, "specs", "001-x"), { recursive: true });
+    writeFileSync(join(dir, ".specify", "feature.json"), JSON.stringify({ feature_directory: "specs/001-x" }));
+    writeFileSync(join(dir, "specs", "001-x", "spec.md"), "# X\n\n**Status**: Approved\n");
+    writeFileSync(join(dir, "specs", "001-x", "tasks.md"), "# Tasks: X\n\n- [ ] T001 spec-kit pending\n");
+    // Historical AI Hero footprint: one executable and one blocked issue.
+    mkdirSync(join(dir, ".scratch", "demo", "issues"), { recursive: true });
+    writeFileSync(join(dir, ".scratch", "demo", "spec.md"), "# Demo\n\n**Status:** approved\n");
+    writeFileSync(join(dir, ".scratch", "demo", "issues", "01-a.md"), "# 01: hero open\n\n**Blocked by:** None\n\n- [ ] one\n");
+    writeFileSync(join(dir, ".scratch", "demo", "issues", "02-b.md"), "# 02: hero blocked\n\n**Blocked by:** 9: missing\n\n- [ ] two\n");
+
+    const r = runPlan(["--target", dir, "--task", "feature", "--workflow", "spec-kit",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.workflow.id, "spec-kit");
+    assert.equal(c.workflow.conflictWithExisting, true);
+    // Only the pinned source is authoritative: no AI Hero tasks, no blocked
+    // deadlock, and the next step points at the Spec Kit task.
+    assert.equal(c.nativeTask.mechanism, "spec-kit");
+    assert.deepEqual(c.nativeTask.totals, { done: 0, pending: 1, blocked: 0 });
+    assert.deepEqual(c.nativeTask.next, { title: "T001 spec-kit pending" });
+    assert.deepEqual(c.nativeTask.ignored, ["ai-hero"]);
+    assert.ok(!c.decision.reasons.some(x => x.code === "DOWNSTREAM_BLOCKED"));
+    assert.ok(!c.decision.reasons.some(x => x.code === "DEPENDENCY_BLOCKED"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("plan never infers completion when a ledger and a native workflow coexist", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-ledger-native-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-ledger-evidence-"));
+  try {
+    initRepo(dir);
+    mkdirSync(join(dir, ".specify"), { recursive: true });
+    mkdirSync(join(dir, "specs", "001-x"), { recursive: true });
+    writeFileSync(join(dir, ".specify", "feature.json"), JSON.stringify({ feature_directory: "specs/001-x" }));
+    writeFileSync(join(dir, "specs", "001-x", "spec.md"), "# X\n\n**Status**: Approved\n");
+    writeFileSync(join(dir, "specs", "001-x", "tasks.md"), "# Tasks: X\n\n- [x] T001 done one\n- [x] T002 done two\n");
+    writeFileSync(join(dir, "GOVERNANCE_LEDGER.md"), "# Governance Ledger\n\n- [ ] LEDGER-1 still open\n");
+    const git = (...args) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+    git("add", "-A");
+    assert.equal(git("commit", "-qm", "native").status, 0);
+    const head = git("rev-parse", "HEAD").stdout.trim();
+    const evidencePath = join(outside, "evidence.json");
+    writeFileSync(evidencePath, JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      items: [
+        { stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" },
+        { stage: "verification", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED", command: "node --test", result: "pass", artifact: "log" },
+        { stage: "verification", kind: "integration-probe", layer: "LOCAL_TESTED", state: "VERIFIED", command: "probe", result: "pass", artifact: "log" },
+        { stage: "verification", kind: "manual-probe", layer: "LOCAL_TESTED", state: "VERIFIED", command: "manual", result: "pass", artifact: "log" },
+        { stage: "review", kind: "review", layer: "LOCAL_TESTED", state: "VERIFIED", command: "review", result: "approved", artifact: "log" }
+      ],
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "c".repeat(64), sourceCommit: head, locator: "commit " + head }]
+    }));
+    const r = runPlan(["--target", dir, "--task", "bug", "--workflow", "spec-kit",
+      "--requirement", "approved", "--requirement-ref", "REQ-1", "--ledger", "GOVERNANCE_LEDGER.md",
+      "--evidence", evidencePath, "--reviewer", "alice", "--implementer", "bob", "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.notEqual(c.decision.type, "STOP");
+    assert.equal(c.decision.type, "OWNER_DECISION");
+    assert.equal(c.decision.requiredGate, "ledger");
+    assert.ok(c.decision.reasons.some(x => x.code === "LEDGER_UNVERIFIED"));
+    assert.equal(c.nativeTask.mechanism, "spec-kit");
+    assert.deepEqual(c.nativeTask.totals, { done: 2, pending: 0, blocked: 0 });
+    assert.match(c.nativeTask.ledgerNote, /不解析/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("plan reports an all-blocked AI Hero backlog as blocked, not complete", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-aihero-wording-"));
+  try {
+    initRepo(dir);
+    mkdirSync(join(dir, ".scratch", "demo", "issues"), { recursive: true });
+    writeFileSync(join(dir, ".scratch", "demo", "spec.md"), "# Demo\n\n**Status:** approved\n");
+    writeFileSync(join(dir, ".scratch", "demo", "issues", "01-a.md"), "# 01: only blocked\n\n**Blocked by:** 9: missing\n\n- [ ] one\n");
+
+    const r = runPlan(["--target", dir, "--task", "feature", "--requirement", "approved", "--requirement-ref", "REQ-1", "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const c = JSON.parse(r.stdout);
+    assert.equal(c.decision.type, "BLOCKED_DEPENDENCY");
+    assert.equal(c.nativeTask.next.file, null);
+    assert.match(c.nativeTask.next.title, /blocked/);
+    assert.doesNotMatch(c.nativeTask.next.title, /complete/);
+
+    // The human view renders the same derived native progress as the decision.
+    const text = runPlan(["--target", dir, "--task", "feature", "--requirement", "approved", "--requirement-ref", "REQ-1"]);
+    assert.equal(text.status, 0, text.stderr);
+    assert.match(text.stdout, /决策：BLOCKED_DEPENDENCY/);
+    assert.match(text.stdout, /原生任务：ai-hero/);
+    assert.match(text.stdout, /all remaining tickets are blocked/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("plan lets a not-yet-started stage begin without lowering its gate", () => {
   const dir = mkdtempSync(join(tmpdir(), "workbench-plan-start-"));
   const outside = mkdtempSync(join(tmpdir(), "workbench-plan-evidence-"));

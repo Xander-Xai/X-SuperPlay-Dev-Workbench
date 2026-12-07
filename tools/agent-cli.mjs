@@ -210,6 +210,18 @@ export function buildPlan(input = {}) {
     (detected.conflict === true || detected.workflow !== opts.workflow);
   const wfState = workflowState(target, opts.agent, selection.workflow, selection, native.workflows, snap);
   const ledger = ledgerInfo(target, opts.ledger);
+  // Only the selected primary workflow's native tasks (plus an explicitly
+  // supplied issue export) are authoritative. Other historical footprints stay
+  // on disk for recovery, but they must not pollute the current task counts,
+  // dependencies or next-step decision.
+  const authoritativeWorkflows = native.workflows.filter(w =>
+    w.workflow === "issue-tracker" ||
+    (selection.workflow === "ai-hero" && w.workflow === "ai-hero") ||
+    (selection.workflow === "spec-kit" && w.workflow === "spec-kit"));
+  const ignoredWorkflows = [...new Set(native.workflows
+    .filter(w => !authoritativeWorkflows.includes(w))
+    .map(w => w.workflow))];
+  const authoritativeNative = { workflows: authoritativeWorkflows, ignored: ignoredWorkflows };
   let evidence = null;
   let evidenceSource = null;
   if (opts.evidence) {
@@ -234,7 +246,7 @@ export function buildPlan(input = {}) {
       refs: opts.requirementRefs,
       ledger
     },
-    native,
+    native: authoritativeNative,
     evidence,
     evidenceSource,
     options: {

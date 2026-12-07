@@ -57,6 +57,13 @@ const LOW_RISK_DIRECT_TASKS = Object.freeze(["bug", "documentation", "dependency
 // Navigation only: which native command covers a stage for a given workflow.
 // Command names are reused from brownfield.nativeEntryFor and the pinned
 // upstream skill sets; this is not a second skill registry.
+//
+// Spec Kit ordering is taken from the pinned v1.4.5 skills: /speckit-analyze is
+// READ-ONLY cross-artifact analysis that MUST run after tasks.md exists and
+// before /speckit-implement; /speckit-converge runs after implementation and
+// appends unbuilt work back to tasks.md. So verification maps to converge (the
+// post-implementation completeness check) and independent review has no upstream
+// command. The full canonical order is exposed as `sequence` below.
 const STAGE_NATIVE_COMMANDS = Object.freeze({
   "spec-kit": Object.freeze({
     intake: "/speckit-specify",
@@ -65,8 +72,8 @@ const STAGE_NATIVE_COMMANDS = Object.freeze({
     architecture: "/speckit-plan",
     planning: "/speckit-tasks",
     implementation: "/speckit-implement",
-    verification: "/speckit-analyze",
-    review: "/speckit-converge",
+    verification: "/speckit-converge",
+    review: null,
     release: null,
     operation: null,
     postmortem: null
@@ -84,6 +91,17 @@ const STAGE_NATIVE_COMMANDS = Object.freeze({
     operation: null,
     postmortem: null
   })
+});
+
+// The pinned upstream invocation order, independent of which workbench stage is
+// current. This is navigation, not a second workflow engine: it lets a consumer
+// see that /speckit-analyze precedes /speckit-implement even when the current
+// stage is implementation.
+const STAGE_NATIVE_SEQUENCE = Object.freeze({
+  "spec-kit": Object.freeze([
+    "/speckit-specify", "/speckit-plan", "/speckit-tasks",
+    "/speckit-analyze", "/speckit-implement", "/speckit-converge"
+  ])
 });
 
 const isNonEmptyString = v => typeof v === "string" && v.trim().length > 0;
@@ -123,17 +141,24 @@ const normalizedId = v => (isNonEmptyString(v) ? v.trim().toLowerCase() : "");
 
 function normNative(native) {
   const workflows = Array.isArray(native?.workflows) ? native.workflows : [];
+  const ignored = Array.isArray(native?.ignored) ? [...new Set(native.ignored.filter(isNonEmptyString))] : [];
   const done = workflows.reduce((n, w) => n + (Array.isArray(w.done) ? w.done.length : 0), 0);
   const pending = workflows.reduce((n, w) => n + (Array.isArray(w.pending) ? w.pending.length : 0), 0);
   const blocked = workflows.reduce((n, w) => n + (Array.isArray(w.blocked) ? w.blocked.length : 0), 0);
+  // A governance ledger is explicit Owner input and is never parsed; its
+  // presence is tracked independently of workflow footprints so it cannot be
+  // ignored just because a native workflow also exists.
+  const ledgerPresent = native?.ledgerPresent === true;
   const mechanism = workflows.some(w => w.workflow === "ai-hero") ? "ai-hero"
     : workflows.some(w => w.workflow === "spec-kit") ? "spec-kit"
     : workflows.some(w => w.workflow === "issue-tracker") ? "issue-tracker"
-    : native?.ledgerExists ? "governance-ledger"
+    : ledgerPresent ? "governance-ledger"
     : "none";
   const next = workflows.map(w => w.next).find(Boolean) ?? null;
   return {
     mechanism,
+    ledgerPresent,
+    ignored,
     workflows,
     totals: { done, pending, blocked },
     next,
@@ -169,6 +194,7 @@ function requiredByStage(route) {
 function buildStageNativeEntry({ workflowId, stage, agent, installState }) {
   if (!stage) return null;
   const command = STAGE_NATIVE_COMMANDS[workflowId]?.[stage.id] ?? null;
+  const sequence = STAGE_NATIVE_SEQUENCE[workflowId] ?? [];
   const framework = workflowId === "ai-hero" || workflowId === "spec-kit";
   const hostApplicable = !framework ||
     installState === "FILES_PRESENT" || installState === "FILES_VERIFIED" || installState === "INTEGRATION_PRESENT";
@@ -176,6 +202,7 @@ function buildStageNativeEntry({ workflowId, stage, agent, installState }) {
     workflow: workflowId ?? null,
     agent: agent ?? null,
     command,
+    sequence,
     framework,
     hostApplicable,
     installState: installState ?? "UNKNOWN",
@@ -343,23 +370,24 @@ export function decideNext(context) {
 
   if (!currentStage) {
     // Final closure requires the original native tasks to be disposed of, not
-    // only route-stage evidence. A custom governance ledger is read directly by
-    // the agent, so the contract must not infer its closure.
-    if (native.mechanism === "governance-ledger") {
-      add("LEDGER_UNVERIFIED", "路线阶段证据已完成，但自定义治理总账由 Agent 直接读取；契约未解析其任务，不得自动推断整体完成。");
-      return base("OWNER_DECISION", {
-        stageBasis,
-        nextAction: "直接读取并核对治理总账的剩余条目；确认全部关闭或由 Owner 确认后，再声明完成。",
-        requiredGate: "ledger"
-      });
-    }
-    if (native.mechanism !== "none" && !native.allDone) {
+    // only route-stage evidence. Continue executable native work first; a custom
+    // governance ledger is read directly by the agent, so the contract must
+    // never infer its closure even when a native workflow is also present.
+    if (native.workflows.length > 0 && !native.allDone) {
       const resume = routeStages.find(s => s.id === "implementation") ?? routeStages[routeStages.length - 1] ?? null;
       add("NATIVE_TASKS_PENDING", "路线阶段证据已完成，但原生任务仍有未关闭项（pending " + native.totals.pending + "）；阶段证据不能代替原生任务处置，不得整体 COMPLETE。");
       return base("CAN_EXECUTE", {
         currentStageId: resume?.id ?? null,
         stageBasis: "NATIVE_TASKS_PENDING",
         nextAction: "继续完成可执行的原生任务并在原生记录中更新真实状态；全部关闭后再判断整体完成。"
+      });
+    }
+    if (native.ledgerPresent) {
+      add("LEDGER_UNVERIFIED", "路线阶段证据已完成，但存在 Owner 指定的治理总账；其任务条目由 Agent 直接读取原文件，契约不解析，不得自动推断整体完成。");
+      return base("OWNER_DECISION", {
+        stageBasis,
+        nextAction: "直接读取并核对治理总账的剩余条目；确认全部关闭或由 Owner 确认后，再声明完成。",
+        requiredGate: "ledger"
       });
     }
     // Final closure still passes the human gates: independent review for a
@@ -510,7 +538,7 @@ export function buildAgentContract(input = {}) {
   if (!route || !Array.isArray(route.stages) || !route.stages.length)
     throw new Error("buildAgentContract requires a composed route");
   const requirement = normRequirement(input.requirement);
-  const native = normNative({ ...(input.native ?? {}), ledgerExists: requirement.ledger?.exists === true && !(input.native?.workflows?.length) });
+  const native = normNative({ ...(input.native ?? {}), ledgerPresent: requirement.ledger?.exists === true });
 
   let evidence = null;
   if (input.evidence) {
@@ -640,7 +668,11 @@ export function buildAgentContract(input = {}) {
       totals: native.totals,
       next: native.next,
       workflows: native.workflows,
-      ledgerNote: native.mechanism === "governance-ledger"
+      // Historical workflow footprints that were excluded because an explicit
+      // primary workflow / authoritative task source was selected. They are
+      // reported for transparency but never counted.
+      ignored: native.ignored,
+      ledgerNote: native.ledgerPresent
         ? "总账只作指针：任务条目由 Agent 直接读取原文件；本契约不解析 Markdown，totals 不代表总账进度。"
         : null
     },
@@ -744,6 +776,21 @@ export function validateAgentContract(contract) {
       errors.push("contract must not claim " + layer + " without a host receipt");
   if (contract.stage?.nativeEntry && contract.stage.nativeEntry.invocation !== "NOT_RUN")
     errors.push("contract stage nativeEntry must not claim invocation without a host receipt");
+  const nativeSequence = contract.stage?.nativeEntry?.sequence;
+  if (nativeSequence !== undefined) {
+    if (!Array.isArray(nativeSequence) || nativeSequence.some(c => typeof c !== "string" || !c.trim()))
+      errors.push("contract stage nativeEntry.sequence must be an array of commands");
+    else if (nativeSequence.length > 0 && contract.stage.nativeEntry.command &&
+             !nativeSequence.includes(contract.stage.nativeEntry.command))
+      errors.push("contract stage nativeEntry.command must appear in its sequence");
+    // Pinned Spec Kit v1.4.5: analyze is a pre-implementation read-only gate.
+    if (contract.stage.nativeEntry.workflow === "spec-kit") {
+      const analyze = nativeSequence.indexOf("/speckit-analyze");
+      const implement = nativeSequence.indexOf("/speckit-implement");
+      if (analyze !== -1 && implement !== -1 && analyze > implement)
+        errors.push("spec-kit sequence must run /speckit-analyze before /speckit-implement");
+    }
+  }
   for (const flag of ["recovered", "conflictWithExisting"])
     if (typeof contract.workflow?.[flag] !== "boolean")
       errors.push("contract workflow." + flag + " must be boolean");
@@ -799,6 +846,14 @@ export function renderAgentContractText(contract) {
       ? "原生入口：" + contract.stage.nativeEntry.command + " · " + contract.stage.nativeEntry.invocation +
         " · 宿主 " + (contract.stage.nativeEntry.agent ?? "UNKNOWN") +
         (contract.stage.nativeEntry.hostApplicable ? "" : "（宿主未就绪）")
+      : null,
+    contract.nativeTask && contract.nativeTask.mechanism !== "none"
+      ? "原生任务：" + contract.nativeTask.mechanism +
+        " · 完成 " + contract.nativeTask.totals.done +
+        " / 待办 " + contract.nativeTask.totals.pending +
+        " / 阻塞 " + contract.nativeTask.totals.blocked +
+        (contract.nativeTask.next?.title ? " · 下一个 " + contract.nativeTask.next.title : "") +
+        (contract.nativeTask.ignored?.length ? " · 已忽略历史来源 " + contract.nativeTask.ignored.join(", ") : "")
       : null,
     "证据：" + (contract.evidence
       ? contract.evidence.source + " · " + contract.evidence.identityStatus +
