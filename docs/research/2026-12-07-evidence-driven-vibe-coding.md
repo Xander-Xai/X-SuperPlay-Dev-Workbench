@@ -140,3 +140,21 @@
 严格复核发现三个执行衔接问题，而非新的研究范围：① 旧 Pilot 启动示例默认生成新 Spec/Ticket，与已有治理总账复用冲突，已在原 §2/5/6 修正；② `xander status` 只支持既有原生格式，不解析自定义 Markdown，已在 README、CLI_REFERENCE、Brownfield §15 明示直接读取指定文件，不能因未识别而重建；③ 阶段证据就绪与跨阶段问题最终关闭仍缺少明确区分，已在 Brownfield §15 细化同一文件状态差量、证据、阻塞/恢复条件、审核角色、后续授权、原始 ID 对账及私有总账保护。未触及的原问题继续保留。示例不引入新状态机、不披露真实项目路径或私有记录。
 
 本次是作者按原始需求进行的内容与入口一致性复核，不是独立 reviewer。D01–D18/H01–H07 的文档覆盖维持完成；D19/H08 保留未勾选，须最终候选 CI 与独立审核；D20/H09 保留 NOT_RUN。无新文件、无业务仓改动、无运行时/测试/安装变更。精确最终候选 CI 及审查结论记录在 PR #58，避免为了记录本提交自身的 SHA/CI 而反复提交文档。停止条件：本轮覆盖与衔接缺口关闭后不再重复研究，按原 PR 审查/合并门禁推进真实试点。
+
+## 8. 企业交付适用性与全仓现行信息复核（同一记录，2026-12-07）
+
+基线：PR #58 head `c2b1509762d7eabf033d79210b3438f61e07ccbc`；main 与 v0.7.1 tag 均为 `3b1783673e79f5319c26a312cc0f25e5950fe915`，Release 2026-12-02 实际已发布；Issue #3 真实 SaaS/小程序试点 OPEN，未取得真实企业交付验收。先检查 Git tree（112 个 tracked blobs，52 Markdown，未截断），分批回读 52 Markdown，检查普通相对 Markdown 链接的目标路径及关键历史/版本/能力表述；未发现该检查范围内不存在的相对目标路径。不等于外链、锚点、渲染、所有源码行为或实际宿主全部已验。深入读取 catalog/routing/oss-first/route-packs/delivery/handoff/maturity/CLI 与相关测试、治理入口、平台路线、学习/历史文档；不是逐行安全审计。前轮三个缺口在文档确已修复，但实际生成器仍缺总账协议，不能只看之前的勾选。
+
+| 本轮复核发现 | 定点修正与验证 |
+|---|---|
+| 已有 Spec/总账复用在文档已写明，Web/CLI 交接与旧学习配方仍可能缺约束 | src/handoff.mjs、test/handoff.test.mjs、PLAYBOOK、AGENT-PROMPT-RECIPES 明确直接读原文件、稳定 ID/证据/原地更新、独立审查与跨阶段关闭；不实现新 parser 或自动执行器 |
+| L4/L5 及 L1–L3 描述超出静态 audit 的实际证明能力 | src/maturity.mjs、MATURITY 明确静态代理指标；等级/算法不改，不作生产验收 |
+| v0.7.1 Roadmap 仍显示待发布，旧里程碑有退役命令 | ROADMAP 以实际 tag/release 更新，旧里程碑明确历史、独立 Runner 候选不等于授权 |
+| 学习表仍将退役本地候选/旧 Spec Kit pin 显示为现行信息；delivery 兼容视图仍使用 CANDIDATE | STAGE-TO-SKILL-MATRIX、ACCEPTANCE-CHECKLIST 明确历史快照及现行入口；src/delivery.mjs、test/delivery.test.mjs 与 catalog TAXONOMY 对齐，不改变上游安装 pin；旧研究的 workspace 引用标退役 |
+| 企业路线缺少可操作非功能验收与持续生产准备评审 | src/route-packs.mjs 与生成的 enterprise.md 同步 SLO/容量/RTO/RPO/威胁/恢复/ORR/PRR；test/route-packs.test.mjs 增加回归，现有 Gate/11阶段/路线不变 |
+| 企业实际开工、部署、运行责任和适用性边界不够明确 | PRODUCT-GUIDES 企业章节、PLAYBOOK、README 衔接实际11阶段和 CLI 入口，强调 Tier A 目标、真实业务/环境/生产回执，不用静态 L4 代替 |
+| 固定企业 Profile 中 SSO/SCIM/WORM/电子签收可能对部分企业不适用 | 记录适用性及 Owner 受控决策原则；现行机器门禁仍保守，本次不放宽、也不宣称自动适用性判定。若有真实不适用的必需项，项目需明确批准和受控处理；不能假通过 |
+
+外部对照： [NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)、[OWASP Secure SDLC](https://devguide.owasp.org/en/02-foundations/02-secure-development/) 将安全嵌入原有生命周期；[Google SRE PRR](https://sre.google/sre-book/evolving-sre-engagement-model/)、[AWS ORR](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops05-bp04.html) 持续审查可运营性；[Mercari PR checklist](https://github.com/mercari/production-readiness-checklist/blob/master/docs/guides/check-production-readiness.md) 用现有 issue 和服务级别控制；[Backstage](https://github.com/backstage/backstage) 标准工程入口，仅借鉴，不新增平台。社区案例：[民生银行 SDD](https://juejin.cn/post/7638443925137129498)、[京东云上线风险治理](https://aicoding.juejin.cn/post/7270872222801215524)、[Reddit ExperiencedDevs Agentic Code Review](https://www.reddit.com/r/ExperiencedDevs/comments/1xnl43h/the_agentic_code_review_dilemma/) 支持真实业务规范、review 及发布风险控制；社区为经验，不是效果保证。本轮未全面验证各社交平台、全部历史来源或全部平台法规。
+
+结论：可以指导企业工程从需求至运维，仍是导航、方法与证据协议而非自动企业交付平台。真实项目 Dogfood、WSL/完整原生工作流、Reviewer、生产/UAT、真实运维及效率实测仍待证据；不宣称企业认证、生产就绪或所有行业适用。D01–D18/H01–H07 仍为文档覆盖；D19/H08 保留独立审核门禁；D20/H09 保留 NOT_RUN。本轮复用原 PR、原记录、既有文件，修正既有文本/生成视图与测试；未增文件、依赖、安装器、生命周期或业务项目变更。最终 SHA 的实际 CI 由 PR checks 记录（旧 CI 不继承）。作者复核非独立验收，未经具体 PR 批准不合并；达到当前范围后停止，转实际项目验证。
