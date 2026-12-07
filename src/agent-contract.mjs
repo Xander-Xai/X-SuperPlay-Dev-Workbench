@@ -223,7 +223,7 @@ export function decideNext(context) {
     }
     if (target?.dirty !== false) {
       block("DIRTY_TARGET_EVIDENCE", "目标工作树有未提交改动或状态未知；证据不能证明当前候选（可能包含未验证改动）。");
-      return base("NEEDS_EVIDENCE", { nextAction: "在干净、状态可确认的候选 HEAD 上重新执行验证；证据文件本身不算改动。" });
+      return base("NEEDS_EVIDENCE", { nextAction: "将证据放到目标外或 Git 忽略路径；提交或还原候选改动后，在干净的 HEAD 上重新验证。" });
     }
     if (evidence.stale) {
       block("STALE_EVIDENCE", "导入证据的 sourceCommit 与目标当前 HEAD 不一致；旧证据不能证明当前候选。");

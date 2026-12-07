@@ -12,7 +12,7 @@ import { composeRoute, IMPACT_SCOPES, normalizeImpact } from "../src/routing.mjs
 import { recommend, upstreamInstallCommand, AGENTS as OSS_AGENTS } from "../src/oss-first.mjs";
 import { normalizeEvidenceReport } from "../src/evidence.mjs";
 import { buildAgentContract, validateAgentContract, renderAgentContractText } from "../src/agent-contract.mjs";
-import { aiHeroProgress, specKitProgress, samePath, targetRepoState } from "./native-progress.mjs";
+import { aiHeroProgress, specKitProgress, targetRepoState } from "./native-progress.mjs";
 import { snapshotTarget, specKitIntegrationOk } from "./oss-install.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -127,29 +127,9 @@ function loadEvidence(target, evidencePath) {
   return { report: normalizeEvidenceReport(raw), source: path };
 }
 
-// An imported evidence file may live inside the target and still be untracked;
-// that one path does not change the candidate under test. Any other modified or
-// untracked path keeps the worktree dirty and is rejected by the contract.
-// `-z` plus `--untracked-files=all` lists nested untracked files individually
-// and exposes both sides of a rename/copy, so neither can hide a candidate file.
-function dirtyExcludingEvidence(target, gitRoot, evidencePath) {
-  const r = spawnSync("git", ["-C", target, "-c", "status.showUntrackedFiles=all", "status", "--porcelain", "-z"], { encoding: "utf8", windowsHide: true });
-  if (r.status !== 0) return null;
-  const entries = String(r.stdout).split("\0").filter(Boolean);
-  const remaining = [];
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-    const status = entry.slice(0, 2);
-    const paths = [entry.slice(3)];
-    if (status.includes("R") || status.includes("C")) {
-      const source = entries[++i];
-      if (source !== undefined) paths.push(source);
-    }
-    const onlyEvidence = paths.length === 1 && samePath(resolve(gitRoot ?? target, paths[0]), evidencePath);
-    if (!onlyEvidence) remaining.push(entry);
-  }
-  return remaining.length > 0;
-}
+// Imported evidence is untrusted input, never part of the candidate. It must
+// live outside the target or in a Git-ignored path; any uncommitted path in the
+// target, including the evidence file itself, means the worktree is not HEAD.
 
 function workflowState(target, agent, workflowId, selection, nativeWorkflows = []) {
   const hostSkillDirPath = join(target, OSS_AGENTS[agent].skillDir);
@@ -209,9 +189,7 @@ export function buildPlan(input = {}) {
     path: target,
     gitRoot: git.gitRoot,
     headSha: git.headSha,
-    dirty: evidence && git.dirty === true
-      ? dirtyExcludingEvidence(target, git.gitRoot, evidenceSource)
-      : git.dirty,
+    dirty: git.dirty,
     isGitRoot: git.isGitRoot
   };
   const contract = buildAgentContract({
@@ -284,7 +262,7 @@ export function planUsage() {
     "  --requirement-ref <id>    repeatable requirement/AC reference",
     "  --ledger <path>           Owner-specified governance ledger (relative to target); missing → BLOCKED",
     "  --evidence <file>         import a LOCAL_EVIDENCE_REPORT JSON (read-only, untrusted);",
-    "                            an in-target file must be the only uncommitted path, else commit, ignore or move it outside",
+    "                            keep it outside the target or in a Git-ignored path, never uncommitted inside",
     "  --reviewer <id> --implementer <id>   independent review identity",
     "  --release-authorized / --budget-exhausted / --no-progress   explicit human decisions",
     "  --json                    machine-readable contract",

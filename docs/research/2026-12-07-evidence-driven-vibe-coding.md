@@ -208,7 +208,7 @@
 | W05 | 下一步决策、Gate 与阻断处理 | R05/R08 | AC07 | DONE_WRITER（决策 + 负例测试） |
 | W06 | 原生状态、总账更新与恢复协议 | R06 | AC06/AC09 | DONE_WRITER（native-progress 抽取；总账缺失阻断；恢复测试待回收） |
 | W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | DONE_WRITER（同一契约渲染） |
-| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | FIX_ROUND_3_DONE（三轮审查均 REJECT；证据路径排除已修正；verify 246；第四轮复审待回收） |
+| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | FIX_ROUND_4_DONE（四轮审查均 REJECT；已改为“证据必须在目标外或 Git 忽略路径”，取消路径豁免；verify 247；第五轮复审待回收） |
 | W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PARTIAL_BLOCKED（Spec Kit FILES_VERIFIED；原生调用被宿主策略拒绝；WSL 无 Linux Node；跨会话恢复 PASS_WITH_CAVEATS） |
 | W10 | 真实新项目端到端试点 | R01–R08 | AC11 | PASS_WITH_CAVEATS（14/14；跨进程锁经独立复审；AC05 浏览器点击 NOT_RUN） |
 | W11 | 文档收口、最终对账与交付 | 全部 | AC01–AC12 | PENDING |
@@ -218,11 +218,18 @@
 ### 9.5 当前候选、证据索引与恢复点
 
 - **工作分支**：`feat/agent-consumable-workbench`，base `b2dd61f405712d764e83003a22f50470f952e3f9`（PR #58 head），stacked PR #59（base `docs/evidence-driven-delivery-20261207`），未经 Owner 批准不合并。
-- **候选 SHA**：代码候选 `05667a85d4e810020b5bd57a7dcac6d2aa0188bd`，最终文档 HEAD `a1a54835dbbc51f0db79716cb10e0f458babe174`；两者 CI `verify` 均通过。旧 CI 不继承。
+- **候选 SHA**：以本分支最新提交与 PR #59 check 为准；第五轮独立复审进行中。旧候选与旧 CI 不继承。
 - **证据索引**：本记录 + PR #59 checks + 隔离试点目录中的测试/回执文件 + 仓库外环境证据目录；原始日志不进本记录。
-- **当前阻塞**：无（W00/W01 可本地完成）。
-- **未解决风险**：宿主真实原生工作流调用依赖本机 claude/uvx 可用性与网络；跨会话验证需新进程；试点只能证明指导能力，不证明客户生产交付。
-- **下一项获授权任务**：W01（完成能力/缺口映射后更新本节，再进入 W02）。
+- **当前阻塞**：W08 第五轮独立复审进行中；其余无外部阻塞。
+- **未解决风险**：宿主真实原生工作流调用依赖本机 claude/uvx 可用性与网络（当前被宿主策略拒绝）；WSL 无 Linux Node；试点 AC05 浏览器内点击仍是 NOT_RUN；试点持锁进程崩溃需人工清理锁文件；`.git/info/exclude` 等 Git 忽略规则按 Git 语义生效（契约是指导而非强制）。
+- **下一项获授权任务**：W08 第五轮复审回收 → 通过后更新 W08/W11 与最终对账。
+- **当前待办**：
+  - [ ] 回收 Workbench 第五轮独立复审结论并记录（W08）。
+  - [ ] 通过后更新 W00–W11 状态与 AC01–AC12 最终对账（W11）。
+  - [ ] 更新 PR #59 描述中的最终候选、CI 与复审结论（不合并）。
+  - [ ] 输出最终回执（候选/SHA/分支/PR、R/AC/W、宿主与试点、改动文件、CI、复审、风险、最短入口、停止状态、记录路径）。
+  - [x] 首轮至第四轮审查缺陷修复与复测。
+  - [x] 试点跨进程锁、取整、截图、证据外置与复审（PASS_WITH_CAVEATS）。
 - **最终停止条件**：AC01–AC12 逐项有证据或如实标注 NOT_RUN/BLOCKED；W00–W11 状态与证据一致；本轮候选真实 CI 通过；独立审查结论记录；达到后停止，不开启新的无限研究或全仓治理。
 
 ### 9.6 W01 能力、调用链与缺口映射（源码调查结论）
@@ -252,7 +259,7 @@
 - **W05 决策**：`decideNext` 覆盖需澄清、待批准、可执行、依赖未满足、需证据（缺失/身份链缺失/目标不可识别/工作区不干净或未知/冲突/旧 SHA/阻断观察）、需独立审查（reviewer 与 implementer 必须同时给出且不同）、需 Owner（发布/运行/预算）、外部阻塞（总账缺失、工作流未安装）、可推进、停止；低风险例外要求显式 `scope=small`；批准必须有引用或非空总账。全部负例真实运行。
 - **W06 恢复**：AI Hero / Spec Kit 读取器抽到 `tools/native-progress.mjs`，`status` 行为不变（原测试通过）；自定义总账只检查存在性并输出指针，缺失即 `EXTERNAL_BLOCKED`，不重建；契约显式声明总账不解析。
 - **W07 人读视图**：`renderAgentContractText` 从同一契约对象渲染；Web 未修改、未导入任何目标证据。
-- **W08 测试与审查**：`npm run verify` 本地 246 passed / 0 failed；`npm run build` 通过。首轮独立审查 REJECT，修复后第二轮复审仍发现 B1 残余绕过（未知 dirty 被当作干净、`status.showUntrackedFiles=no`、证据在目标内的自锁问题），第三轮又发现证据路径排除的重命名误放行与嵌套未跟踪目录误阻断；均已修复。第四轮复审待回收。复审通过前 W08 不记为完成。
+- **W08 测试与审查**：`npm run verify` 本地 247 passed / 0 failed；`npm run build` 通过。四轮独立审查均 REJECT：B1 证据身份/脏工作区规则经多轮收紧后，证据路径豁免本身仍可被重命名或有跟踪文件替换绕过；已取消豁免，改为“证据必须在目标外或 Git 忽略路径”。第五轮复审待回收。复审通过前 W08 不记为完成。
 - **W09 真实宿主**：Windows 11 上 Node v24.16.0、Claude Code 2.1.296、uvx 0.13.6 可用；在隔离试点中以 pinned 官方安装器真实安装 Spec Kit 1.4.5（`FILES_VERIFIED`，receipt `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot\.x-superplay\upstream-receipts\2026-12-07T08-33-41-695Z.json`），安装器明确 `AGENT_LOADED: NOT_RUN`、原生工作流未由安装器调用。随后尝试以 `claude -p "/speckit-specify ..."` 在真实 Claude Code 宿主中原生调用，被宿主 auto-mode 权限分类器拒绝；按规则不绕过，`NATIVE_INVOKED` 与 `WORKFLOW_VERIFIED` 保持 `NOT_RUN/BLOCKED`。WSL 仅能访问 `/mnt/c` 的 Windows Node，没有 Linux 原生 Node ≥20，WSL 宿主保持 `NOT_RUN`（与此前 README 记录一致）。
 - **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。最终候选 `da92691`，`node --test` 14/14 通过；证据 `evidence/test-output.txt` 随代码提交，环境证据报告在仓库外（sourceCommit `da92691`、`stale=false`、工作树干净），避免“提交证据即移动 HEAD”的自我过期。首轮试点独立审查 REJECT（跨进程并发声明不成立、桌面截图早于文案修复、金额取整）；已改为跨进程独占锁 + 唯一临时文件 + expected-status CAS，新增真实双进程竞争测试，修正取整与截图并重跑证据。复审结论 `PASS_WITH_CAVEATS`：AC01–AC04 通过（60 单双进程竞争 3 轮均无双重成功、输家 409；HTTP 双进程 40/40 一 200 一 409），AC05 浏览器内点击如实 `NOT_RUN`；非阻塞 caveat 为持有锁的进程崩溃后需人工清理锁文件。
 
@@ -305,7 +312,7 @@
 - **试点第一轮结论**：`REJECT`（跨进程并发声明不成立：两个 OS 进程可同时成功，失败方得到 500；桌面截图早于文案修复；`0.001` 取整为 0）。
 - **试点修复**：文件仓库改为跨进程独占锁 + 唯一临时文件 + 原子替换重试；`update` 在锁内重读文件并校验 expected status；新增两个独立 OS 进程竞争 10 单的测试（连续 10 轮通过，每单一个赢家、输家 `ALREADY_DECIDED`）；金额先取整再校验；重新生成桌面与 390px 截图；证据报告移到仓库外并以最终 HEAD 绑定。
 - **验证**：Workbench 契约测试 42 项（27 纯 + 15 CLI）全部通过；`npm run verify` 246 passed / 0 failed；`npm run build` 通过。试点 `node --test` 14/14，工作树干净；用 `xander plan` 导入外部证据得到 `stale=false`，当前阶段 `review`、决策 `NEEDS_EVIDENCE(REVIEW_EVIDENCE_MISSING)`。
-- **复审状态**：Workbench 第四轮 `PENDING`；试点第二轮已回收 `PASS_WITH_CAVEATS`（最终候选 `da92691`，AC05 浏览器点击 NOT_RUN，stale-lock 非阻塞 caveat）。W08 在 Workbench 复审通过前不记为完成；W10 记为 `PASS_WITH_CAVEATS`。
+- **复审状态**：Workbench 第四轮已回收 `REJECT`（见 9.9.3）；试点第二轮 `PASS_WITH_CAVEATS`（最终候选 `da92691`，AC05 浏览器点击 NOT_RUN，stale-lock 非阻塞 caveat）。W10 记为 `PASS_WITH_CAVEATS`。
 
 ### 9.9.2 第三轮独立审查与修复（AC08，2026-12-07）
 
@@ -319,6 +326,17 @@
   3. 空/纯空白总账不再算可追溯批准（按内容 `trim()` 判断）；纯 API 未提供 `nonEmpty` 时默认不可追溯。
   4. 文档同步为“非空总账”、`-z --untracked-files=all` 与重命名规则。
 - **验证**：新增 CLI 负例覆盖重命名误放行、嵌套未跟踪证据、纯空白总账；契约测试 42 项全部通过；`npm run verify` 246 passed / 0 failed；`npm run build` 通过。
-- **复审状态**：第四轮 `PENDING`。这是证据路径排除假设的第二次修复；若第四轮仍失败，按“同一失败假设最多两次修复”停止并汇报，不再循环。
+- **复审状态**：第四轮已回收 `REJECT`（见 9.9.3）。
 - **保留边界**：`.git/info/exclude` 按 Git 语义忽略的文件仍不可见（契约是指导而非强制）；`IN_PROGRESS` 观察不阻断（与文档声明一致）。
 - **仍为 NOT_RUN/BLOCKED**：真实宿主原生工作流调用、WSL Linux 宿主、试点浏览器内点击主路径。
+
+### 9.9.3 第四轮审查与策略调整：取消证据路径豁免（AC08，2026-12-07）
+
+- **审查对象**：Workbench 候选 `8fe1419`。结论 `REJECT`：重命名误放行与嵌套未跟踪误阻断均已修复；但路径豁免仍能误放行——把目标内**已跟踪**的候选文件覆盖为证据报告并从该路径导入时，状态记录 ` M`/`D ` 同样被当作“只有证据文件”，工作树已不等于 HEAD 却返回 `STOP COMPLETE`。
+- **判断**：这是“按路径豁免证据文件”这一假设的第三次失败。继续增加状态码白名单仍会在 Git 状态组合上追逐漏洞，因此不再做第三次同假设修补，改为移除豁免、采用严格规则。
+- **调整后规则**：证据是输入，不是候选的一部分；必须在目标外，或位于目标内但被 Git 忽略的路径。目标内任何未提交路径（修改、删除、重命名、未跟踪、包括证据文件本身）都使 `target.dirty` 为真并返回 `NEEDS_EVIDENCE/DIRTY_TARGET_EVIDENCE`。文档给出可操作路径（目标外 / `.gitignore`），自锁问题由“把证据移出目标或忽略”解决，而不是由契约猜测哪条未提交路径是证据。
+- **实现**：删除 `dirtyExcludingEvidence`；`target.dirty` 直接取 `targetRepoState` 的结果（`--untracked-files=all`，失败为 `null`）。契约层仍要求 `dirty === false`。
+- **测试**：目标内未提交证据（根级与嵌套）均阻断；目标内被 Git 忽略的证据可导入；重命名/删除/隐藏未跟踪文件仍阻断；未知 dirty 仍阻断。
+- **验证**：契约测试 43 项（27 纯 + 16 CLI）全部通过；`npm run verify` 247 passed / 0 failed；`npm run build` 通过。
+- **复审状态**：第五轮 `PENDING`。若第五轮仍拒绝，停止修补并如实汇报，不再扩大循环。
+- **保留边界**：Git 忽略规则按 Git 语义生效（`.git/info/exclude` 可隐藏文件）；契约是指导而非强制运行时。
