@@ -257,3 +257,14 @@
 - **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。`node --test` 9/9 通过；证据 `evidence/test-output.txt` 与 `evidence/evidence-report.json`（sourceCommit 96edf7d，`LOCAL_TESTED`）。用 Workbench 契约验证：批准需求 + 总账 + Spec Kit 安装后为 `CAN_EXECUTE`；导入证据后推进到 architecture 并要求 review 证据；旧 SHA 证据被识别为过期。独立审查与恢复结论待补。
 
 工程记录只保留上述索引与结论；原始测试输出、安装回执与试点证据留在试点目录与 PR checks，不复制进本记录。
+
+### 9.8 跨会话恢复实测与试点修正（AC09，2026-12-07）
+
+- **AC09 实测**：派发一个无先前上下文的新 Agent 会话，仅给出一句“恢复当前项目、读取治理总账、从下一获授权任务继续”的短指令与 Workbench 路径。该会话自行读取 `docs/AGENT_ENTRY.md`、总账、证据与源码，运行只读 `plan` / `status` / 试点 `node --test`，正确恢复：原目标与非目标、工作流与真实安装状态、P01–P04 状态、证据身份与过期判断、授权/人类 Gate/停止条件、下一项（独立审查）。未使用完整长提示词，未重建任务体系。结论：`PASS_WITH_CAVEATS`（同一宿主进程内的新上下文会话，不是新 CLI 进程；`claude -p` 嵌套进程被宿主策略拒绝）。
+- **该会话发现的真实缺口及修正**（均属试点，未降低任何 AC）：
+  1. 请求头身份可伪造 → 改为 `/login` 签发服务端 HMAC 演示令牌，业务请求只接受 Bearer；伪造 `x-user`/`x-role` 返回 401；测试覆盖。
+  2. 页面交互未被自动化证明 → 总账明确 `AC05 浏览器交互 NOT_RUN`，HTTP 只证明页面可服务；不把 200 当浏览器主路径通过。
+  3. 总账引用了不存在的 `evidence/http-smoke.txt` → 改为实际证据文件。
+  4. 证据身份与提交 SHA 的循环问题 → 证据在代码候选 HEAD 上重新运行并写入 `sourceCommit`；证据文件在试点中保持工作区修改，避免“提交证据即移动 HEAD”使自身过期；契约与总账均标注该边界。
+- 试点当前：HEAD `2292ab380aaa5a386aee1bd358433360251ac57f`，`node --test` 10/10；`evidence/evidence-report.json` 的 `sourceCommit` 与 HEAD 一致，`stale=false`；独立审查仍 PENDING。
+- 边界：以上是隔离试点的工程证据，不代表客户生产验收、UAT 或独立安全审计。
