@@ -71,3 +71,5 @@ git rev-parse HEAD
 - [NIST evaluation cheating](https://www.nist.gov/caissi/4-practices-detecting-and-preventing-evaluation-cheating)、[Playwright best practices](https://playwright.dev/docs/best-practices)：独立负例、留出测试、用户可观察行为。
 - [OWASP ASVS](https://owasp.org/projects/ASVS)、[NIST SSDF](https://csrc.nist.gov/Projects/SSDF)、[Google Well-Architected](https://docs.cloud.google.com/architecture/framework)、[Google SRE canarying](https://sre.google/workbook/canarying-releases/)、[DORA](https://dora.dev/guides/dora-metrics/)：风险检查、发布回滚、交付实效。
 - [掘金：民生银行规格驱动](https://juejin.cn/post/7638443925137129498)：行业实践分享，不能外推为普遍效果。社区经验与正式研究分别标注。
+
+工程卫生专题（避免重复维护来源清单）：[同一调研记录的补充研究](../research/2026-12-07-evidence-driven-vibe-coding.md#5-补充研究工程熵增文档与代码减法2026-12-07) 汇总 Spec Kit 保留模型、Thoughtworks、OpenAI、最小修改实证、清理工具及社区反例；只作方法参考，不改变安装版本。
