@@ -210,7 +210,7 @@
 | W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | DONE_WRITER（同一契约渲染） |
 | W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | FIX_ROUND_2_DONE（两轮审查均 REJECT；残余 B1 已修复；verify 244；第三轮复审待回收） |
 | W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PARTIAL_BLOCKED（Spec Kit FILES_VERIFIED；原生调用被宿主策略拒绝；WSL 无 Linux Node；跨会话恢复 PASS_WITH_CAVEATS） |
-| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | FIX_ROUND_DONE（14/14；跨进程锁已加固；试点复审待回收） |
+| W10 | 真实新项目端到端试点 | R01–R08 | AC11 | PASS_WITH_CAVEATS（14/14；跨进程锁经独立复审；AC05 浏览器点击 NOT_RUN） |
 | W11 | 文档收口、最终对账与交付 | 全部 | AC01–AC12 | PENDING |
 
 新缺陷处置：与既有任务相关的关联原 ID；真正新增的必要问题追加稳定 ID；与本轮无关的优化登记现有 Backlog；涉及范围/验收变化的提变更申请等待 Owner。
@@ -254,7 +254,7 @@
 - **W07 人读视图**：`renderAgentContractText` 从同一契约对象渲染；Web 未修改、未导入任何目标证据。
 - **W08 测试与审查**：`npm run verify` 本地 244 passed / 0 failed；`npm run build` 通过。首轮独立审查 REJECT，修复后第二轮复审仍发现 B1 残余绕过（未知 dirty 被当作干净、`status.showUntrackedFiles=no`、证据在目标内的自锁问题），已再次修复；第三轮复审待回收。复审通过前 W08 不记为完成。
 - **W09 真实宿主**：Windows 11 上 Node v24.16.0、Claude Code 2.1.296、uvx 0.13.6 可用；在隔离试点中以 pinned 官方安装器真实安装 Spec Kit 1.4.5（`FILES_VERIFIED`，receipt `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot\.x-superplay\upstream-receipts\2026-12-07T08-33-41-695Z.json`），安装器明确 `AGENT_LOADED: NOT_RUN`、原生工作流未由安装器调用。随后尝试以 `claude -p "/speckit-specify ..."` 在真实 Claude Code 宿主中原生调用，被宿主 auto-mode 权限分类器拒绝；按规则不绕过，`NATIVE_INVOKED` 与 `WORKFLOW_VERIFIED` 保持 `NOT_RUN/BLOCKED`。WSL 仅能访问 `/mnt/c` 的 Windows Node，没有 Linux 原生 Node ≥20，WSL 宿主保持 `NOT_RUN`（与此前 README 记录一致）。
-- **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。最终候选 `76a2761`，`node --test` 14/14 通过；证据 `evidence/test-output.txt` 随代码提交，环境证据报告在仓库外（sourceCommit `76a2761`、`stale=false`、工作树干净），避免“提交证据即移动 HEAD”的自我过期。首轮试点独立审查 REJECT（跨进程并发声明不成立、桌面截图早于文案修复、金额取整）；已改为跨进程独占锁 + 唯一临时文件 + expected-status CAS，新增真实双进程竞争测试（10 单连续 10 轮各只有一个赢家，输家 409），修正取整与截图并重跑证据。复审待回收。
+- **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。最终候选 `da92691`，`node --test` 14/14 通过；证据 `evidence/test-output.txt` 随代码提交，环境证据报告在仓库外（sourceCommit `da92691`、`stale=false`、工作树干净），避免“提交证据即移动 HEAD”的自我过期。首轮试点独立审查 REJECT（跨进程并发声明不成立、桌面截图早于文案修复、金额取整）；已改为跨进程独占锁 + 唯一临时文件 + expected-status CAS，新增真实双进程竞争测试，修正取整与截图并重跑证据。复审结论 `PASS_WITH_CAVEATS`：AC01–AC04 通过（60 单双进程竞争 3 轮均无双重成功、输家 409；HTTP 双进程 40/40 一 200 一 409），AC05 浏览器内点击如实 `NOT_RUN`；非阻塞 caveat 为持有锁的进程崩溃后需人工清理锁文件。
 
 工程记录只保留上述索引与结论；原始测试输出、安装回执与试点证据留在试点目录与 PR checks，不复制进本记录。
 
@@ -266,7 +266,7 @@
   2. 页面交互未被自动化证明 → 总账明确 `AC05 浏览器交互 NOT_RUN`，HTTP 只证明页面可服务；不把 200 当浏览器主路径通过。
   3. 总账引用了不存在的 `evidence/http-smoke.txt` → 改为实际证据文件。
   4. 证据身份与提交 SHA 的循环问题 → 证据在代码候选 HEAD 上重新运行并写入 `sourceCommit`；最终证据报告移到仓库外的环境证据目录，工作树保持干净，避免“提交证据即移动 HEAD”使自身过期；契约与总账均标注该边界。
-- 试点当前：HEAD `76a2761be2cb0ea9e61d9055269bf65c26fe7cf7`，`node --test` 14/14；环境证据报告 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot-evidence\evidence-report.json` 的 `sourceCommit` 与 HEAD 一致、`stale=false`、工作树干净；试点复审待回收。
+- 试点当前：HEAD `da9269175830a5a2b9ba5b8b59fb8a604e7bae5e`，`node --test` 14/14；环境证据报告 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot-evidence\evidence-report.json` 的 `sourceCommit` 与 HEAD 一致、`stale=false`、工作树干净；试点复审 `PASS_WITH_CAVEATS`。
 - 边界：以上是隔离试点的工程证据，不代表客户生产验收、UAT 或独立安全审计。
 
 ### 9.9 首轮独立审查与修复轮（AC08，2026-12-07）
@@ -305,5 +305,5 @@
 - **试点第一轮结论**：`REJECT`（跨进程并发声明不成立：两个 OS 进程可同时成功，失败方得到 500；桌面截图早于文案修复；`0.001` 取整为 0）。
 - **试点修复**：文件仓库改为跨进程独占锁 + 唯一临时文件 + 原子替换重试；`update` 在锁内重读文件并校验 expected status；新增两个独立 OS 进程竞争 10 单的测试（连续 10 轮通过，每单一个赢家、输家 `ALREADY_DECIDED`）；金额先取整再校验；重新生成桌面与 390px 截图；证据报告移到仓库外并以最终 HEAD 绑定。
 - **验证**：Workbench 契约测试 40 项（27 纯 + 13 CLI）全部通过；`npm run verify` 244 passed / 0 failed；`npm run build` 通过。试点 `node --test` 14/14，工作树干净；用 `xander plan` 导入外部证据得到 `stale=false`，当前阶段 `review`、决策 `NEEDS_EVIDENCE(REVIEW_EVIDENCE_MISSING)`。
-- **复审状态**：Workbench 第三轮与试点第二轮均 `PENDING`。任一项未通过前，W08/W10 不记为完成，也不合并 PR。
+- **复审状态**：Workbench 第三轮 `PENDING`；试点第二轮已回收 `PASS_WITH_CAVEATS`（最终候选 `da92691`，AC05 浏览器点击 NOT_RUN，stale-lock 非阻塞 caveat）。W08 在 Workbench 复审通过前不记为完成；W10 记为 `PASS_WITH_CAVEATS`。
 - **仍为 NOT_RUN/BLOCKED**：真实宿主原生工作流调用、WSL Linux 宿主、试点浏览器内点击主路径。
