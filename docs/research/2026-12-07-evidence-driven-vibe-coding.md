@@ -69,3 +69,33 @@
 ### 落盘回读记录
 
 2026-12-07：通过 GitHub 对候选 `0baaff38ad2918358f7219172139a140301e5382` 回读全部 10 个变更文档，逐项核查 D01–D18 对应章节、关键约束、来源、入口及 18 行治理矩阵；compare 显示仅 Markdown 变更。D01–D18 是作者落盘覆盖检查，不是独立验收；D19/D20 继续未勾选。最终候选的 CI 以 PR 实际 check 为准，未在本会话本地运行 npm run verify。
+
+## 5. 补充研究：工程熵增、文档与代码减法（2026-12-07）
+
+前轮解决任务执行与验收，本轮补足工件生命周期；不引入新框架、平行总账、独立清理 Skill 或全仓清理授权。完整操作规范增量放入主方法（文档/指令）、Brownfield（代码/资产）、Pilot（关闭任务检查）。
+
+| 来源（阅读参考，不变更安装 pin） | 采纳 | 限制 |
+|---|---|---|
+| [Spec Kit 交付后规格持久化](https://github.com/github/spec-kit/blob/main/docs/how-to/persisting-specs.md) / [概念](https://github.com/github/spec-kit/blob/main/docs/concepts/spec-persistence.md) | 选择持久规格或交付期工件；明确演进/保留约定 | 交付期 Spec 可归档/移除，但行为、AC、决策与证据须保留；不假定本地固定版支持新命令 |
+| [OpenSpec concepts](https://github.com/Fission-AI/OpenSpec/blob/main/docs/concepts.md) | 当前规范与活动变更分离，验收后同步再归档 | 借鉴机制，非引入第三主流程 |
+| [GitLab documentation workflow](https://docs.gitlab.com/development/documentation/workflow/) · [Diátaxis](https://diataxis.fr/start-here/) · [Michael Nygard ADR](https://www.cognitect.com/blog/2011/11/15/documenting-architecture-decisions) | 文档与代码同变更审查；面向用户分类；ADR 被替代时保留理由与链接 | 不为每个小任务建立 ADR；Git 可恢复仅限已跟踪且可访问的历史 |
+| [Thoughtworks AI-driven documentation sprawl](https://www.thoughtworks.com/radar/techniques/ai-driven-documentation-sprawl) · [Agent instruction bloat](https://www.thoughtworks.com/radar/techniques/agent-instruction-bloat) | 主动剪枝、合并和精简 Agent 指令 | 行业观察，非统一阈值 |
+| [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/)（entropy and garbage collection） · [Maintaining software with GPT-6](https://developers.openai.com/blog/maintaining-software-with-the-gpt-6-family) | 规则机械化、持续清理、静态与运行期证据 | 案例不证明本项目已具备运行时强制 |
+| [Don't Over-Engineer It, arXiv:2612.04613](https://arxiv.org/abs/2612.04613)（2026-12-02 预印本） | SWE-bench Verified 6,790 agent-task pairs；最小修改约束实验涉及14模型，平均 OES 减40%，排除测试减14%，总体解决率变化不显著、个别模型退化 | 不把参考补丁行数当正确性证明；不照搬禁止测试/错误处理规则；无法推断 GPT 必然最严重或训练原因 |
+| [Google code review](https://google.github.io/eng-practices/review/reviewer/looking-for.html) · [Small CLs](https://google.github.io/eng-practices/review/developer/small-cls.html) · [YAGNI](https://martinfowler.com/bliki/Yagni.html) | 聚焦 diff，拒绝推测性抽象与无关改动 | 复杂度与行数只是信号，必要安全与可靠性保留 |
+| [GitHub Copilot Cleanup Specialist](https://docs.github.com/en/copilot/tutorials/customization-library/custom-agents/cleanup-specialist) · [Claude /simplify](https://code.claude.com/docs/zh-CN/commands) · [ECC refactor-clean](https://github.com/affaan-m/ECC/blob/main/commands/refactor-clean.md) | 复用、死代码、重复、质量及文档清理，前后验证 | 候选参考，不安装或自动执行；宿主命令能力需实测 |
+| [Knip](https://github.com/webpro-nl/knip) · [jscpd](https://github.com/kucherenko/jscpd) · [GitHub artifact retention](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/remove-workflow-artifacts) | 未使用依赖/出口/文件、重复检测、按保留期清理产物 | 扫描是假阳性候选，动态入口需核验；CI 产物默认90天非永久证据 |
+
+社区经验（非实验证据）：[Reddit Markdown 蔓延](https://www.reddit.com/r/ClaudeCode/comments/1t8fwqw/all_the_markdown_files_what_do_you_do_with_them/)、[交接指令过长](https://www.reddit.com/r/ClaudeCode/comments/1y0yaxq/my_claudemd_and_handover_notes_got_huge_how_do/)、[GPT 过度防御](https://www.reddit.com/r/codex/comments/1ttch4c/is_it_just_me_or_gpt_model_tend_to_write_a_lot_of/)、[规则改为基础设施](https://www.reddit.com/r/ClaudeAI/comments/1rz2oo3/what_happens_when_you_stop_adding_rules_to/)、[掘金 Rule 实践](https://juejin.cn/post/7616193982246862867)。社区主张从删除历史到向量化归档都有，不统一采用；优先简单 Git/索引/隔离归档，不新增知识库服务。X/B站/小红书直接经验未获得足够可复核材料；不冒充覆盖全部平台。
+
+### 补充 To-Do（沿用本记录，不另起版本）
+
+- [ ] H01 文档分类、权威来源、保留/归档/删除规则及证据保存 — 主方法。
+- [ ] H02 SDD 完成后规格持久化、变更同步、ADR/审计/任务关闭 — 主方法、Pilot。
+- [ ] H03 指令、规则、技能与上下文剪枝，防止知识污染 — 主方法、AGENTS。
+- [ ] H04 最小充分实现、过度防御识别、合理安全边界 — Brownfield、AGENTS。
+- [ ] H05 现有代码减法、死代码/重复/依赖/配置/兼容路径清理，候选与独立回归 — Brownfield。
+- [ ] H06 额外盲区：测试、配置、迁移、脚本、依赖、Git、证据、数据、成本、规则、可观测、上下文与架构债 — Brownfield。
+- [ ] H07 将卫生检查嵌入现有 Ticket/Review/Release/Operation/Postmortem，风险触发、停止与衡量 — Pilot。
+- [ ] H08 远程回读、覆盖对账及精确候选 CI/独立审查（CI 和独立审核单独记录）。
+- [ ] H09 真实项目卫生治理实测（NOT_RUN，不属本次文档 PR 的完成条件）。
