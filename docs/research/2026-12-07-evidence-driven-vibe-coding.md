@@ -220,9 +220,9 @@
 > 编号约定（2026-12-08 起，纠正混淆）：本轮整改项为 P01–P10（全局）；试点内部验收为 **PAC01–PAC05**（对应试点 `GOVERNANCE_LEDGER.md` 原来的 AC01–AC05），试点任务为 **PT01–PT04**；全局验收仍为 **AC01–AC12**。下文不再用裸 “AC05” 指代试点。
 
 - **工作分支**：`feat/agent-consumable-workbench`，base `b2dd61f405712d764e83003a22f50470f952e3f9`（PR #58 head），stacked PR #59（base `docs/evidence-driven-delivery-20261207`），未经 Owner 批准不合并。
-- **候选 SHA**：本轮整改代码候选 `4f7d2be1b6c42c2d8703c0a81722f9b3fbecf37d`，PR #59 真实 CI `verify` SUCCESS（run 47876150459）。其前一轮 `cde927fb629cd0f8225675ceb775020663c4ccf9`（run 47869526722）被独立复审 `REJECT`（ai-hero 可执行计数、双 footprint 显式选择），已在 `4f7d2be` 修复并重审。历史候选 `767b0f0f600e948b35b802305aa96713cc7f4cc8` 及其 CI 不继承到本轮；最终文档 HEAD 以本分支最新提交与 PR #59 check 为准。
-- **证据索引**：本记录 + §9.13 + PR #59 checks + 隔离试点目录中的测试/回执文件 + 仓库外环境证据目录（`2026-12-07-workbench-pilot-evidence`）+ 浏览器复验截图（`2026-12-07-p01-p10-repro/p07-shots`）；原始日志不进本记录。
-- **当前阻塞**：**存在真实外部阻塞，不是“无”**（2026-12-08 纠正）。全局 **AC05** 真实原生调用仍未完成：嵌套 `/speckit-specify` 在 180s 内未产出且无原生工件（宿主/模型路由下未完成），WSL 服务当前不可用（`0x8007274c`）且无 Linux Node；W09 保持 `PARTIAL_BLOCKED`，AC05 保持 `NOT_RUN/BLOCKED`。试点 **PAC05** 浏览器主路径已复验 `PASS`（§9.13）。
+- **候选 SHA**：2026-12-08 第二轮代码 `ce4ebfc`（任务源/总账/文案/Spec Kit 映射）+ 复审修复 `7756b25`（sequence 校验与计数渲染）；两轮 `npm run verify` 均为 265/265，`build` 通过。文档收口提交后，最终 SHA 与 CI 以 PR #59 最新 commit 的 check 为准。历史候选 `4f7d2be`（run 47876150459）、`cde927f`（首轮复审 REJECT 后修复）与更早候选不继承到本轮。
+- **证据索引**：本记录 + §9.13 + PR #59 checks + 隔离试点目录中的测试/回执文件 + 仓库外环境证据目录（`2026-12-07-workbench-pilot-evidence`）+ 第二轮 Spec Kit 脚本输出与分析（`2026-12-08-ac05-native/commands`）+ 浏览器复验截图（`2026-12-07-p01-p10-repro/p07-shots`）；原始日志不进本记录。
+- **当前阻塞**：**AC05 仍未完成**（2026-12-08 第二轮如实保留）。在原试点执行了 Spec Kit 1.4.5 原生脚本并产出 `specs/001-order-approval/*` 工件，但能力层级为 `DOC_FOLLOWED`，无宿主 `/speckit-*` 会话回执；WSL 仍不可用（`0x8007274c`）、无 Linux Node。W09 保持 `PARTIAL_BLOCKED`，AC05 保持 `NOT_RUN/BLOCKED`；试点 PAC05 浏览器主路径已复验 `PASS`（§9.13）。Owner 最小操作见 §9.13.7。
 - **未解决风险**：全局 AC05 宿主原生调用未完成；WSL 不可用；试点持锁进程崩溃需人工清理锁文件（非阻塞 caveat）；`assume-unchanged`/`skip-worktree` 与 Git 忽略规则可隐藏改动，契约是指导而非强制。
 - **下一项获授权任务**：无新的实现任务；剩余为 AC05 外部阻塞（需可用宿主）与 Owner 对 PR #59 的合并决定（代理不合并、不发布、不部署）。
 - **当前待办**：
@@ -230,7 +230,9 @@
   - [x] 试点 PAC05 浏览器主路径真实复验（§9.13）。
   - [x] 无先前上下文会话的恢复复验（§9.13 P08）。
   - [x] P09 独立复审候选 `4f7d2be`（首轮 `cde927f` REJECT 后修复；结论见 §9.13）。
-  - [ ] AC05 真实原生调用：宿主/WSL 可用后补做；当前如实保留 `BLOCKED`。
+  - [x] 第二轮 P03 组合 / P01-P02 任务源一致性 / AI Hero 文案 / Spec Kit 映射与校验（§9.13.7）。
+  - [x] 第二轮独立审查 `ce4ebfc`（`PASS_WITH_CAVEATS`；AC05 未证明为 HIGH 已确认）。
+  - [ ] AC05 真实原生调用：需 Owner 在交互式宿主执行 `/speckit-*` 并保存会话回执；当前如实保留 `BLOCKED`（§9.13.7）。
   - [ ] 最终回执与 Owner 合并决定。
   - [x] 回收 Workbench 第五轮独立复审结论：`PASS`。
   - [x] 完成 R01–R08 / AC01–AC12 / W00–W11 最终对账（§9.10）。
@@ -438,7 +440,7 @@
 | B T01 可执行、T02/T03 阻塞 | PASS | `CAN_EXECUTE`+`DOWNSTREAM_BLOCKED`；全阻塞 → `BLOCKED_DEPENDENCY`；真实 `.scratch` 语义集成测试 |
 | C pending 原生任务阻止整体 COMPLETE | PASS | `NATIVE_TASKS_PENDING`；ledger → `LEDGER_UNVERIFIED` |
 | D 下一阶段可实际开始 | PASS | `STAGE_NOT_STARTED` + `CAN_EXECUTE`，`stageGate.complete=false` |
-| E 契约提供并定位原生入口 | PASS | `stage.nativeEntry`（`/speckit-analyze` 等，`invocation=NOT_RUN`） |
+| E 契约提供并定位原生入口 | PASS | `stage.nativeEntry`（spec-kit 按 v1.4.5 映射：specification→`/speckit-specify`、architecture→`/speckit-plan`、planning→`/speckit-tasks`、implementation→`/speckit-implement`、verification→`/speckit-converge`；`analyze` 在 sequence 中先于 `implement`；`invocation=NOT_RUN`） |
 | F 新会话恢复 | PASS | 无上下文会话仅凭短指令恢复 pilot 的目标/工作流/任务/证据/授权/下一步 |
 
 #### 9.13.4 P01–P10 状态
@@ -447,10 +449,10 @@
 |---|---|---|
 | P01 | PASS | 恢复 + 冲突 + 显式选择；A 场景 |
 | P02 | PASS | `executablePending`；全阻塞/混合真实语义测试 |
-| P03 | PASS | `NATIVE_TASKS_PENDING` / `LEDGER_UNVERIFIED` |
+| P03 | PASS | `NATIVE_TASKS_PENDING` / `LEDGER_UNVERIFIED`；2026-12-08 补齐“总账 + 原生全完成”组合场景（见 §9.13.7） |
 | P04 | PASS | `STAGE_NOT_STARTED`；完成 Gate 不降 |
 | P05 | PASS | `stage.nativeEntry` + 校验 `invocation=NOT_RUN` |
-| P06 | **BLOCKED** | 全局 AC05：嵌套 `/speckit-specify` 180s 未产出、pilot 无原生工件；WSL 服务不可用（`0x8007274c`）、无 Linux Node；未绕过权限分类器 |
+| P06 | **BLOCKED** | 全局 AC05：两次独立宿主尝试均未成功——一次被宿主权限分类器拒绝，一次嵌套 `/speckit-specify` 超时（EXIT=124）未产出工件；WSL 不可用（`0x8007274c`）、无 Linux Node。2026-12-08 在原试点执行 Spec Kit 原生脚本并产出 `specs/001-order-approval/*` 工件（`DOC_FOLLOWED`），但无宿主 `/speckit-*` 会话回执；AC05 保持 `NOT_RUN/BLOCKED`（见 §9.13.7） |
 | P07 | PASS | 试点 PAC05：系统 Edge 无头 CDP 真实登录 → 登记 → 自助审批 403 → 审批人批准 `APPROVED`；桌面 1280×900 与 390px 均无横向溢出 |
 | P08 | PASS | 无先前上下文会话用短指令恢复 pilot 状态 |
 | P09 | **PASS** | 首轮 `cde927f` REJECT（F1/F2）；`4f7d2be` 修复后独立复审 PASS（含回归与 verify/build） |
@@ -459,9 +461,9 @@
 #### 9.13.5 R / AC / W 差量
 
 - **R02**：恢复既有批准工作流、禁止静默切换；显式覆盖记 `conflictWithExisting`（PASS）。
-- **R03/R04**：当前阶段结构化原生入口、必要输入、预期工件、宿主适用性与调用状态；命令表为导航映射，不新增第二 Skill 注册体系（PASS）。
+- **R03/R04**：当前阶段结构化原生入口、必要输入、预期工件、宿主适用性与调用状态；命令表为导航映射，不新增第二 Skill 注册体系（本轮 nativeEntry 增强 PASS；R03 PASS；**R04 总体仍 `PARTIAL`**，因真实原生调用被 AC05 阻塞，见 §9.10）。
 - **R05**：依赖推进、未开始阶段、最终关闭与总账边界（PASS）。
-- **R06**：试点原生记录原地更新并重绑证据（PASS）；全局 AC05 仍 BLOCKED。
+- **R06**：试点原生记录原地更新并重绑证据（**`PASS_WITH_CAVEATS`**，与 §9.10 一致）；全局 AC05 仍 BLOCKED。
 - **R07**：人读文本新增原生入口行，与机器契约同源（PASS）。
 - **AC03/AC04/AC06/AC10/AC11** 增强并有本轮证据；**AC05** 仍 `NOT_RUN/BLOCKED`；**AC08** 本轮独立复审 PASS。
 - **W08** 复审 PASS；**W09** `PARTIAL_BLOCKED`（AC05）；**W10** `PASS_WITH_CAVEATS`（PAC05 复验 PASS）。
@@ -470,7 +472,57 @@
 
 - `npm run verify`：259 passed / 0 failed；`npm run build` 通过；`check` / `scan` / `security` 通过。
 - 代码候选 `4f7d2be1b6c42c2d8703c0a81722f9b3fbecf37d`；PR #59 `verify` SUCCESS（run 47876150459）。
-- 独立复审：`cde927f` REJECT（F1 AI Hero 可执行计数、F2 双 footprint 显式选择）→ `4f7d2be` 修复 → 独立 Reviewer 复现两处触发并确认修复，`PASS`。非阻塞 caveat：AI Hero 全阻塞时 `nativeTask.next` 仍输出“all tickets complete”（基线既有，未改，建议后续修复）；`executablePending` 假设 blocked ⊆ pending（真实 producer 成立）；双 footprint + 显式 `--workflow` 时 `existingWorkflow=null`。
-- 试点：HEAD `d54f397`（仅治理总账与证据文件更新，代码等同 `da92691`），`node --test` 14/14，外部证据报告 `stale=false`、工作树干净；浏览器复验截图在 `2026-12-07-p01-p10-repro/p07-shots`。
+- 独立复审：`cde927f` REJECT（F1 AI Hero 可执行计数、F2 双 footprint 显式选择）→ `4f7d2be` 修复 → 独立 Reviewer 复现两处触发并确认修复，`PASS`。非阻塞 caveat：AI Hero 全阻塞时 `nativeTask.next` 仍输出“all tickets complete”（**已在本轮 §9.13.7 修复**）；`executablePending` 假设 blocked ⊆ pending（真实 producer 成立）；双 footprint + 显式 `--workflow` 时 `existingWorkflow=null`。
+- 试点（首轮快照，第二轮见 §9.13.7）：HEAD `d54f397`（仅治理总账与证据文件更新，代码等同 `da92691`），`node --test` 14/14，外部证据报告 `stale=false`、工作树干净；浏览器复验截图在 `2026-12-07-p01-p10-repro/p07-shots`。
 - 剩余阻塞：全局 **AC05** 真实原生调用（宿主/WSL 环境）、WSL 宿主；试点 stale-lock 非阻塞 caveat；`assume-unchanged`/`skip-worktree` 边界。不以 CI 或安装文件替代真实回执。
 - 停止：达到原验收条件后结束本轮；不合并、不发布、不部署，等待 Owner 对 PR #59 的具体批准。
+
+### 9.13.7 第二轮整改：任务源一致性、总账组合与 Spec Kit 映射（2026-12-08）
+
+基线：`1135031`，工作树干净；PR #59 OPEN，base 仍为 `docs/evidence-driven-delivery-20261207`。本轮只改 `src/agent-contract.mjs`、`tools/agent-cli.mjs`、`tools/native-progress.mjs`、相关测试与本节；无新运行时、依赖、任务库、第二生命周期或浏览器包变化。
+
+#### 复现（真实 CLI，修复前）
+
+| 项 | 输入 | 修复前实际 | 结论 |
+|---|---|---|---|
+| P03 组合 | 治理总账存在 + spec-kit 任务全部完成 + bug 路线证据齐全 + 独立 reviewer | `STOP COMPLETE`（`ALL_ROUTE_STAGES_VERIFIED`），忽略总账 | 问题成立 |
+| P01/P02 任务源 | 双 footprint，显式 `--workflow spec-kit`；spec-kit 1 pending、AI Hero 1 可执行 + 1 阻塞 | `mechanism=ai-hero`，`totals={pending:3,blocked:1}`，`next` 指向 AI Hero，产生 `DOWNSTREAM_BLOCKED` | 问题成立 |
+| AI Hero 文案 | 仅 1 个 blocked issue | 决策 `BLOCKED_DEPENDENCY`，但 `nativeTask.next.title="all tickets complete…"` | 问题成立 |
+
+#### 整改
+
+- **P03 组合**：`normNative` 独立记录 `ledgerPresent`（不再因存在原生工作流而丢弃总账）；最终关闭顺序改为“先继续未关闭原生任务（`NATIVE_TASKS_PENDING`），否则**存在总账时**即 `OWNER_DECISION(LEDGER_UNVERIFIED)`”，存在总账时不得自动 `COMPLETE`。路线不含 review 阶段且无总账时仍可 `STOP COMPLETE`（基线边界，见 §9.13.7 末）。
+- **P01/P02 任务源**：`tools/agent-cli.mjs` 在选定唯一主工作流后，只保留该工作流的原生任务（显式 `--issues` 导出仍保留），其余历史 footprint 记入 `nativeTask.ignored`，不再进入 `totals`、依赖与 `next`。不新增状态系统。
+- **AI Hero 文案**：全阻塞时 `next.title` 改为“all remaining tickets are blocked by unmet dependencies”；人读文本新增原生任务行，AI Hero 的 pending 显示为“待办 N（其中阻塞 B）”，与 `BLOCKED_DEPENDENCY` 一致。
+- **Spec Kit 顺序**：按已安装 1.4.5 skills 与 `docs/CLI_REFERENCE.md` 核对——`/speckit-analyze` 必须在 `tasks.md` 之后、`/speckit-implement` 之前；`/speckit-converge` 在实现之后。修正 `verification → /speckit-converge`、`review → null`；新增 `stage.nativeEntry.sequence`（specify→plan→tasks→analyze→implement→converge）与校验不变量（analyze 先于 implement；畸形 sequence 返回错误而非抛异常）。
+
+#### 回归
+
+| 场景 | 结果 |
+|---|---|
+| P03 组合（总账 + 原生全完成 + 路线证据齐全） | `OWNER_DECISION` / `LEDGER_UNVERIFIED`；原生 pending 时仍 `NATIVE_TASKS_PENDING` |
+| P01/P02 双 footprint + 显式 spec-kit | `mechanism=spec-kit`、`totals={done:0,pending:1,blocked:0}`、`next.title=T001 spec-kit pending`、`ignored=["ai-hero"]`、无 `DOWNSTREAM_BLOCKED` |
+| 显式 direct 覆盖双 footprint | `mechanism=none`、`ignored=["ai-hero","spec-kit"]` |
+| AI Hero 全阻塞 | `BLOCKED_DEPENDENCY`；JSON 与文本均为“blocked”，文本显示“其中阻塞 1” |
+| 畸形 `sequence` | `validateAgentContract` 返回错误，不抛异常 |
+
+#### AC05 与试点（如实）
+
+- 宿主 Windows Claude Code 2.1.296、Node 24.16.0、PowerShell 7.7.0、已安装 Spec Kit 1.4.5（pin `6ba8bee…`）。
+- 在原试点（保留原任务 P01–P04）按上游顺序执行了 Spec Kit 原生脚本并产出真实工件 `specs/001-order-approval/*`（spec/plan/research/data-model/quickstart/contracts/tasks），analyze 无 CRITICAL/HIGH/MEDIUM 不一致，converge 无未构建项，`node --test` 14/14（试点提交 `f132240`）。
+- **能力层级为 `DOC_FOLLOWED`，不是 `NATIVE_INVOKED`**：未在宿主以 `/speckit-*` 技能调用，未产生会话回执。按项目自身证据模型，脚本 + 人工按 SKILL.md 执行不等于原生调用。因此 **全局 AC05 仍 `NOT_RUN/BLOCKED`**；试点端到端链到 implementation/verification 有真实工件与测试，但独立 review Gate 未对 `f132240` 留证，链未闭合。不得宣称 AC05 通过或完整验收。
+- **Owner 最小操作**：在交互式 Claude Code 窗口打开试点 `f132240`，依次运行 `/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` → `/speckit-converge`，保存会话回执（`claude -p --output-format stream-json --verbose` 或录屏），再按新 HEAD 重新导入证据。完成前 AC05 保持 `BLOCKED`。
+
+#### 独立审查（2026-12-08）
+
+- 新上下文独立 Reviewer 双维度复核候选 `ce4ebfc`（修复后 `7756b25`）：`PASS_WITH_CAVEATS`。确认三处缺陷已修复、测试未被弱化、`verify` 265/265、`build` 通过；Spec Kit 映射与已安装 v1.4.5 一致。
+- 确认阻塞项：**AC05 仍未被证明**（无宿主 `/speckit-*` 回执；工件为事后重建），试点链 review Gate 未闭合。Low/Info：畸形 sequence 抛异常（已修 `7756b25`）、pending/blocked 双计数（已修为“其中阻塞”）、`sequence` 注释措辞（已精确化）、最终 SHA 未推送（推送后由 CI 覆盖）。旧 §9 与 PR 回执未更新（本节与 PR 回执现补齐）。
+- 非阻塞（基线既有）：路线本身不含 review 阶段时，原生任务全部完成仍可 `STOP COMPLETE`；本契约只在路线包含 review 时要求独立评审。属既有边界，本轮未改。
+
+#### 状态差量
+
+- P03：PASS（组合场景补齐）；P01/P02：PASS（任务源一致性）；AI Hero 文案：PASS。
+- 阶段 5（nativeEntry 映射/顺序）：PASS（映射修正并有校验）；真实调用仍属 AC05 → BLOCKED。
+- AC05：**NOT_RUN/BLOCKED**（未变）；W09：`PARTIAL_BLOCKED`（未变）；R04：PARTIAL（未变）。
+- 验证：`npm run verify` 265/265；`npm run build` 通过；最终 SHA 与 CI 以 PR #59 最新提交为准。
+
