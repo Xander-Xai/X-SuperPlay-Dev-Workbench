@@ -208,7 +208,7 @@
 | W05 | 下一步决策、Gate 与阻断处理 | R05/R08 | AC07 | DONE_WRITER（决策 + 负例测试） |
 | W06 | 原生状态、总账更新与恢复协议 | R06 | AC06/AC09 | DONE_WRITER（native-progress 抽取；总账缺失阻断；恢复测试待回收） |
 | W07 | 人类可读进度与机器输出一致性 | R07 | AC10 | DONE_WRITER（同一契约渲染） |
-| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | REVIEW_PASS(7a92ca2) + DELTA_PENDING（严格证据放置规则 PASS；`--issues` 增量已修复缺失文件 fail-open，复审中；verify 249） |
+| W08 | 确定性测试、负例与独立审查 | R08 | AC07/AC08/AC12 | REVIEW_PASS（第五轮严格放置 PASS + `--issues` 增量 PASS；verify 249） |
 | W09 | 真实宿主与跨会话验证 | R01–R08 | AC01/AC05/AC06/AC09 | PARTIAL_BLOCKED（Spec Kit FILES_VERIFIED；原生调用被宿主策略拒绝；WSL 无 Linux Node；跨会话恢复 PASS_WITH_CAVEATS） |
 | W10 | 真实新项目端到端试点 | R01–R08 | AC11 | PASS_WITH_CAVEATS（14/14；跨进程锁经独立复审；AC05 浏览器点击 NOT_RUN） |
 | W11 | 文档收口、最终对账与交付 | 全部 | AC01–AC12 | DONE_WRITER（本记录 §9.10 对账；PR #59 更新；未合并/未发布） |
@@ -218,17 +218,18 @@
 ### 9.5 当前候选、证据索引与恢复点
 
 - **工作分支**：`feat/agent-consumable-workbench`，base `b2dd61f405712d764e83003a22f50470f952e3f9`（PR #58 head），stacked PR #59（base `docs/evidence-driven-delivery-20261207`），未经 Owner 批准不合并。
-- **候选 SHA**：代码候选 `7a92ca260df714e7ccf4cf0d43da33a856f5893d`（第五轮审查 PASS）；最终文档 HEAD 以本分支最新提交与 PR #59 check 为准。旧候选与旧 CI 不继承。
+- **候选 SHA**：代码候选 `767b0f0f600e948b35b802305aa96713cc7f4cc8`（第五轮严格放置 PASS + `--issues` 增量终轮 PASS）；最终文档 HEAD 以本分支最新提交与 PR #59 check 为准。旧候选与旧 CI 不继承。
 - **证据索引**：本记录 + PR #59 checks + 隔离试点目录中的测试/回执文件 + 仓库外环境证据目录；原始日志不进本记录。
-- **当前阻塞**：无（W08 第五轮审查已 PASS；W11 最终对账进行中）。
+- **当前阻塞**：无。W00–W11 已完成或如实标注；仅剩 Owner 决定是否合并 PR #59。
 - **未解决风险**：宿主真实原生工作流调用被宿主策略拒绝（`NOT_RUN/BLOCKED`）；WSL 无 Linux Node；试点 AC05 浏览器内点击仍 `NOT_RUN`；试点持锁进程崩溃需人工清理锁文件；`assume-unchanged`/`skip-worktree` 与 Git 忽略规则可隐藏改动，契约是指导而非强制。
-- **下一项获授权任务**：W11 文档收口、R/AC/W 最终对账与交付回执（不合并 PR、不发布、不部署）。
+- **下一项获授权任务**：无实现任务；等待 Owner 对 PR #59 的合并决定（代理不合并、不发布、不部署）。
 - **当前待办**：
-  - [x] 回收 Workbench 第五轮独立复审结论：`PASS`（残余 Git 标志边界已记录）。
-  - [ ] 完成 R01–R08 / AC01–AC12 / W00–W11 最终对账（W11）。
+  - [x] 回收 Workbench 第五轮独立复审结论：`PASS`。
+  - [x] 完成 R01–R08 / AC01–AC12 / W00–W11 最终对账（§9.10）。
   - [x] 更新 PR #59 描述中的候选、CI、审查与试点状态（未合并）。
-  - [ ] 输出最终回执（候选/SHA/分支/PR、R/AC/W、宿主与试点、改动文件、CI、复审、风险、最短入口、停止状态、记录路径）。
-  - [x] 首轮至第五轮审查缺陷修复与复审。
+  - [x] 关闭漂移审计发现的 R06 远程 Issue Tracker 缺口（`--issues`，增量终轮 PASS）。
+  - [ ] 输出最终回执（本轮回复给出；交接给 Owner 决定合并）。
+  - [x] 首轮至终轮审查缺陷修复与复审。
   - [x] 试点跨进程锁、取整、截图、证据外置与复审（PASS_WITH_CAVEATS）。
 - **最终停止条件**：AC01–AC12 逐项有证据或如实标注 NOT_RUN/BLOCKED；W00–W11 状态与证据一致；本轮候选真实 CI 通过；独立审查结论记录；达到后停止，不开启新的无限研究或全仓治理。
 
@@ -259,7 +260,7 @@
 - **W05 决策**：`decideNext` 覆盖需澄清、待批准、可执行、依赖未满足、需证据（缺失/身份链缺失/目标不可识别/工作区不干净或未知/冲突/旧 SHA/阻断观察）、需独立审查（reviewer 与 implementer 必须同时给出且不同）、需 Owner（发布/运行/预算）、外部阻塞（总账缺失、工作流未安装）、可推进、停止；低风险例外要求显式 `scope=small`；批准必须有引用或非空总账。全部负例真实运行。
 - **W06 恢复**：AI Hero / Spec Kit 读取器抽到 `tools/native-progress.mjs`，`status` 行为不变（原测试通过）；自定义总账只检查存在性并输出指针，缺失即 `EXTERNAL_BLOCKED`，不重建；契约显式声明总账不解析。
 - **W07 人读视图**：`renderAgentContractText` 从同一契约对象渲染；Web 未修改、未导入任何目标证据。
-- **W08 测试与审查**：`npm run verify` 本地 249 passed / 0 failed；`npm run build` 通过。四轮独立审查均 REJECT；第四轮后取消“证据路径豁免”，改为“证据必须在目标外或 Git 忽略路径”，第五轮独立审查 `PASS`。`--issues` 增量首轮审查发现“缺失导出被静默忽略”，已改为 fail closed（缺失/目录/不可读/重复 ID 均退出 2），增量复审进行中。残余非阻塞边界：`assume-unchanged`/`skip-worktree` 可让 `status` 看不到修改，契约是指导而非强制。
+- **W08 测试与审查**：`npm run verify` 本地 249 passed / 0 failed；`npm run build` 通过。四轮独立审查均 REJECT；第四轮后取消“证据路径豁免”，改为“证据必须在目标外或 Git 忽略路径”，第五轮独立审查 `PASS`。`--issues` 增量首轮发现“缺失导出被静默忽略”，已改为 fail closed（缺失/目录/不可读/重复 ID/超限均退出 2），增量终轮复审 `PASS`。残余非阻塞边界：`assume-unchanged`/`skip-worktree` 可让 `status` 看不到修改，契约是指导而非强制。W08 记为 `REVIEW_PASS`。
 - **W09 真实宿主**：Windows 11 上 Node v24.16.0、Claude Code 2.1.296、uvx 0.13.6 可用；在隔离试点中以 pinned 官方安装器真实安装 Spec Kit 1.4.5（`FILES_VERIFIED`，receipt `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot\.x-superplay\upstream-receipts\2026-12-07T08-33-41-695Z.json`），安装器明确 `AGENT_LOADED: NOT_RUN`、原生工作流未由安装器调用。随后尝试以 `claude -p "/speckit-specify ..."` 在真实 Claude Code 宿主中原生调用，被宿主 auto-mode 权限分类器拒绝；按规则不绕过，`NATIVE_INVOKED` 与 `WORKFLOW_VERIFIED` 保持 `NOT_RUN/BLOCKED`。WSL 仅能访问 `/mnt/c` 的 Windows Node，没有 Linux 原生 Node ≥20，WSL 宿主保持 `NOT_RUN`（与此前 README 记录一致）。
 - **W10 试点**：隔离目录 `D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot` 实现订单登记与审批纵切片（领域服务、原子 JSON 持久化、真实 HTTP、403 自批/越权、404/409/413、浏览器页面）。最终候选 `da92691`，`node --test` 14/14 通过；证据 `evidence/test-output.txt` 随代码提交，环境证据报告在仓库外（sourceCommit `da92691`、`stale=false`、工作树干净），避免“提交证据即移动 HEAD”的自我过期。首轮试点独立审查 REJECT（跨进程并发声明不成立、桌面截图早于文案修复、金额取整）；已改为跨进程独占锁 + 唯一临时文件 + expected-status CAS，新增真实双进程竞争测试，修正取整与截图并重跑证据。复审结论 `PASS_WITH_CAVEATS`：AC01–AC04 通过（60 单双进程竞争 3 轮均无双重成功、输家 409；HTTP 双进程 40/40 一 200 一 409），AC05 浏览器内点击如实 `NOT_RUN`；非阻塞 caveat 为持有锁的进程崩溃后需人工清理锁文件。
 
@@ -374,7 +375,7 @@
 | 任务 | 状态 |
 |---|---|
 | W00–W07 | DONE_WRITER |
-| W08 测试与独立审查 | REVIEW_PASS(7a92ca2)；`--issues` 增量复审中 |
+| W08 测试与独立审查 | REVIEW_PASS（第五轮 + `--issues` 增量终轮） |
 | W09 真实宿主 | PARTIAL_BLOCKED（安装完成；原生调用被拒；WSL 无 Linux Node） |
 | W10 试点 | PASS_WITH_CAVEATS（14/14；复审 PASS_WITH_CAVEATS；AC05 点击 NOT_RUN） |
 | W11 文档与交付 | DONE_WRITER（本节与 PR 更新；未合并/未发布/未部署） |
@@ -391,5 +392,12 @@
   3. W04 测试计数陈旧（13 CLI）→ 更正为 28 纯 + 17 CLI。
   4. §9.9.1 试点阶段结论缺少命令上下文 → 已补 `--type saas --task bug --scope small --risk low`，并说明其他路线阶段不同。
   5. §9.8 证据身份措辞不精确 → 更正为 `identities[].sourceCommit`，`stale` 由契约计算。
-  6. R06 要求的远程 Issue Tracker 缺机制 → 新增 `--issues <export.json>` 只读本地导出（数组或 `{issues:[...]}`），不联网、不读凭证；缺失/目录/不可读/重复 ID 均 fail closed（退出 2），最多 500 条 / 2 MiB；`nativeTask.mechanism` 增加 `issue-tracker`；测试与文档同步。
+  6. R06 要求的远程 Issue Tracker 缺机制 → 新增 `--issues <export.json>` 只读本地导出（数组或 `{issues:[...]}`），不联网、不读凭证；缺失/目录/不可读/重复 ID/超限均 fail closed（退出 2），最多 500 条 / 2 MiB；`nativeTask.mechanism` 增加 `issue-tracker`；增量终轮复审 `PASS`。
 - **审计后状态**：R06 缺口关闭；AC05/WSL/浏览器点击仍为 `NOT_RUN/BLOCKED`；AC08 的 PASS 已提交并可对应 CI。
+
+### 9.12 `--issues` 增量独立审查（2026-12-07）
+
+- **首轮**：`REJECT`。阻塞项：指定的导出缺失/不可读/是目录时被静默忽略，`plan` 返回 `CAN_EXECUTE`，拼写错误会丢掉远程追踪器的依赖阻断。
+- **修复**：导出先 `stat` 再读取，缺失/目录/不可读/超过 2 MiB 一律退出 2；重复 ID 报错；id/title 必须是 string/number 并截断 200，`blockedBy` 必须是 string/number 数组并截断 100；文档补充目标相对路径、关闭状态精确匹配、未知阻塞视为未满足、导入证据时导出也应放目标外或忽略路径。
+- **终轮**：`PASS`。缺失/目录/重复 ID/超限/非法字段均 fail closed；有效导出仍正确产生 `BLOCKED_DEPENDENCY`；无网络/写/凭证行为；无第二生命周期；浏览器包与依赖未变。
+- **保留非阻塞**：`state` 未做类型/空白归一（非字符串会被当作未关闭，属保守方向）；阻塞引用 100 字符上限对超长 ID 会截断；顶层 `tracker/name/title` 仅输出、未做类型与长度校验。以上不影响本轮验收，记录为后续可选加固。

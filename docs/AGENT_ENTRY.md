@@ -39,7 +39,7 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 | `--requirement-ref <id>` | 可重复；需求 / AC 引用。`approved` 但没有引用且没有非空治理总账时仍为 `AWAITING_APPROVAL` |
 | `--ledger <path>` | Owner 指定的治理总账（相对目标）；缺失时明确 BLOCKED，不重建 |
 | `--evidence <file>` | 导入 `LOCAL_EVIDENCE_REPORT` JSON（只读、不可信）；路径相对目标，绝对路径可直接使用。证据必须位于目标外或 Git 忽略路径，不能是目标内未提交文件 |
-| `--issues <export.json>` | 远程 Issue Tracker 的只读本地导出（数组或 `{issues:[{id,title,state,blockedBy}]}`）；路径相对目标，必须存在且可读；最多 500 条 / 2 MiB；`closed/done/completed/resolved` 视为关闭，未知阻塞 ID 视为未满足，重复 ID 报错；`plan` 不联网、不读凭证 |
+| `--issues <export.json>` | 远程 Issue Tracker 的只读本地导出（数组或 `{issues:[{id,title,state,blockedBy}]}`）；路径相对目标，必须存在且可读；最多 500 条 / 2 MiB；`blockedBy` 必须是 ID 数组；`state` 精确小写匹配 `closed/done/completed/resolved` 才算关闭，未知阻塞 ID 视为未满足；id/title 截断 200、阻塞引用截断 100；重复 ID 报错；`plan` 不联网、不读凭证 |
 | `--reviewer <id>`、`--implementer <id>` | 独立审查身份；两者必须同时给出且不同，省略任一都不算独立审查 |
 | `--release-authorized`、`--budget-exhausted`、`--no-progress` | 显式人类决定 |
 | `--json` | 机器可读契约；省略时输出同一契约的人读摘要 |
