@@ -120,3 +120,23 @@
 原候选真实 CI：GitHub Actions [run 47762275210](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/actions/runs/47762275210)，verify job head 为 `7f4a6f909611afa146c79cf19d74cf40aeba536d`，catalog/DOM、依赖扫描、安全门禁、测试、Pages build、静态站点 smoke 全 success。收口后新候选需重新验证，旧绿灯不能代替新 SHA；最新实际 CI 以 PR check 为准。未运行本地 npm verify。D19/H08 独立 Reviewer 仍待执行；D20/H09 真实项目 NOT_RUN。仅完成作者复核，不冒充独立验收或产品发布。
 
 来源复核边界：本轮重新取得 Spec Kit 官方保留模型正文、Thoughtworks Agent instruction bloat 正文及文档蔓延检索结果、OpenAI maintenance 官方检索结果、arXiv:2612.04613 摘要/正文。其余链接沿用前两轮来源，不声称逐个重新打开核验；社区分享不是实证。若页面抓取不可用，不将其标为已读全文。
+
+## 7. Owner 原始诉求与实际案例回溯验收（同一记录，2026-12-07）
+
+本次复核依据两轮原始需求、此前补充研究和脱敏存量治理经验，而不是仅验证复选框。基准候选 `16d73f8df492132232499b10f16fcda1b607d9dc` 的 [Actions 47765511568](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/actions/runs/47765511568) 为 success，独立 PR review 尚无记录。以下是实际覆盖与本轮补缺后的对应关系：
+
+| 原始诉求 / 补充问题 | 原有编号 | 权威落点 |
+|---|---|---|
+| 需求被每轮反馈改变、对话丢上下文、初始问题未闭环 | D01/D06–D08 | 主方法的固定契约、RTM、受控变更；Brownfield §15 原地恢复与更新 |
+| 原工程总账只更新进度、不要重复报告或生成新版计划 | D06–D08/H01–H03 | Brownfield §15、Pilot §2/5/6、主方法工件生命周期 |
+| 不再充当聊天与 Coding Agent 的人工中转、单/双/三角色风险选择 | D09–D11/D15 | COLLABORATION、Pilot 实际入口、README |
+| 虚假完成、测试失真、历史证据缺失、版本不匹配 | D09–D10/H05–H06 | 主方法验证、独立审查、Brownfield 原始证据与阶段门禁 |
+| 从哪里开始治理、安全/架构等审查范围、修复及停止 | D12/H04–H07 | Brownfield 18维、风险分级、14类熵增与有界减法 |
+| SDD 不等于可交付，小程序/SaaS/网站从需求到上线 | D02/D13–D16 | METHOD、Pilot、原生路线包、五级交付证据 |
+| 文档、Spec、审计、Review、规则/Skills/上下文膨胀 | H01–H03/H07 | 主方法 KEEP/MERGE/ARCHIVE/DELETE、Spec 演进、Pilot 收口 |
+| 过度防御、冗余代码、依赖/脚本/配置与兼容层 | H04–H06 | Brownfield 最小充分实现、信任边界、动态消费者核验、前后回归 |
+| 其他盲区、研究来源、现有仓库职责和复用 | D03–D05/D17–D18/H06 | 本研究记录、UPSTREAM-SOURCES、AGENTS、README/CLI |
+
+严格复核发现三个执行衔接问题，而非新的研究范围：① 旧 Pilot 启动示例默认生成新 Spec/Ticket，与已有治理总账复用冲突，已在原 §2/5/6 修正；② `xander status` 只支持既有原生格式，不解析自定义 Markdown，已在 README、CLI_REFERENCE、Brownfield §15 明示直接读取指定文件，不能因未识别而重建；③ 阶段证据就绪与跨阶段问题最终关闭仍缺少明确区分，已在 Brownfield §15 细化同一文件状态差量、证据、阻塞/恢复条件、审核角色、后续授权、原始 ID 对账及私有总账保护。未触及的原问题继续保留。示例不引入新状态机、不披露真实项目路径或私有记录。
+
+本次是作者按原始需求进行的内容与入口一致性复核，不是独立 reviewer。D01–D18/H01–H07 的文档覆盖维持完成；D19/H08 保留未勾选，须最终候选 CI 与独立审核；D20/H09 保留 NOT_RUN。无新文件、无业务仓改动、无运行时/测试/安装变更。精确最终候选 CI 及审查结论记录在 PR #58，避免为了记录本提交自身的 SHA/CI 而反复提交文档。停止条件：本轮覆盖与衔接缺口关闭后不再重复研究，按原 PR 审查/合并门禁推进真实试点。
