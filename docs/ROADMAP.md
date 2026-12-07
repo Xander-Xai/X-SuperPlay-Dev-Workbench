@@ -1,5 +1,7 @@
 # Roadmap · Evidence over Features
 
+> 当前基线（2026-12-07 核查）：稳定 Release v0.7.1，tag 指向 `3b1783673e79f5319c26a312cc0f25e5950fe915`；原生工作流及真实产品试点仍以 [AGENT_SKILL_LOAD](AGENT_SKILL_LOAD.md) 和 [Issue #3](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/issues/3) 的证据为准。以下为按版本保存的历史里程碑；历史命令/退役组件/待办不作为现行入口或重新开工的授权。现行入口见 README、CLI_REFERENCE 与 METHOD。
+
 ## 2026-12-02 v0.7.1 License Publication & CLI Packaging
 
 目标：让 MIT LICENSE 随 Pages 静态产物发布，并把 v0.7.1 作为首个携带许可证的稳定补丁版本。
@@ -8,7 +10,7 @@
 - [x] `tools/serve.mjs`：本地开发服务器精确允许 `/LICENSE`，以 `text/plain; charset=utf-8` 返回；`tools/`、`bin/`、`test/`、`package.json` 与点文件仍拒绝。
 - [x] `index.html` 页脚增加 MIT License 链接；`test/build.test.mjs` 增加许可发布、字节一致性与 Content-Type 断言。
 - [x] 版本同步：`package.json`、`src/catalog.mjs`、`ENGINEERING_PROFILE.yaml`、README、`docs/CLI_REFERENCE.md` 统一为 `0.7.1`。
-- [ ] `v0.7.1` Tag / Release：等待所有者对新 Head 的合并批准与独立发布授权后创建。
+- [x] `v0.7.1` Tag / Release：已于 2026-12-02 发布，[Release](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/releases/tag/v0.7.1)，tag `3b1783673e79f5319c26a312cc0f25e5950fe915`（2026-12-07 API 复核）。
 
 ## 2026-12-02 v0.7.0 Xander CLI Brand Unification & Legacy `xeng` Retirement
 
@@ -42,7 +44,7 @@
 - [ ] P2（仅登记，不实现）：全语言自动重构执行、企业级集中扫描平台、大规模迁移执行集群。
 - [ ] 参考案例 `Customer-Service-AI-Agent` 的审计分支尚未并入其 `main`；本仓未重跑其评测（`NOT_RUN`），仅复用已记录的静态事实。
 
-## 2026-12-01 Catalog migration (current)
+## 2026-12-01 Catalog migration（历史里程碑）
 
 - 删除 `tools/skill-kit.mjs`、`src/install-contract.mjs`、`src/starter.mjs`、`src/workspace.mjs`、`skills/`，以及 `assemble`/`agent-check` CLI 与对应测试。
 - `SKILLS` 从“内置候选 Skill”改为只读能力映射；移除 14 个 Skill 的固定数量断言。
@@ -106,7 +108,7 @@
 - [x] 使 Workbench 站点首页及 CLI 可发现完整开发范式与上述两类新增资料。
 - [x] `xeng method [overview|sources|pilot] [--json]` 只读 CLI 入口与回归测试。
 - [ ] 在真实产品仓实测 Harness 反馈链/一张 Ticket 的有界 Loop，保存可复核证据。
-- [ ] 将迭代预算转为可执行的单任务锁/超时/成本 Gate，按 Owner 授权设计独立 Loop Runner。
+- [ ] 历史候选：将迭代预算转为可执行的单任务锁/超时/成本 Gate。当前不建设独立 Loop Runner；仅在真实试点有重复阻断并另获 Owner 批准时评估最小控制。
 - [ ] Agent 实际调用第三方 Skill 的兼容性、许可证和供应链试验；未经批准不安装。
 - [ ] Code Expert Skill 自动生成器与跨项目行为评测工具（此次仅落盘生成 SOP、模板和评测契约）。
 - [ ] 真实全栈 Demo、用户验收、跨项目模式晋级；不得使用 Workbench 的 CI 代替。
