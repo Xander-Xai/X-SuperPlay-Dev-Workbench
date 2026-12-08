@@ -578,3 +578,25 @@
 - **后续验证**：上述项在真实项目开发过程中验证；仅当实际使用发现阻碍核心交付的可复现问题时，做最小必要修复。
 - **冻结**：Workbench 功能开发停止；不开启新的全景审计或整改循环；不自动发布新版本、不部署生产。
 
+### 9.16 交付后仓库卫生与工程资产收口（G01–G12，2026-12-08）
+
+基线 `main` = `94cbff502aea673a67a62a2fda1a37cd040e4f8a`（§9.15 合并后，功能冻结）。本小节只做交付后卫生与治理，不重开 R01–R08 / W00–W11 / P01–P10，不新增功能。状态以本轮实测为准，`DONE` 需有命令/链接证据；文档完成、盘点完成都不等于清理完成。
+
+| 项 | 状态 | 实测证据 / 变更 | 剩余或阻塞 |
+|---|---|---|---|
+| G01 PR 治理 | `AWAITING_APPROVAL` | 开放 PR 仅 #57（Dependabot setup-node 7.1.0→7.2.0，head `9c39c85`，`verify` SUCCESS run 47562068492，`MERGEABLE`/`CLEAN`；diff 仅 `ci.yml`+`pages.yml`，SHA `8fccf15`(# v7.2.0)，上游 v7.2.0 为真实 release 2026-12-02 非预发布；main 自 v0.7.1 未改这两份 workflow，无冲突）。结论 **MERGE_RECOMMENDED**；合并需 Owner 对该 PR 明确批准，一次一个。#58/#59 已按 §9.15 合并收口，未重开。 | 待 Owner 批准 #57 合并 |
+| G02 Issue 对账 | `DONE`（保持 OPEN） | 唯一开放 Issue #3。原始验收项（微信小程序真机、权限/弱网负例、SaaS 多租户隔离、迁移/备份/回滚、UAT、两项目复盘、精确 SHA/命令/证据）**均未以真实客户或生产证据满足**：现有仅为订单审批本地试点（`LOCAL_TESTED` 14/14，未部署/UAT）与私有 SaaS 只读核查。历史 `xeng` 为 v0.7.0 前入口，等价 `xander`。 | #3 保持 OPEN，剩余项见 Issue；不关闭、不新增重复 Issue |
+| G03 远程分支 | `AWAITING_APPROVAL` | 远程 head 仅 `main`(`94cbff5`) 与 `dependabot/…setup-node-7.2.0`(`9c39c85`)；`delete_branch_on_merge=true`。本地陈旧跟踪引用 `origin/feat/agent-consumable-workbench`、`origin/docs/evidence-driven-delivery-20261207`（远端已删，`git remote prune origin --dry-run` 判定可剪）。保护：required `verify`、`enforce_admins=true`、禁 force-push/删除、required approvals 0。 | 未删任何分支；待批准后执行 `git remote prune origin` 与本地已合并分支删除 |
+| G04 README | `DONE`（待合并） | 重构为 13 节信息架构，修正 A–H：稳定 v0.7.1 与未发版 main 分离（`xander plan` 仅 main）；AGENT_ENTRY+`plan` 提为外部 Agent 首选入口；`approved` 示例强制 `--requirement-ref`；Spec Kit 补 `/speckit-analyze`；架构补 `src/agent-contract.mjs`/`tools/agent-cli.mjs`/`tools/native-progress.mjs`；本地计数更正 268；AC05/AC11/D20-H09 如实标注。42 条本地链接全部可解析。 | 随本分支 PR 合并 |
+| G05 文档一致性 | `DONE`（待合并） | 修正 `CONTRIBUTING.md` 陈旧计数（202→268，指向 CI）。`AGENT_SKILL_LOAD.md`/`CONTRACT_ALIGNMENT.md`/`MIGRATION.md`/`ROADMAP.md` 的 `xeng` 属带历史标注的回执，保留不重写。`docs/routes/*` 无漂移（`npm run check` PASS）。 | 随本分支 PR 合并 |
+| G06 文件与目录卫生 | `DONE`（无删除） | 跟踪 118 文件；`git clean -nd` 为空（无未跟踪）；`dist/`、`.claude/` 已 gitignore，未提交构建产物；未发现无消费者脚本（本轮审计）。 | 无删除；见 G10 |
+| G07 版本/发布 | `DONE`（不建议擅自动版本） | Tag v0.6.0→`94f9997`、v0.6.1→`f87e96a`、v0.7.0→`38855e7`、v0.7.1→`3b17836`；Releases 四条对应；`package.json` 与 `catalog.RUNTIME.version`=0.7.1；main 相对 v0.7.1 有未发版增量（`xander plan`/契约）。npm 仍 `private`。 | 下一版本建议：Owner 决定后 bump+tag；本轮不发布 |
+| G08 CI/供应链 | `DONE` | 全部 `uses:` 固定完整 SHA；`permissions` 最小（顶层 `contents: read`，Pages deploy 额外 `pages: write`/`id-token: write`）；Dependabot weekly `github-actions`；CI `check→scan→security→test→build`+站点 smoke 且断言 `tools/check.mjs` 不被提供；Pages 白名单 20 个文件，无源码/密钥/私有路径。 | #57 见 G01；未改安全策略 |
+| G09 本地资产盘点 | `DONE` | 主工作树干净位于 `94cbff5`；无 stash、无额外注册 worktree；`npm link` 全局 `xander` 与 `.claude` node_modules 均指向本仓工作树；`xander version`=0.7.1。`D:\Temp\AI-Agents\claude\2026-12-07-workbench-pilot`（870K，真实试点）与 `…-pilot-evidence`（34M，AC05/AC11 证据）**保护**。其余 `2026-12-0x-*`/`pilot-review-*`/`review-*`/`xander-0.7.1` 等含唯一审查/浏览器/并发证据，属 **KEEP/HOLD**。 | 见 G10 |
+| G10 资产分类与清理 | `AWAITING_APPROVAL` | 分类：KEEP=pilot+证据+reviewer 探针+唯一日志；REGENERABLE=无（`dist/` 472K 可重建但不值得删）；MERGED_DISPOSABLE=本地分支 `feat/agent-consumable-workbench` + 2 个陈旧远程跟踪引用；DUPLICATE=未发现确认重复；ARCHIVE/HOLD=旧 Oct–Nov `workbench-*` 目录（需逐目录证明，暂不动）。**无实际删除，未测空间收益**。 | 待 Owner 批准低风险项（prune + `git branch -d`）后才执行 |
+| G11 CLI 与环境 | `DONE` | Node 24.16 / npm 11.13；全局 `xander` 指向本仓（含 `plan`）。隔离空目标：`--requirement unknown`→`NEEDS_CLARIFICATION`；`approved --requirement-ref SPEC-001`→`EXTERNAL_BLOCKED`（ai-hero 未装，符合预期）。`npm run verify` 268/268、`npm run build` 通过。 | 嵌套宿主原生调用（AC05）仍 `BLOCKED`，按 §9.14.1 不重试 |
+| G12 独立复核与停止 | `PARTIAL` | 文档/版本/CI/Issue 事实由本轮独立审计复核；README/文档改动经 `verify` 绿。 | 独立 Reviewer 对最终 diff 的签署随 PR 回执；达到本轮目标后停止 |
+
+**保留限制（不变）**：AC05 `NOT_RUN/BLOCKED`；AC11 `PASS_WITH_CAVEATS`；D20/H09 `NOT_RUN`；W09 `PARTIAL_BLOCKED`；R04 `PARTIAL`。本轮不发布、不部署、不合并、不关闭 Issue、不删除本地/远程资产（除 Owner 批准后的 G10 低风险项）。
+
+
