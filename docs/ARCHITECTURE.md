@@ -23,9 +23,12 @@ Workbench runtime (this repository)
   src/evidence-identity.mjs  sha256 identities for reports, artifacts and runtime receipts
   src/handoff.mjs        per-stage Agent handoff and forbidden-action notes
   src/baseline.mjs       browser-safe normalization of the read-only project baseline
+  src/agent-contract.mjs agent execution contract (pure, browser-safe; consumed only by the CLI, not published)
   src/app.mjs            browser UI (no network, no filesystem)
         │
-        ├── bin/xander.mjs + tools/xander.mjs  recommend / upstream / status / init / audit / doctor / task
+        ├── bin/xander.mjs + tools/xander.mjs  recommend / upstream / status / init / audit / doctor / task / plan
+        ├── tools/agent-cli.mjs     `xander plan` read-only composition (target state -> contract)
+        ├── tools/native-progress.mjs  read-only AI Hero / Spec Kit / issue-export progress readers
         ├── tools/oss-install.mjs   official installer adapter; network only after --apply --confirm-reviewed
         ├── tools/project-probe.mjs read-only local baseline
         └── tools/build-site.mjs    dist allowlist
@@ -114,6 +117,10 @@ Tier C/D 只能降低非安全义务；`security` 的 review/test、`release` �
 
 `identity.mjs` 仍为 Markdown 导出提供同一 `project_id` / `base_sha` 头；所有导出状态为 `DRAFT_NOT_EXECUTED`。
 
+## Agent 执行契约（`xander plan`）
+
+`src/agent-contract.mjs` 是纯函数模块，组合既有 routing / oss-first / evidence / collaboration 数据，产出只读的 `AGENT_EXECUTION_CONTRACT`（`contractVersion: agent-execution-contract/v1`、`status: DERIVED_NOT_EXECUTED`）。它由 `tools/agent-cli.mjs`（Node 侧读取目标真实状态，只读、离线、不写文件）与 `tools/native-progress.mjs`（只读解析 AI Hero / Spec Kit / issue 导出）驱动，入口为 `xander plan`。契约是**执行指导**，不是授权、不是第二套任务数据库、也不是运行时强制；目标项目规则始终优先。`src/agent-contract.mjs` 不在 `tools/build-site.mjs` 的 `FILES` 白名单内，不进入浏览器发布产物。
+
 ## 浏览器安全
 
 - `index.html` 使用 CSP：`default-src 'self'`、`connect-src 'none'`、`form-action 'none'`。
@@ -135,7 +142,8 @@ catalog ──► routing ──► engine ──► handoff
    ├──► evidence ──► evidence-identity（sha256 身份）
    ├──► identity（被 handoff 共享）
    ├──► playbooks / git-workflow / collaboration（由 engine 校验）
-   └──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / 能力映射）
+   ├──► delivery（纯数据兼容视图：8 宏阶段 / 18 活动 / 交付 Gate / 能力映射）
+   └──► agent-contract（纯函数；仅 CLI 的 `plan` 消费，不进入 dist）
 ~~~
 
 `engine.mjs` 导入 `baseline`、`routing`、`oss-first`、`brownfield` 与各校验模块（`validateCatalog()` 已集成 `validateBrownfield()`）；`handoff.mjs` 导入 `routing` 与 `identity`；`routing.mjs` 导入 `catalog` 与 `route-packs`。`identity.mjs` 只依赖 `catalog.mjs`。`oss-first.mjs` 只导入浏览器安全的 `brownfield.mjs`（能力导航），网站与 CLI 共用同一份选型规则。`brownfield.mjs` 仅依赖 `catalog.mjs`；`playbooks.mjs`、`git-workflow.mjs`、`maturity.mjs`、`delivery.mjs`、`evidence-identity.mjs`、`route-packs.mjs` 均为浏览器安全纯模块。CLI 工具导入 `src/`，反向不成立。

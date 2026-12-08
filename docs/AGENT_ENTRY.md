@@ -1,6 +1,8 @@
 # Agent 消费入口（外部目标项目）
 
-> 状态：`CURRENT`（2026-12-07，v0.7.1）。本文件是**外部目标项目里的 Coding Agent** 使用 Workbench 的唯一入口说明。它不复制方法文档；方法权威仍在 [methods](methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md)、[Brownfield](methods/BROWNFIELD-ENGINEERING.md) 与 [Pilot](methods/PROJECT-PILOT.md)。
+> 状态：`CURRENT`（2026-12-08，最新 `main`）。本文件是**外部目标项目里的 Coding Agent** 使用 Workbench 的唯一入口说明。它不复制方法文档；方法权威仍在 [methods](methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md)、[Brownfield](methods/BROWNFIELD-ENGINEERING.md) 与 [Pilot](methods/PROJECT-PILOT.md)。
+>
+> **版本边界**：本文件描述的 `xander plan` / `AGENT_EXECUTION_CONTRACT` 由 PR #59 引入，**不在 `v0.7.1` 标签内**；使用它需要最新 `main` 或下一正式版本。
 
 ## 这个入口解决什么
 

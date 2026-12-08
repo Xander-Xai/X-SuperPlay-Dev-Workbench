@@ -26,7 +26,7 @@ npm run build     # 构建并审计 Pages 白名单
 
 `npm run verify` 不包含 `build` 与站点 smoke test；改动站点或发布相关文件时两者都要跑。
 
-2026-12-02 的基线：Windows 11 / Node 24 本地 `npm run verify` 为 202 passed / 0 failed / 0 skipped。CI 的 6 项 skip 为 5 项缺失的本地上游夹具加 1 项仅 Windows 运行的测试。
+2026-12-08 的基线：Windows 11 / Node 24 本地 `npm run verify` 为 268 passed / 0 failed / 0 skipped。CI 的 6 项 skip 为 5 项缺失的本地上游夹具加 1 项仅 Windows 运行的测试。以 CI 运行记录为准确认当前数字，避免在多份文档重复维护动态计数。
 
 单文件或单测试：
 
