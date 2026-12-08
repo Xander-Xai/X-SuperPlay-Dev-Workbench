@@ -5,7 +5,7 @@
 ![Node](https://img.shields.io/badge/node-%3E%3D20-339933)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-面向 AI Coding Agent 的工程工作台：用一个离线 CLI 为外部项目选一个唯一主工作流、给出 `AGENT_EXECUTION_CONTRACT` 执行契约、按固定版本安装上游工作流，并只读汇总原生进度与交付证据门禁。
+面向 AI Coding Agent 的工程工作台：用一个默认离线的 CLI 为外部项目选一个唯一主工作流、给出 `AGENT_EXECUTION_CONTRACT` 执行契约、按固定版本安装上游工作流，并只读汇总原生进度与交付证据门禁。
 
 > 核心边界：生成 ≠ 已安装 ≠ 已测试 ≠ 已发布 ≠ 已验收。导出产物固定为 `DRAFT_NOT_EXECUTED`；没有真实执行回执的证据保持 `NOT_RUN`。Workbench 是**指导协议**，不是强制运行时。
 
@@ -150,7 +150,7 @@ xander brownfield --lang python
 
 # 外部项目 Agent 执行契约（只读，离线；需最新 main）
 xander plan --target ../your-project --type saas --task feature --requirement approved --requirement-ref SPEC-001 --json
-xander plan --target ../your-project --ledger docs/governance-ledger.md --evidence evidence.json --json
+xander plan --target ../your-project --requirement approved --ledger docs/governance-ledger.md --evidence evidence.json --json
 
 # 上游安装：先只读计划，人工审阅后才允许执行
 xander upstream plan --task feature --target . --agent claude-code
@@ -211,7 +211,7 @@ Quality        tools/check.mjs · dependency-scan.mjs · security-gate.mjs · bu
 | **Coding Agent**（宿主里的 Claude Code / Codex 等） | 读 `xander plan` 契约，真实实现、运行测试、更新原生任务 | 契约是指导，不是授权；不得绕过宿主权限或目标项目规则 |
 | **目标项目** | 保存需求、Spec、任务、代码、真实证据与交付状态 | 目标项目自己的规则与授权优先 |
 
-两者共用同一份浏览器安全的领域数据（`src/catalog.mjs`、`src/routing.mjs`、`src/oss-first.mjs`）。CLI 导入 `src/`，反向不成立。
+Web 与 CLI 共用同一份浏览器安全的领域数据（`src/catalog.mjs`、`src/routing.mjs`、`src/oss-first.mjs`）。CLI 导入 `src/`，反向不成立。
 
 ### 8.4 原生入口（由所选上游工作流提供，不属于 `xander`）
 
@@ -228,7 +228,7 @@ Quality        tools/check.mjs · dependency-scan.mjs · security-gate.mjs · bu
 | Codex | 支持 | 支持（`.agents/skills/`） | `PARTIAL` | `BLOCKED`（Windows 沙箱） | 宿主环境问题，不是目录映射缺陷 |
 | OpenCode | 仅导航与交接 | 不支持 | `NOT_RUN` | `NOT_RUN` | 不宣称上游工作流已加载 |
 
-平台：Windows 11 本地已验证；Linux CI 通过；macOS 未实机验证。WSL2 Ubuntu-22.04 于 2026-12-02 尝试，但只有 Windows 侧 Node/npm，没有 Linux 原生 Node ≥20，因此未注册，保持 `NOT_RUN`。
+平台：Windows 11 本地已验证；Linux CI 通过；macOS 未实机验证。WSL2 Ubuntu-22.04 于 2026-12-02 尝试：nvm 已安装 Linux 原生 Node 24（可用），但宿主 WSL 服务超时（`Wsl/Service/0x8007274c`）导致 CLI 注册未取得回执，保持 `NOT_RUN`。
 
 ## 10. 仓库结构与文档导航
 

@@ -1,6 +1,6 @@
 # CLI 参考
 
-> 状态：`CURRENT`（2026-12-02，v0.7.1）。唯一正式 CLI 命令为 `xander`（品牌展示 `Xander`，核心实现 `tools/xander.mjs`）。旧命令 `xeng`、`npm run xeng` 与 `tools/xeng.mjs` 已于 v0.7.0 彻底退役，不再提供兼容入口。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。
+> 状态：`CURRENT`（2026-12-02，v0.7.1；2026-12-08 复核）。唯一正式 CLI 命令为 `xander`（品牌展示 `Xander`，核心实现 `tools/xander.mjs`）。旧命令 `xeng`、`npm run xeng` 与 `tools/xeng.mjs` 已于 v0.7.0 彻底退役，不再提供兼容入口。除 `upstream install` 与 `upstream restore` 外，命令离线运行。那两个命令只有在 `--apply --confirm-reviewed` 之后才调用固定版本的官方安装器。`init` 不覆盖已有文件。`skill-kit`、`assemble`、`agent-check` 与外部 Provider 编排注册表均已退役。**`xander plan`（§3.1）与 `src/agent-contract.mjs` 是在 v0.7.1 之后由 PR #59 引入的，不在 `v0.7.1` 标签内，需最新 `main` 或下一正式版本。**
 
 ## 1. 安装、更新与卸载（本地全局 `xander`）
 

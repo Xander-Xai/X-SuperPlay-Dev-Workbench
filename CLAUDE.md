@@ -33,6 +33,7 @@ npm run dev      # http://127.0.0.1:4173 (PORT overrides); refuses tools/, test/
 npm run probe -- --target ../your-project --type saas --output project-baseline.json
 npm run xander -- playbook --json
 npm run xander -- status --target ../your-project
+npm run xander -- plan --target ../your-project --type saas --task feature --requirement approved --requirement-ref SPEC-001 --json
 # fallback without npm link: node tools/xander.mjs <command>
 ~~~
 
@@ -43,7 +44,7 @@ node --test test/engine.test.mjs
 node --test --test-name-pattern="catalog contains" test/engine.test.mjs
 ~~~
 
-`npm run verify` does **not** run `build` or the site smoke test. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `check → security → test → build`, then boots the dev server and asserts `tools/check.mjs` is not served. Run `npm run build` before claiming a publishing change is done.
+`npm run verify` does **not** run `build` or the site smoke test. CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `check → scan → security → test → build`, then boots the dev server and asserts `tools/check.mjs` is not served. Run `npm run build` before claiming a publishing change is done.
 
 `npm run scan` fails on any *active* reference to the retired repositories, including a legacy `--source` flag pointing at a relative clone. Historical mentions are only allowlisted in `src/catalog.mjs`, `README.md`, `docs/MIGRATION.md`, `docs/ARCHITECTURE.md`, `migration/*`, and `test/` — new prose must not cite the old repo outside them.
 
@@ -82,6 +83,7 @@ A new module in the browser bundle needs four coordinated edits; missing any one
 ## Where to look
 
 - [src/catalog.mjs](src/catalog.mjs) — lifecycle, tasks, profiles, capability map, route SOPs, maturity/tier data. The single source of truth.
+- [src/agent-contract.mjs](src/agent-contract.mjs) — pure, browser-safe `AGENT_EXECUTION_CONTRACT` composition consumed only by `xander plan` (not published); driven by [tools/agent-cli.mjs](tools/agent-cli.mjs) and [tools/native-progress.mjs](tools/native-progress.mjs).
 - [src/routing.mjs](src/routing.mjs) — type × task × mode × tier → stages, capability map and evidence plan.
 - [src/engine.mjs](src/engine.mjs) — plan composition, export and catalog validation.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — ownership layers, dependency direction, evidence model, browser security.
