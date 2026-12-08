@@ -79,6 +79,17 @@ npm run dev        # http://127.0.0.1:4173
 
 执行手册：[防漂移与证据闭环](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [独立协作](docs/COLLABORATION.md) · [18维治理与代码减法](docs/methods/BROWNFIELD-ENGINEERING.md) · [真实交付试点](docs/methods/PROJECT-PILOT.md) · [调研及 To-Do 覆盖对账](docs/research/2026-12-07-evidence-driven-vibe-coding.md)。
 
+### 外部项目的 Agent 入口
+
+目标项目里的 Coding Agent 不会自动读取本仓的 `AGENTS.md`。给 Agent 本仓路径并附一句启动指令，让它先读 [docs/AGENT_ENTRY.md](docs/AGENT_ENTRY.md)，再运行：
+
+```bash
+xander plan --target <目标项目> --type saas --task feature --requirement approved --requirement-ref SPEC-001 --json
+node <workbench>/tools/xander.mjs plan ...   # 未注册全局 CLI 时
+```
+
+`plan` 只读目标、离线、不写文件，输出 `AGENT_EXECUTION_CONTRACT`：唯一主工作流、真实安装状态、当前阶段、必需证据、人类 Gate、下一步决策（可执行 / 需澄清 / 需批准 / 需证据 / 需独立审查 / 需 Owner 决策 / 外部阻塞 / 可推进 / 停止）与阻断原因。契约是执行指导，不是授权，也不是第二套任务状态；目标项目规则始终优先。
+
 企业项目：使用 `xander route-pack enterprise --json` 查看专项路线、`xander task feature --type=enterprise --tier=A --mode=new --json` 查看任务证据计划（已有项目改 `--mode=existing`）；主工作流仍由 `xander recommend --task feature --scope large --risk high --type enterprise --traceability --json` 选择。详见 [企业生产准备与交付指南](docs/learning/PRODUCT-GUIDES.md#企业-web--管理系统)，先确定实际合同和适用义务。静态 `maturity` 不代表生产就绪。
 
 以上是执行方法，不代表 Workbench 自动执行、运行时强制约束或真实产品验收已经完成。
@@ -96,6 +107,10 @@ xander recommend --task feature
 xander recommend --task refactor --mode existing --scope large --risk medium
 xander route-pack saas --json
 xander brownfield --lang python
+
+# 外部项目 Agent 执行契约（只读，离线）
+xander plan --target ../your-project --type saas --task feature --requirement approved --json
+xander plan --target ../your-project --ledger docs/governance-ledger.md --evidence evidence.json --json
 
 # 上游安装：先只读计划，人工审阅后才允许执行
 xander upstream plan --task feature --target . --agent claude-code
@@ -153,7 +168,8 @@ Catalog       src/catalog.mjs (11 stages, 13 tasks, 17 profiles, capability map)
 Shared app    src/routing.mjs → src/engine.mjs → src/handoff.mjs (＋ oss-first.mjs)
 Evidence      src/evidence.mjs · evidence-identity.mjs · baseline.mjs · maturity.mjs
 Entry points  index.html + styles.css + src/app.mjs
-              bin/xander.mjs + tools/xander.mjs + tools/oss-install.mjs + tools/project-probe.mjs
+              bin/xander.mjs + tools/xander.mjs + tools/agent-cli.mjs + tools/native-progress.mjs
+              tools/oss-install.mjs + tools/project-probe.mjs
 Quality       tools/check.mjs · dependency-scan.mjs · security-gate.mjs · build-site.mjs
 ~~~
 
@@ -168,7 +184,7 @@ X-SuperPlay-Dev-Workbench/
 ├── bin/xander.mjs          # npm bin 入口
 ├── src/                    # 浏览器安全领域模块 + Web UI
 ├── tools/                  # CLI 实现、检查、构建与安全门禁
-├── test/                   # node:test，202 项本地测试
+├── test/                   # node:test 测试套件（本地 249 项；CI 跳过依赖本地上游夹具的用例）
 ├── docs/                   # 架构、CLI、方法、路线包、学习材料与历史回执
 ├── migration/              # 迁移清单与历史溯源
 └── .github/                # CI、Pages、Issue/PR 模板、Dependabot
@@ -178,6 +194,7 @@ X-SuperPlay-Dev-Workbench/
 
 | 主题 | 文档 |
 |---|---|
+| 外部项目 Agent 入口与执行契约 | [AGENT_ENTRY.md](docs/AGENT_ENTRY.md) |
 | 架构、依赖方向与安全边界 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [CLI_REFERENCE.md](docs/CLI_REFERENCE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
 | 方法体系与存量工程 | [METHOD.md](docs/METHOD.md) · [BROWNFIELD-ENGINEERING.md](docs/methods/BROWNFIELD-ENGINEERING.md) · [AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) |
 | 上游来源与试点模板 | [UPSTREAM-SOURCES.md](docs/methods/UPSTREAM-SOURCES.md) · [PROJECT-PILOT.md](docs/methods/PROJECT-PILOT.md) · [SKILL-ENGINEERING-FACTORY.md](docs/methods/SKILL-ENGINEERING-FACTORY.md) |

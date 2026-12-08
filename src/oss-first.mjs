@@ -225,12 +225,22 @@ export function recommend(input = {}) {
   if (input.workflow) {
     if (!WORKFLOWS.includes(input.workflow)) return blocked("Unknown workflow: " + input.workflow, { context });
     const task = input.task ?? null;
+    const ruleWorkflow = task && TASKS.has(task) ? choose(task, input) : null;
+    const sameAsRules = !!ruleWorkflow && ruleWorkflow === input.workflow;
+    // Recovery continues the project's existing approved workflow across
+    // sessions instead of silently re-selecting a different one.
+    if (input.recovered === true) {
+      const why = sameAsRules
+        ? "recovered: continuing the project's existing workflow " + input.workflow + "; it still matches the rules"
+        : "recovered: continuing the project's existing workflow " + input.workflow +
+          (ruleWorkflow ? "; rules alone would select " + ruleWorkflow + " — keep it unless explicitly overridden" : "");
+      return finish(input.workflow, why, { ...input, task, context, override: false, confidence: "recovered", recovered: true });
+    }
     // A pinned workflow that the rules would also choose is a confirmation of
     // the same decision, not a user override. Only a real divergence is an override.
-    if (task && TASKS.has(task) && choose(task, input) === input.workflow) {
+    if (sameAsRules) {
       return finish(input.workflow, "pinned: " + reasonFor(input.workflow, task, input), { ...input, task, context, override: false, confidence: "pinned" });
     }
-    const ruleWorkflow = task && TASKS.has(task) ? choose(task, input) : null;
     const why = ruleWorkflow
       ? "user override: requested " + input.workflow + " for " + task + "; rules would select " + ruleWorkflow
       : "user override: requested " + input.workflow + " for " + (task ?? "an unspecified task");
@@ -300,6 +310,8 @@ function finish(workflow, reason, input) {
     reason,
     override: input.override === true,
     confidence: input.confidence,
+    recovered: input.recovered === true,
+    existingWorkflow: input.existingWorkflow ?? null,
     task: input.task,
     context: input.context,
     ignoredForSelection: ["type", "tier", "personal-vs-enterprise"],
