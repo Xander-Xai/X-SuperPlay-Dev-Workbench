@@ -105,6 +105,23 @@ const STAGE_NATIVE_SEQUENCE = Object.freeze({
   ])
 });
 
+// Clarification is a decision, not a lifecycle stage. When a requirement is
+// unresolved the contract still names the workflow's native clarify entry so an
+// Agent does not have to ask the Owner which skill to run first. Spec Kit's
+// /speckit-clarify operates on an existing spec, so /speckit-specify precedes
+// it; both appear in the short sequence so `command` stays inside `sequence`.
+const CLARIFICATION_COMMANDS = Object.freeze({
+  "spec-kit": "/speckit-clarify",
+  "ai-hero": "/grill-with-docs",
+  direct: null,
+  specialist: null
+});
+
+const CLARIFICATION_SEQUENCE = Object.freeze({
+  "spec-kit": Object.freeze(["/speckit-specify", "/speckit-clarify"]),
+  "ai-hero": Object.freeze(["/grill-with-docs"])
+});
+
 const isNonEmptyString = v => typeof v === "string" && v.trim().length > 0;
 const arrayOfStrings = v => Array.isArray(v) && v.every(x => typeof x === "string" && x.trim());
 
@@ -189,16 +206,46 @@ function requiredByStage(route) {
   return map;
 }
 
+// The route stage that requirement clarification/approval attaches to. Prefer
+// the requirements-defining stages; fall back to the route's first stage so a
+// decision view never loses its stage context.
+function requirementStageId(route) {
+  const ids = (route?.stages ?? []).map(s => s.id);
+  return ["specification", "intake", "discovery"].find(id => ids.includes(id)) ?? ids[0] ?? null;
+}
+
 // The current stage's native entry, inputs, expected artifacts, host
 // applicability and invocation status. Invocation always stays NOT_RUN: this
 // contract is read-only and never claims a host called the workflow.
-function buildStageNativeEntry({ workflowId, stage, agent, installState }) {
+function buildStageNativeEntry({ workflowId, stage, agent, installState, decisionType }) {
   if (!stage) return null;
-  const command = STAGE_NATIVE_COMMANDS[workflowId]?.[stage.id] ?? null;
-  const sequence = STAGE_NATIVE_SEQUENCE[workflowId] ?? [];
+  const clarifying = decisionType === "NEEDS_CLARIFICATION";
+  const awaitingApproval = decisionType === "AWAITING_APPROVAL";
+  const command = awaitingApproval
+    ? null
+    : clarifying
+      ? (CLARIFICATION_COMMANDS[workflowId] ?? null)
+      : (STAGE_NATIVE_COMMANDS[workflowId]?.[stage.id] ?? null);
+  const sequence = awaitingApproval
+    ? []
+    : clarifying
+      ? (CLARIFICATION_SEQUENCE[workflowId] ?? (command ? [command] : []))
+      : (STAGE_NATIVE_SEQUENCE[workflowId] ?? []);
   const framework = workflowId === "ai-hero" || workflowId === "spec-kit";
   const hostApplicable = !framework ||
     installState === "FILES_PRESENT" || installState === "FILES_VERIFIED" || installState === "INTEGRATION_PRESENT";
+  let invocationNote;
+  if (awaitingApproval) {
+    invocationNote = "需求未获可追溯批准；批准前不进入原生工作流，等待 Owner。";
+  } else if (clarifying) {
+    invocationNote = command
+      ? "需求需先澄清；在真实宿主调用该澄清命令，回执前 invocation 保持 NOT_RUN。"
+      : "该工作流没有上游澄清命令；直接向 Owner 澄清需求与范围。";
+  } else {
+    invocationNote = command
+      ? "原生命令未在真实宿主调用；需要宿主回执才能升级为 NATIVE_INVOKED。"
+      : "该阶段使用项目已有工具或人工 Gate，没有上游原生命令。";
+  }
   return {
     workflow: workflowId ?? null,
     agent: agent ?? null,
@@ -208,9 +255,7 @@ function buildStageNativeEntry({ workflowId, stage, agent, installState }) {
     hostApplicable,
     installState: installState ?? "UNKNOWN",
     invocation: "NOT_RUN",
-    invocationNote: command
-      ? "原生命令未在真实宿主调用；需要宿主回执才能升级为 NATIVE_INVOKED。"
-      : "该阶段使用项目已有工具或人工 Gate，没有上游原生命令。",
+    invocationNote,
     inputs: stage.inputs ?? [],
     expectedArtifacts: stage.outputs ?? []
   };
@@ -266,18 +311,31 @@ export function decideNext(context) {
   // may proceed without prior approval; anything else with draft/unknown
   // requirements must not implement.
   const ledgerTraceable = requirement.ledger?.exists === true && requirement.ledger.nonEmpty !== false;
+  const reqStageId = requirementStageId(route);
   if (requirement.status === "approved" && requirement.refs.length === 0 && !ledgerTraceable) {
     add("APPROVAL_REFERENCE_MISSING", "需求标记为已批准但没有需求/AC 引用，也没有非空的治理总账；批准不可追溯。");
-    return base("AWAITING_APPROVAL", { nextAction: "提供 --requirement-ref，或指向非空的 --ledger，使批准可追溯。" });
+    return base("AWAITING_APPROVAL", {
+      currentStageId: reqStageId,
+      stageBasis: "REQUIREMENT_APPROVAL",
+      nextAction: "提供 --requirement-ref，或指向非空的 --ledger，使批准可追溯。"
+    });
   }
   if (requirement.status === "draft") {
     add("REQUIREMENT_DRAFT", "需求仍是草案；等待批准，不进入实现。");
-    return base("AWAITING_APPROVAL", { nextAction: "请 Owner 批准需求与验收标准，并给出批准引用。" });
+    return base("AWAITING_APPROVAL", {
+      currentStageId: reqStageId,
+      stageBasis: "REQUIREMENT_APPROVAL",
+      nextAction: "请 Owner 批准需求与验收标准，并给出批准引用。"
+    });
   }
   if (requirement.status !== "approved") {
     if (!lowRiskBounded) {
       add("REQUIREMENT_UNKNOWN", "需求批准状态未知，先澄清需求与范围；低风险有界修复除外。");
-      return base("NEEDS_CLARIFICATION", { nextAction: "使用需求质询/澄清流程，形成可验收的 AC 与批准记录。" });
+      return base("NEEDS_CLARIFICATION", {
+        currentStageId: reqStageId,
+        stageBasis: "REQUIREMENT_CLARIFICATION",
+        nextAction: "使用需求质询/澄清流程，形成可验收的 AC 与批准记录。"
+      });
     }
     add("LOW_RISK_BOUNDED", "低风险有界任务：" + taskId + "（scope=small）；允许直接执行，仍需在任务记录中注明批准依据。");
   }
@@ -661,7 +719,8 @@ export function buildAgentContract(input = {}) {
         workflowId: recommendation?.workflow ?? null,
         stage: currentStage,
         agent: options.agent ?? workflowState?.agent ?? null,
-        installState: workflowState?.installState ?? "UNKNOWN"
+        installState: workflowState?.installState ?? "UNKNOWN",
+        decisionType: decision.type
       })
     } : null,
     nativeTask: {

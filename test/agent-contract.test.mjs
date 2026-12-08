@@ -92,6 +92,63 @@ test("draft requirement awaits approval instead of implementing", () => {
   assert.equal(c.decision.requiresOwner, true);
 });
 
+test("an unresolved requirement names the workflow's native clarification entry", () => {
+  const sk = contract({
+    requirement: { status: "unknown", refs: [] },
+    recommendation: recommend({ task: "feature", scope: "feature", workflow: "spec-kit" }),
+    workflowState: { id: "spec-kit", installState: "FILES_PRESENT", installCommand: null, agent: "claude-code", hostSkillDir: { path: ".claude/skills", present: true } }
+  });
+  assert.equal(sk.decision.type, "NEEDS_CLARIFICATION");
+  assert.equal(sk.decision.stageId, "specification");
+  assert.equal(sk.stage.basis, "REQUIREMENT_CLARIFICATION");
+  assert.equal(sk.stage.nativeEntry.command, "/speckit-clarify");
+  assert.ok(sk.stage.nativeEntry.sequence.includes("/speckit-clarify"));
+  assert.equal(sk.stage.nativeEntry.invocation, "NOT_RUN");
+  assert.equal(sk.stage.nativeEntry.hostApplicable, true);
+  assert.deepEqual(validateAgentContract(sk), []);
+
+  const ah = contract({
+    requirement: { status: "unknown", refs: [] },
+    recommendation: recommend({ task: "feature", scope: "feature", workflow: "ai-hero" }),
+    workflowState: aiHeroPresent
+  });
+  assert.equal(ah.stage.nativeEntry.command, "/grill-with-docs");
+  assert.deepEqual(validateAgentContract(ah), []);
+
+  // direct has no upstream clarification skill; the entry stays null, not a
+  // fabricated command, and the stage context is still present.
+  const direct = contract({
+    requirement: { status: "unknown", refs: [] },
+    recommendation: recommend({ task: "feature", scope: "feature", workflow: "direct" }),
+    workflowState: directState
+  });
+  assert.equal(direct.workflow.id, "direct");
+  assert.equal(direct.stage.nativeEntry.command, null);
+  assert.deepEqual(direct.stage.nativeEntry.sequence, []);
+  assert.deepEqual(validateAgentContract(direct), []);
+});
+
+test("an unapproved requirement keeps its stage but names no native command", () => {
+  const c = contract({ requirement: { status: "draft", refs: ["SPEC-1"] } });
+  assert.equal(c.decision.type, "AWAITING_APPROVAL");
+  assert.equal(c.decision.stageId, "specification");
+  assert.equal(c.stage.nativeEntry.command, null);
+  assert.deepEqual(c.stage.nativeEntry.sequence, []);
+  assert.match(c.stage.nativeEntry.invocationNote, /批准/);
+  assert.deepEqual(validateAgentContract(c), []);
+});
+
+test("an approved requirement resumes its workflow instead of re-clarifying", () => {
+  const c = contract({
+    requirement: { status: "approved", refs: ["SPEC-1"] },
+    recommendation: recommend({ task: "feature", scope: "feature", workflow: "spec-kit" }),
+    workflowState: { id: "spec-kit", installState: "FILES_PRESENT", installCommand: null, agent: "claude-code", hostSkillDir: { path: ".claude/skills", present: true } }
+  });
+  assert.notEqual(c.decision.type, "NEEDS_CLARIFICATION");
+  assert.equal(c.stage.nativeEntry.command, "/speckit-specify");
+  assert.notEqual(c.stage.basis, "REQUIREMENT_CLARIFICATION");
+});
+
 test("a missing governance ledger is an external block and never re-initializes tasks", () => {
   const c = contract({
     requirement: { status: "approved", refs: ["L1"], ledger: { path: "docs/ledger.md", exists: false, title: null } }

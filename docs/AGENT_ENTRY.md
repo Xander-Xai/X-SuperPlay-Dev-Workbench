@@ -63,7 +63,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 | `route` | 既有 11 阶段路线（type × task × mode × tier × impact），阶段状态一律 `NOT_RUN` |
 | `workflow` | 唯一主工作流（direct / ai-hero / spec-kit / specialist）、理由、替代、禁止安装项、真实安装状态；未显式 `--workflow` 时优先恢复目标已有工作流（`recovered`），与规则分歧只记录不切换（`conflictWithExisting`） |
 | `capabilities.status` | 五层分离：能力已定义 / 文件已安装 / 宿主已发现 / 原生已调用 / 工作流已验证 |
-| `stage` | 当前阶段、依据、输入、预期交付、Gate、必需证据，以及 `nativeEntry`（当前阶段的原生命令入口、宿主适用性、必要输入、预期工件、调用状态恒为 `NOT_RUN` 直到有宿主回执） |
+| `stage` | 当前阶段、依据、输入、预期交付、Gate、必需证据，以及 `nativeEntry`（当前阶段的原生命令入口、宿主适用性、必要输入、预期工件、调用状态恒为 `NOT_RUN` 直到有宿主回执）。需求未决时 `NEEDS_CLARIFICATION` 仍给出该工作流的澄清原生入口（spec-kit `/speckit-clarify`、ai-hero `/grill-with-docs`，direct/specialist 为 `null`）；`AWAITING_APPROVAL` 给出阶段但不给命令，等待批准。 |
 | `nativeTask` | 原生任务机制（ai-hero / spec-kit / issue-tracker / governance-ledger / none）、done/pending/blocked、下一项 |
 | `evidence` | 导入证据的来源、身份链、是否过期（旧 SHA）、逐阶段门禁 |
 | `gates` | 阶段门禁；交付状态固定 `NOT_INFERRED`，消费者验收永不自动推断 |

@@ -61,7 +61,7 @@
 - [x] D16 实效指标、可比对照、存量/新产品双试点 — PROJECT-PILOT。
 - [x] D17 仓库归属、隐私、禁止重复架构/方法 — 本记录、AGENTS。
 - [x] D18 GitHub 公开可见性与 npm private 区分 — README、CLI_REFERENCE。
-- [ ] D19 独立 Reviewer、候选 SHA 的真实 CI 验收。
+- [x] D19 独立 Reviewer、候选 SHA 的真实 CI 验收 — 2026-12-08 无先在上下文的独立 Reviewer 复核 PR #58 head `b2dd61f`；CI run 47768579458 success；结论 `PASS_WITH_CAVEATS`（见 §9.14）。
 - [ ] D20 实际存量治理和小产品交付、效率与强制控制验证（NOT_RUN，不属于文档 PR 完成条件）。
 
 本次完成后按仓库规则提交 PR 供 Owner 审核，不自行合并；不启动产品开发或新基础设施。
@@ -97,7 +97,7 @@
 - [x] H05 现有代码减法、死代码/重复/依赖/配置/兼容路径清理，候选与独立回归 — Brownfield。
 - [x] H06 额外盲区：测试、配置、迁移、脚本、依赖、Git、证据、数据、成本、规则、可观测、上下文与架构债 — Brownfield。
 - [x] H07 将卫生检查嵌入现有 Ticket/Review/Release/Operation/Postmortem，风险触发、停止与衡量 — Pilot。
-- [ ] H08 远程回读、覆盖对账及精确候选 CI/独立审查（CI 和独立审核单独记录）。
+- [x] H08 远程回读、覆盖对账及精确候选 CI/独立审查（CI 和独立审核单独记录）— 2026-12-08 独立 Reviewer 对 `b2dd61f` spot-check 通过（10/5 文件变更、112 blobs/52 Markdown、精确 CI 绿）；`PASS_WITH_CAVEATS`（见 §9.14）。
 - [ ] H09 真实项目卫生治理实测（NOT_RUN，不属本次文档 PR 的完成条件）。
 
 补充回读：候选 `a1794213021e609a57c8ec73aa876b72fa282b60` 的 GitHub 文件已回读并核查 H01–H07 对应内容，compare 相对于上一轮候选仅修改5个已有 Markdown 文件；无新增报告、运行时、测试或工作流。H08 仍需最终 SHA 的真实 CI 及独立验收；H09 仍 NOT_RUN。以上是作者的覆盖检查，不是独立审核。
@@ -525,4 +525,47 @@
 - 阶段 5（nativeEntry 映射/顺序）：PASS（映射修正并有校验）；真实调用仍属 AC05 → BLOCKED。
 - AC05：**NOT_RUN/BLOCKED**（未变）；W09：`PARTIAL_BLOCKED`（未变）；R04：PARTIAL（未变）。
 - 验证：`npm run verify` 265/265；`npm run build` 通过；最终 SHA 与 CI 以 PR #59 最新提交为准。
+
+## 9.14 最终真实使用验收（T01–T05，2026-12-08）
+
+基线：PR #58 head `b2dd61f405712d764e83003a22f50470f952e3f9`（verify run 47768579458 SUCCESS）；PR #59 head `20b14dd5bf9bb3905592d017eaffe14579a85c64`（verify run 47912416080 SUCCESS）；试点 HEAD `f132240`、工作树干净、`node --test` 14/14。本节只更新未完成项与必要证据，不重做已充分验收的 P01–P10。
+
+### 9.14.1 T01 · AC05 真实宿主原生调用（仍 BLOCKED，未伪造）
+
+- 预检属实：试点有 9 个项目级 `.claude/skills/speckit-*`（SPECIFY/PLAN/TASKS/ANALYZE/IMPLEMENT/CONVERGE/CLARIFY/CHECKLIST/CONSTITUTION）、`.specify/integration.json` v1.4.5、`feature.json → specs/001-order-approval`、总账 APPROVED。
+- 宿主事实：Windows Claude Code 2.1.296；`CLAUDE_CODE_SIMPLE` 未设置；user-level `~/.claude/skills` 与共享 store 均无 speckit；项目级 Skill 只随会话项目发现，当前会话根在 Workbench，无法加载试点 Skill。本会话 auto-mode 安全分类器对非只读 shell 亦会拦截（本轮一次 env 检查即被拦），与历史 AC05 阻塞同源。
+- 历史证据边界：`AGENT_SKILL_LOAD.md` §7 记录 `--permission-mode auto` 被宿主拒绝、manual 模式脚本执行被拒；§3 仅在隔离夹具取得 `/to-spec`、`/to-tickets`、`/speckit-constitution` 的 `tool_use Skill` 回执，未达 `WORKFLOW_VERIFIED`。
+- 按指令不重试已受阻的嵌套 `claude -p`、不绕过宿主策略、不强制修 WSL。**AC05 保持 NOT_RUN/BLOCKED；W09 `PARTIAL_BLOCKED`；R04 PARTIAL。**
+- Owner 最小操作：在交互式 Claude Code 中以试点为工作目录打开 `f132240`，确认 `CLAUDE_CODE_SIMPLE` 未设置，依次运行 `/speckit-specify → /speckit-plan → /speckit-tasks → /speckit-analyze → /speckit-implement → /speckit-converge`，保存 stream-json 或录屏回执，再以新 HEAD 重新导入证据。
+
+### 9.14.2 T02 · 需求审查与机器可读入口（已修复并验证）
+
+- 复现（真实 CLI）：`--requirement unknown|draft` 时 `stage=null`、`decision.currentStageId=null`，`stage.nativeEntry` 为空——模糊需求找不到澄清入口，需 Owner 手告 Skill。问题成立。
+- 最小修复（仅 `src/agent-contract.mjs` + 测试 + 两处入口文档；无新状态机/注册表/任务库/运行时）：
+  - `NEEDS_CLARIFICATION`/`AWAITING_APPROVAL` 现携带真实阶段（优先 `specification`，缺省取路线首阶段）与 `stageBasis`（`REQUIREMENT_CLARIFICATION` / `REQUIREMENT_APPROVAL`）。
+  - 澄清时给出该主工作流的原生入口：spec-kit `/speckit-clarify`（`sequence=[/speckit-specify, /speckit-clarify]`）、ai-hero `/grill-with-docs`、direct/specialist 为 `null`；`AWAITING_APPROVAL` 不给命令与序列，等待 Owner。
+  - 复用既有契约字段与上游定义，未新增 Skill 注册体系。
+- 验证（真实 CLI 与场景）：pilot unknown → `NEEDS_CLARIFICATION` / `specification` / `/speckit-clarify`；ai-hero → `/grill-with-docs`；direct → `null`；draft → `AWAITING_APPROVAL` 无命令；approved → 恢复（`implementation` / `/speckit-implement`），不重复 Grill Me；缺上游 Skill（空目标 + 显式 spec-kit）→ `EXTERNAL_BLOCKED` + 安装命令。人读文本与机器契约同源显示澄清入口。
+- 无先在上下文会话按最短指令恢复：自行发现 `AGENT_ENTRY.md`、读总账、运行 `plan/status`，恢复目标/非目标、`spec-kit`（recovered）、19/19 原生任务、证据身份 `f132240`（stale=false）、当前阶段与 `/speckit-implement`；契约自行给出 Skill，无需 Owner 指定；并如实报告无法在 Workbench 会话内原生调用。
+- 回归：`node --test test/agent-contract.test.mjs test/agent-plan.test.mjs` 64 passed；`npm run verify` 268 passed / 0 failed；`npm run build` 通过。
+- 状态：R02/R03 维持 PASS；R04 仍 PARTIAL（AC05）；AC02/AC04/AC10 增强并有本轮证据。
+
+### 9.14.3 T03 · AC11 端到端证据闭环（PASS_WITH_CAVEATS）
+
+- 试点 `f132240`：`node --test` 14/14；`git archive HEAD | sha256sum` = `4bda0da9…c429`，与外部证据报告 identity 一致；契约导入后 `stale=false`，实现/验证/架构三阶段 VERIFIED，决策推进到 `review`，仅缺 review 阶段证据。
+- 独立 Reviewer（无先在上下文）复核 `f132240`：`PASS_WITH_CAVEATS`。AC01–AC04 独立复现 PASS（金额校验与稳定 ID、角色 403、自批 403、伪造头 401、两 OS 进程 60×3 竞争 0 双成功且输家 `ALREADY_DECIDED`、跨进程重启持久化）；AC05 页面代码（`public/index.html`）支持登录/登记/列表/审批主路径，但审查方未重跑浏览器（图像工具受限）。
+- 非阻塞发现（如实保留，不修改试点以保历史证据与身份绑定）：浮点取整边界（`1.005→1.00`）；伪造头覆盖仅在 `POST /orders` 不在 `/approve`（行为正确、覆盖缺口）；committed “restart” 测试为单进程重载（真实跨进程持久化由审查方探针证明）；`tasks.md` T010 表述夸大（`test/orders.test.mjs` 无 HTTP 伪造头）；`withLock` 对异步回调有潜在早释放（当前调用皆同步）。
+- 未闭合：原生 `/speckit-*` 调用（AC05）仍 BLOCKED；交付仅 `LOCAL_TESTED`（未部署/UAT）；审查方未重跑浏览器。**AC11 保持 PASS_WITH_CAVEATS，不宣称完整验收。**
+
+### 9.14.4 T04 · D19/H08 与 D20/H09
+
+- D19/H08 独立验收（无先在上下文 Reviewer，目标 PR #58 `b2dd61f`）：均 `PASS_WITH_CAVEATS`。CI run 47768579458 success；两轮研究 §5–§8 保留；delivery/maturity/handoff/enterprise/CLI/ledger 衔接与代码一致；卫生规则保持风险驱动；H08 spot-check（`main...0baaff3` 10 文件、`0baaff3...a179421` 5 文件、112 blobs/52 Markdown）通过。遗留：D19 复选框与 PR #58 回执（本轮已更新复选框，并在 PR #58 留独立审查回执）。
+- **D20/H09 保持 NOT_RUN**：本轮无真实客户服务项目访问授权、无可比治理/效率基线；不编造效率比例，也不以文件安装或静态检查冒充真实治理。
+
+### 9.14.5 T05 · 最终对账与候选
+
+- R01–R08 / AC01–AC12 / W00–W11：仅受 T02 影响的 R02/R03（PASS）、R04（PARTIAL）、AC02/AC04/AC10（PASS）有增强证据；其余维持 §9.10。P01–P10 不变（P06/AC05 仍 BLOCKED）。
+- 最终候选：本节提交后的 PR #59 head；本地 `npm run verify` 268/268、`npm run build` 通过；最终 SHA 与 CI 以 PR #59 最新 commit 的 check 为准（不在本记录自引用）。
+- 独立复核：本轮 T02 代码改动由无先在上下文 Reviewer 对最终候选复核，结论记录在 PR #59 回执；不以作者自述替代。
+- 停止：AC05 外部阻塞与非阻塞遗留保留；不合并、不发布、不部署，等待 Owner 对具体 PR 的决定。
 
