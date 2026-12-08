@@ -219,12 +219,12 @@
 
 > 编号约定（2026-12-08 起，纠正混淆）：本轮整改项为 P01–P10（全局）；试点内部验收为 **PAC01–PAC05**（对应试点 `GOVERNANCE_LEDGER.md` 原来的 AC01–AC05），试点任务为 **PT01–PT04**；全局验收仍为 **AC01–AC12**。下文不再用裸 “AC05” 指代试点。
 
-- **工作分支**：`feat/agent-consumable-workbench`，base `b2dd61f405712d764e83003a22f50470f952e3f9`（PR #58 head），stacked PR #59（base `docs/evidence-driven-delivery-20261207`），未经 Owner 批准不合并。
-- **候选 SHA**：2026-12-08 第二轮代码 `ce4ebfc`（任务源/总账/文案/Spec Kit 映射）+ 复审修复 `7756b25`（sequence 校验与计数渲染）；两轮 `npm run verify` 均为 265/265，`build` 通过。文档收口提交后，最终 SHA 与 CI 以 PR #59 最新 commit 的 check 为准。历史候选 `4f7d2be`（run 47876150459）、`cde927f`（首轮复审 REJECT 后修复）与更早候选不继承到本轮。
+- **工作分支**：`feat/agent-consumable-workbench`，base `b2dd61f405712d764e83003a22f50470f952e3f9`（PR #58 head），stacked PR #59（base `docs/evidence-driven-delivery-20261207`）。2026-12-08 Owner 已批准有条件合并 PR #58 与 PR #59；PR #58 已合入 `main`，PR #59 已重定向到 `main`，合并执行见 §9.15。
+- **候选 SHA**：2026-12-08 第二轮代码 `ce4ebfc`（任务源/总账/文案/Spec Kit 映射）+ 复审修复 `7756b25`（sequence 校验与计数渲染），两轮 `npm run verify` 均为 265/265；最终候选收口（澄清入口）后 `npm run verify` 268/268，`build` 通过。最终 SHA 与 CI 以 PR #59 合并前最新 commit 的 check 为准。历史候选 `4f7d2be`（run 47876150459）、`cde927f`（首轮复审 REJECT 后修复）与更早候选不继承到本轮。
 - **证据索引**：本记录 + §9.13 + PR #59 checks + 隔离试点目录中的测试/回执文件 + 仓库外环境证据目录（`2026-12-07-workbench-pilot-evidence`）+ 第二轮 Spec Kit 脚本输出与分析（`2026-12-08-ac05-native/commands`）+ 浏览器复验截图（`2026-12-07-p01-p10-repro/p07-shots`）；原始日志不进本记录。
 - **当前阻塞**：**AC05 仍未完成**（2026-12-08 第二轮如实保留）。在原试点执行了 Spec Kit 1.4.5 原生脚本并产出 `specs/001-order-approval/*` 工件，但能力层级为 `DOC_FOLLOWED`，无宿主 `/speckit-*` 会话回执；WSL 仍不可用（`0x8007274c`）、无 Linux Node。W09 保持 `PARTIAL_BLOCKED`，AC05 保持 `NOT_RUN/BLOCKED`；试点 PAC05 浏览器主路径已复验 `PASS`（§9.13）。Owner 最小操作见 §9.13.7。
 - **未解决风险**：全局 AC05 宿主原生调用未完成；WSL 不可用；试点持锁进程崩溃需人工清理锁文件（非阻塞 caveat）；`assume-unchanged`/`skip-worktree` 与 Git 忽略规则可隐藏改动，契约是指导而非强制。
-- **下一项获授权任务**：无新的实现任务；剩余为 AC05 外部阻塞（需可用宿主）与 Owner 对 PR #59 的合并决定（代理不合并、不发布、不部署）。
+- **下一项获授权任务**：无新的实现任务；Workbench 功能冻结。剩余为 AC05 外部阻塞（需可用宿主），留待真实项目开发中验证；Owner 已批准有条件合并（2026-12-08），不发布、不部署。
 - **当前待办**：
   - [x] P01–P10 定点整改与回归 A–F（§9.13）。
   - [x] 试点 PAC05 浏览器主路径真实复验（§9.13）。
@@ -233,7 +233,7 @@
   - [x] 第二轮 P03 组合 / P01-P02 任务源一致性 / AI Hero 文案 / Spec Kit 映射与校验（§9.13.7）。
   - [x] 第二轮独立审查 `ce4ebfc`（`PASS_WITH_CAVEATS`；AC05 未证明为 HIGH 已确认）。
   - [ ] AC05 真实原生调用：需 Owner 在交互式宿主执行 `/speckit-*` 并保存会话回执；当前如实保留 `BLOCKED`（§9.13.7）。
-  - [ ] 最终回执与 Owner 合并决定。
+  - [x] Owner 已于 2026-12-08 批准有条件合并；合并执行与保留限制见 §9.15。
   - [x] 回收 Workbench 第五轮独立复审结论：`PASS`。
   - [x] 完成 R01–R08 / AC01–AC12 / W00–W11 最终对账（§9.10）。
   - [x] 更新 PR #59 描述中的候选、CI、审查与试点状态（未合并）。
@@ -567,5 +567,14 @@
 - R01–R08 / AC01–AC12 / W00–W11：仅受 T02 影响的 R02/R03（PASS）、R04（PARTIAL）、AC02/AC04/AC10（PASS）有增强证据；其余维持 §9.10。P01–P10 不变（P06/AC05 仍 BLOCKED）。
 - 最终候选：本节提交后的 PR #59 head；本地 `npm run verify` 268/268、`npm run build` 通过；最终 SHA 与 CI 以 PR #59 最新 commit 的 check 为准（不在本记录自引用）。
 - 独立复核：本轮 T02 代码改动由无先在上下文 Reviewer 对最终候选复核，结论记录在 PR #59 回执；不以作者自述替代。
-- 停止：AC05 外部阻塞与非阻塞遗留保留；不合并、不发布、不部署，等待 Owner 对具体 PR 的决定。
+- 停止：AC05 外部阻塞与非阻塞遗留保留；不发布、不部署。Owner 后续决定见 §9.15（2026-12-08 有条件合并）。
+
+### 9.15 最终合并收口（Owner 授权，2026-12-08）
+
+- **授权范围**：Owner 批准有条件合并 PR #58 与 PR #59，接受 AC05 未完成、AC11 部分验证、D20/H09 尚未实测。仅限这两个已审查 PR 的合并，不代表全部原始验收通过，不授权正式发布、生产部署或新增功能开发。
+- **合并前核对**：PR #58 head `b2dd61f` 与 PR #59 head `5fae8fb` 与已审查候选一致；候选 CI 分别为 run 47768579458 / 47969056890，`verify` 均 SUCCESS；独立审查回执分别为 D19/H08 `PASS_WITH_CAVEATS` 与本 PR 最终候选 `PASS_WITH_CAVEATS`。
+- **合并执行**：PR #58 以 merge commit 合入 `main`（`8ecebc3`）；PR #59 在重定向到 `main` 后重新验证并合并，保留全部已审查提交，不 squash、不重写。最终 `main` SHA 与 CI 记录在合并回执与 PR 状态中。
+- **保留限制（不变）**：全局 **AC05 真实原生调用 = `NOT_RUN/BLOCKED`**；**AC11 = `PASS_WITH_CAVEATS`**；**D20/H09 = `NOT_RUN`**；W09 `PARTIAL_BLOCKED`；R04 `PARTIAL`。取得对应真实证据前不得升级。
+- **后续验证**：上述项在真实项目开发过程中验证；仅当实际使用发现阻碍核心交付的可复现问题时，做最小必要修复。
+- **冻结**：Workbench 功能开发停止；不开启新的全景审计或整改循环；不自动发布新版本、不部署生产。
 
