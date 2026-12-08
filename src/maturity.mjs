@@ -4,11 +4,11 @@
 
 export const MATURITY_LEVELS = Object.freeze([
   { id: "L0", name: "Experiment", meaning: "代码存在，但没有可复现性保证。", targetHint: "Tier D 无目标" },
-  { id: "L1", name: "Reproducible", meaning: "第二个人或 Agent 能按 README 跑起来：依赖、入口和配置可复现。", targetHint: "Tier C 目标" },
-  { id: "L2", name: "Structured", meaning: "测试存在并进入 CI；文档描述真实行为；配置外置。", targetHint: "Tier B 目标" },
-  { id: "L3", name: "Verified", meaning: "每次变更都有验证证据：测试门禁、密钥扫描、评审记录。", targetHint: "Tier A 过渡" },
-  { id: "L4", name: "Production-ready", meaning: "可观测、回滚、备份、事故路径存在并演练过。", targetHint: "Tier A 目标" },
-  { id: "L5", name: "AI-native", meaning: "Agent 可执行契约：AGENTS/CLAUDE 准确、任务路由被遵循、AI 行为有评测。", targetHint: "AI-native 目标" },
+  { id: "L1", name: "Reproducible", meaning: "静态代理指标：README、Profile 与示例配置；实际可复现须另行启动验证。", targetHint: "Tier C 目标" },
+  { id: "L2", name: "Structured", meaning: "静态代理指标：测试入口、CI 配置、文档新鲜度；不证明 CI 实际运行。", targetHint: "Tier B 目标" },
+  { id: "L3", name: "Verified", meaning: "静态代理指标：测试入口、CI 配置、密钥扫描和忽略规则；不证明目标 SHA 的测试或评审已通过。", targetHint: "Tier A 过渡" },
+  { id: "L4", name: "Production-ready", meaning: "生产准备的静态代理指标：回滚记录、CHANGELOG、env 配对；不证明可观测、备份、恢复演练或生产就绪。", targetHint: "Tier A 目标" },
+  { id: "L5", name: "AI-native", meaning: "静态代理指标：Agent 指令、Profile 和适用的 evals 目录；不证明实际调用、遵循或评测通过。", targetHint: "AI-native 目标" },
   { id: "L6", name: "Self-improving", meaning: "事故与摩擦自动转化为规则、测试或 Gate。", targetHint: "只能由长期运行证明" }
 ]);
 

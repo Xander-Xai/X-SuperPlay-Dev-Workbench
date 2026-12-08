@@ -64,6 +64,30 @@
 
 **常见失败**：用前端菜单隐藏代替服务端授权；审计日志可被静默删除；集成无幂等导致重复写入。
 
+### 企业项目实际开工与生产准备
+
+本节是 [企业路线包](../routes/enterprise.md) 的操作解释，不新增 Gate、任务系统或文档模板。真正的企业级交付应使用 Tier A 的目标义务、业务批准的 Scope/AC 与目标仓原生任务。选择工作流与工程等级是两件事：大范围/可追溯项目可选 Spec Kit，常规纵切按原生机制执行；同一需求不混用 AI Hero 与 Spec Kit。已有治理总账直接恢复原文件，遵循 [Brownfield §15](../methods/BROWNFIELD-ENGINEERING.md#15-跨会话恢复)。
+
+| 现有阶段 | 企业项目要做的事 | 可验收结果（在原生工件中记录） |
+|---|---|---|
+| intake | 明确真实业务、利益相关者、业务/工程/安全/运维负责人、权限、预算、交付与支持边界 | 项目目标、授权、责任、停止条件 |
+| discovery | 走查现有业务流程、角色、数据分类、上下游、现行企业规范、真实痛点和非 AI baseline | 现状证据、系统/数据/依赖清单、外部阻断与恢复条件 |
+| specification | 确认业务规则、异常、权限负例、验收人、负载和数据规模、SLO、RTO/RPO、成本、留存、支持范围 | 批准的可测 AC 与非功能验收目标；缺真实数据/约定标 UNKNOWN |
+| architecture | 领域边界、接口和事务、数据/威胁模型、身份权限、审计、部署拓扑、迁移/恢复方案；优先简单架构 | ADR、数据流/契约、信任边界；按实际风险选单体/模块化/分布式，不因企业标签强行微服务或 Kubernetes |
+| planning | 纵切业务，确定依赖/风险/预算/停止；安排真实集成、UAT 与切换窗口；设开发/预发/生产权限 | 原生任务、REQ/AC 追踪、每卡测试和 reviewer |
+| implementation | 按当前卡实现、TDD、契约、事务/幂等、安全边界；分离业务逻辑与外部适配 | 可运行增量、真实测试及候选提交；避免假实现和不必要抽象 |
+| verification | 单元、真实依赖集成、契约、浏览器/目标端、并发/容量/故障/迁移、权限负例、恢复演练；AI 另做真实 Provider Eval | 候选 SHA、环境、原始结果、业务状态、非功能目标对照；Mock 不替代真实集成 |
+| review | 独立 Spec/AC + 工程标准审查；生产准备评审 ORR/PRR、供应链、风险例外与 Owner 决策 | 全量需求处置、阻断清单、真实证据、Go/Hold/No-Go；不自批 |
+| release | 确认签收口径、不可变构建/版本、预发验证、真实备份/迁移/切换及回滚；按授权灰度或计划切换并线上 smoke | 实际 UAT/部署/运行回执、发布身份、回滚或恢复记录；不得把预发当生产 |
+| operation | 观测 SLI/SLO、告警/值班/故障响应、成本、容量、漏洞修复、访问撤销、备份恢复、用户反馈 | 真实监控与事件证据、可行动 runbook、支持责任和恢复演练 |
+| postmortem | 复盘实际结果/事故、处理残余问题，收口 Spec、代码和证据，按变更机制迭代 | 原始需求/发现最终对账、风险与行动责任、达到约定交付目标后停止 |
+
+SLO 是服务目标（如可用性/延迟/错误率），RTO/RPO 是恢复时间与允许的数据损失窗口。阈值由业务、实际数据与合同确定，不预设一套适合全部企业的数字。生产准备评审从设计阶段开始，发布前检查且持续随重大变更更新：在现有 Ticket/PR/验收记录引用候选身份、可观测性、容量/成本、数据恢复、运行/安全责任、外部依赖、供应商退出、合规及风险例外；不另造一套固定报告。关键授权、数据安全与合同强制项不能用风险接受或未执行替代通过。
+
+企业路线当前是保守 Profile，包含 SSO/OIDC/SAML、SCIM、职责分离、WORM、签收等固定门禁。实际系统不必都使用这些技术（例如没有企业 IdP 或独立审批职责的内部工具）；但本次不放宽机器可读 Gate。选择该 Profile 前明确适用范围、客户合同、组织要求和证据；如有不适用的必需项，须由 Owner 明确批准项目级范围/替代控制，并按既有机制处理，当前路由仍要求原 Gate 时保留 BLOCKED/UNKNOWN，不能自动跳过或冒充通过。普通内部工具可先选匹配的较小项目路线，但不能借改路线规避合同、安全和生产义务。
+
+实践依据：[NIST SSDF](https://csrc.nist.gov/pubs/sp/800/218/final)、[OWASP secure SDLC](https://devguide.owasp.org/en/02-foundations/02-secure-development/)、[Google SRE PRR](https://sre.google/sre-book/evolving-sre-engagement-model/)、[AWS ORR](https://docs.aws.amazon.com/wellarchitected/latest/framework/ops05-bp04.html)、[Mercari checklist](https://github.com/mercari/production-readiness-checklist/blob/master/docs/guides/check-production-readiness.md)。它们支持将安全、运维准备及真实验收嵌入生命周期，不构成此仓的企业认证。目标项目端到端企业交付仍 NOT_RUN。
+
 ---
 
 ## 微信小程序

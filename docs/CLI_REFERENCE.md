@@ -4,7 +4,7 @@
 
 ## 1. 安装、更新与卸载（本地全局 `xander`）
 
-需要先在本地克隆 `X-SuperPlay-Dev-Workbench`（本仓库保持 `private: true`，不发布到 npm 公共仓库）。
+需要先在本地克隆 `X-SuperPlay-Dev-Workbench`（npm 包设置为 `private: true`，不发布到 npm 公共仓库；GitHub 仓库为公开仓库）。
 
 - **前置检查**（建议先确认没有同名冲突，不覆盖其他全局工具）：
   - `node -v`（要求 `>=20`）、`npm -v`、`npm prefix -g`
@@ -82,7 +82,7 @@ xander playbook brownfield
 - Spec Kit：`.specify/feature.json` 指向的 `specs/<n>-<feature>/` 中的 `spec.md`、`tasks.md` 复选框。
 - Git：当前 branch、HEAD 与 clean / dirty 状态。
 
-它只读，不写任务数据库，也不把摘要提升为权威来源。输出中的 `next` 是建议，不是自动执行。AI Hero 的 issue 可能配置在 GitHub / GitLab；此时进度看远端 tracker，`xander status` 只读本地 `.scratch`。
+它只读，不写任务数据库，也不把摘要提升为权威来源。输出中的 `next` 是建议，不是自动执行。AI Hero 的 issue 可能配置在 GitHub / GitLab；此时进度看远端 tracker，`xander status` 只读本地 `.scratch`。任意自定义 Markdown 治理总账不属于该命令的解析范围；若 Owner 已指定总账，Agent 应直接读取并在授权范围内原地更新，不把 CLI 未识别解释成空任务或重新初始化，也不建立平行任务源。
 
 ### 原生工作流入口（不属于 xander）
 

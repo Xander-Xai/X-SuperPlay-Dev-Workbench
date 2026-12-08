@@ -8,7 +8,7 @@
 
 ## 跨会话恢复与单切片纪律
 
-1. **先恢复方向（只读）**：核对目标仓 `AGENTS.md` / `CLAUDE.md`、已批准 Spec/AC、现有 Git（`HEAD` / dirty / 开放 PR）与 `xander status --target <dir>`（读取 AI Hero `.scratch/` 或 Spec Kit `specs/`），不另建第二套任务数据库。
+1. **先恢复方向（只读）**：核对目标仓 `AGENTS.md` / `CLAUDE.md`、已批准 Spec/AC、现有 Git（`HEAD` / dirty / 开放 PR）与 `xander status --target <dir>`（只读支持的 AI Hero `.scratch/` 或 Spec Kit `specs/`）。若有 Owner 指定治理总账，直接读取原文件并原地更新，遵循 [Brownfield §15](methods/BROWNFIELD-ENGINEERING.md#15-跨会话恢复)，不另建第二套任务数据库；CLI 未识别不等于空任务。
 2. **明确版本边界**：确认本期最小闭环、Non-goals 与停止条件；新发现的非阻塞想法记入 Backlog，不在当前切片顺手改整套架构。
 3. **一次只推一张卡**：依赖未满足或权限不明时停在 `BLOCKED`，每假设最多两次无新证据修复即停止并汇报。
 
@@ -26,7 +26,7 @@
 Profile 组合：
 
 - SaaS：`saas + web + backend`；租户隔离、会话、迁移/回滚、支付边界。
-- 企业系统：`enterprise + web + backend`；RBAC/SSO、集成契约、迁移、UAT。
+- 企业系统：`enterprise + web + backend`；生产目标选择 Tier A，按 [企业路线包](routes/enterprise.md) 及 [企业实际交付/生产准备指南](learning/PRODUCT-GUIDES.md#企业-web--管理系统) 确认角色、权限、集成、SLO、RTO/RPO、迁移、UAT 与运维责任。
 - 小程序：`mini-program + backend`；平台登录、合法域名、真机、提审。
 - APP：`mobile + <flutter|react-native|android|ios> + backend`，不同时安装四种端。
 - AI：追加 `ai-application`，按需再追加 `rag` / `agent`；评测是必需义务。
@@ -47,7 +47,7 @@ Tier C/D 可以把 `specification` / `architecture` 标为 optional，但必须�
 
 ## 09–11 发布、观察与方法升级
 
-发布前确认备份、数据迁移、回滚方式、权限与审批。记录具体版本、构建、设备和平台回执。监控错误、性能、成本与用户反馈；在项目仓形成复盘。
+发布前确认备份、数据迁移、回滚方式、权限与审批；企业项目从设计开始持续做生产准备评审，最终核查真实恢复、运行责任、容量、告警和 Go/Hold/No-Go 证据。记录具体版本、构建、设备和平台回执。监控错误、性能、成本与用户反馈；在项目仓形成复盘。
 
 复盘分类为：需求模板 / 文档更新 / AGENTS 规则 / Skill 候选 / 测试 / Hook / CI Gate。优先让已有检查捕捉重复错误，而不是不断增加新文档。经过不同任务真实复用和验证后，再向 Workbench 提出 Skill 或 Gate 改进。
 

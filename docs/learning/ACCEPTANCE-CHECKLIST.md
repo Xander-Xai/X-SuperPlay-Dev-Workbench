@@ -2,6 +2,8 @@
 
 > 本页记录本轮文档任务的验收结果。`DOCUMENTED` 只表示文档覆盖，不表示运行时实现或真实项目执行。
 
+> **2026-12-07 说明**：以下验收为原学习文档的历史快照，不是当前安装/实现或 CI 回执。内置候选 Skills、Starter/Workspace 等已退役，现行能力图为 `TAXONOMY`。本轮两次调研及最新覆盖清单见 [同一研究记录](../research/2026-12-07-evidence-driven-vibe-coding.md)，实际工作流与真实试点状态见 [AGENT_SKILL_LOAD](../AGENT_SKILL_LOAD.md) 及 Issue #3。
+
 ## 1. 十七项文档验收
 
 | # | 检查项 | 结论 | 证据 |

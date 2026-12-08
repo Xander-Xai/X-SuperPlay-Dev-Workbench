@@ -38,3 +38,12 @@ This public repository owns the **website, public engineering methodology/adapta
 ## Acceptance
 
 No evidence, no DONE. PR merged does not mean site published. Agent outputs are proposals until the user and project verify them.
+
+## Evidence-driven delivery and drift control
+
+- The approved intent/spec/acceptance criteria and selected upstream's native task records are authoritative; chat summaries, agent reports and new prompts are not authorization to change scope or close a task. Preserve stable requirement/task/finding IDs, update existing records in place, preserve residuals and Git history. Do not create a parallel task database or lifecycle.
+- Implementation plans may change within approved contracts; changing goals, non-goals, acceptance thresholds or required gates requires a recorded owner decision with impact and rollback. Record new findings against existing IDs or as new scoped items; do not discard old findings.
+- Writers report evidence ready, not independently accept high-risk changes. Reviewers inspect original contract, exact candidate SHA/diff, actual tests and runtime artifacts, including negative controls and test changes. Missing, skipped, mocked or stale evidence must not be promoted. Another model's agreement is not proof.
+- Reuse project-local CI/permissions/checks, protect approved acceptance tests, apply risk-based governance and stop at approved delivery target. Workbench documents the protocol; it does not enforce it in every runtime. See [method](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) and [pilot](docs/methods/PROJECT-PILOT.md).
+
+- Prefer the smallest sufficient change, not the fewest lines. Reuse proven mechanisms; avoid unsolicited abstractions, compatibility layers, flags, dependencies, cleanup and new reports. Preserve required security, error semantics, tests and acceptance. Before deleting apparently unused code or artifacts, verify consumers (including dynamic/remote entry points), retention, unique evidence, authorization and rollback. Keep current docs accurate; consolidate/retire stale context after acceptance instead of accumulating rules. Apply [artifact lifecycle](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) and [bounded cleanup](docs/methods/BROWNFIELD-ENGINEERING.md) within the existing workflow.

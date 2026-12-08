@@ -4,6 +4,8 @@
 >
 > 核验时间：2026-10-31（外部来源）；本地 Skills 于 2026-11-01 扩展至 14 个。核验方式：GitHub API 读取仓库 tree 与 LICENSE，未安装、未执行任何第三方 Skill。
 
+> **2026-12-07 现行入口说明**：下文保留 2026-10/11 的学习映射与研究 pin 快照；2026-11-30 已退役内置 Skills 和安装器。`src/catalog.mjs` 的当前 `SKILLS` 为只读 `TAXONOMY`（能力分类），并非本地可安装 Skill。历史 `CANDIDATE` 和 Spec Kit v1.2.5 等不得作为当前安装状态/版本。当前固定安装版本及宿主实际调用证据分别见 [上游来源](../methods/UPSTREAM-SOURCES.md)、[AGENT_SKILL_LOAD](../AGENT_SKILL_LOAD.md)；以 `xander recommend` / `upstream plan` 为现行入口。
+
 ## 0. 术语边界
 
 | 概念 | 是什么 | 不是什么 |
@@ -16,7 +18,7 @@
 | **Harness** | Agent 的执行环境：上下文、工具、权限、测试反馈 | 不是提示词，不是 Loop |
 | **Loop Runner** | 自动迭代执行器 | 本仓库未实现 |
 
-## 1. 本地候选 Skills（14 个，全部 CANDIDATE）
+## 1. 历史本地候选 Skills（2026-11-01 快照，已退役实现）
 
 来源：`src/catalog.mjs` 的冻结快照语义重写；许可证 `MIT`；未在真实项目执行。
 
