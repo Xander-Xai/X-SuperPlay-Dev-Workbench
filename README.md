@@ -29,7 +29,7 @@
 | 概念 | 事实（2026-12-08 核查） |
 |---|---|
 | 稳定 Release | `v0.7.1`，tag 指向 `3b17836`（2026-12-02）。含 `xander audit/recommend/upstream/status` 等命令，**不含** `xander plan`。 |
-| 最新 `main` | `94cbff5`（PR #58、#59 合并后，2026-12-08）。在 v0.7.1 之上新增 `xander plan` / `AGENT_EXECUTION_CONTRACT`（`src/agent-contract.mjs`、`tools/agent-cli.mjs`、`tools/native-progress.mjs`）。**尚未正式打 tag**。 |
+| 最新 `main` | 以 [main 提交历史](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/commits/main) 为当前状态（本文核查基线 `94cbff5`，PR #58/#59 合并后；其后 #57 仅更新 CI Action 版本）。在 v0.7.1 之上新增 `xander plan` / `AGENT_EXECUTION_CONTRACT`（`src/agent-contract.mjs`、`tools/agent-cli.mjs`、`tools/native-progress.mjs`）。**尚未正式打 tag**。 |
 | `xander version` | 稳定标签与最新 `main` 都打印 `0.7.1`（main 尚未做下一版本号）。**不要**据此假设两者能力相同。 |
 | npm 发布 | `private: true`，不发布到 npm 公共仓库；GitHub 为公开仓库，安装来源是固定 Git 标签。 |
 
@@ -125,10 +125,10 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 
 ## 6. 从提示词到可验收交付（日常方法）
 
-不要把聊天记录当任务权威，也不要每轮重写整个计划。先选一个原生工作流，让本地 Agent 直接读批准的 Spec、任务状态与证据；风险决定是否需要独立 Reviewer。
+不要把聊天记录当任务权威，也不要每轮重写整个计划。日常执行统一以 [docs/AGENT_ENTRY.md](docs/AGENT_ENTRY.md) + `xander plan` 为**外部 Agent 的推荐入口**：先取只读执行契约，再让本地 Agent 直接读批准的 Spec、任务状态与证据；风险决定是否需要独立 Reviewer。`xander recommend` 是**独立选型工具**，只在尚无既有工作流 footprint 时用于挑选主工作流；目标已有获批准的工作流时由 `xander plan` 恢复它（`recovered`），`recommend` 不应覆盖该恢复。
 
 1. 在目标环境确认 `node -v`、`xander version`、`xander audit .`；Windows 与 WSL 分别验证，不把文件安装当工作流通过。
-2. 用 `xander recommend` 选唯一工作流，按原生入口澄清需求、确认 AC、拆纵向 Ticket。已有存量治理总账或原生任务系统就复用，不重建。
+2. 运行 `xander plan` 取执行契约，按原生入口澄清需求、确认 AC、拆纵向 Ticket。仅在确实没有既有工作流时才用 `xander recommend` 选主工作流；已有原生任务系统或治理总账就复用，不重建。
 3. Agent 每次读取当前任务及基线 SHA，执行有界实现/测试/审查，原地更新原生任务状态或 Owner 指定的原治理总账。`xander status --target .` 只读支持的原生格式，不解析任意 Markdown 总账；后者直接读取指定原文件。阶段证据就绪不等于最终验收。
 4. 按产品风险验证真实端到端、安全、性能、部署、回滚及用户验收；检查最小充分实现，交付时同步现行规范并按保留策略收口临时产物。达到批准交付目标即停止。
 
@@ -164,7 +164,9 @@ xander status --target .
 - `upstream install` 与 `upstream restore` 是唯一可能联网的命令；只有同时给出 `--apply --confirm-reviewed` 才会调用固定版本的官方安装器。
 - 普通用户首次使用**不需要**先运行完整测试套件，也不需要启动本地网页。
 
-企业项目：`xander route-pack enterprise --json` 查看专项路线，`xander task feature --type=enterprise --tier=A --mode=new --json` 查看任务证据计划（已有项目改 `--mode=existing`）；主工作流仍由 `xander recommend --task feature --scope large --risk high --type enterprise --traceability --json` 选择。详见 [企业 Web / 管理系统指南](docs/learning/PRODUCT-GUIDES.md)。静态 `maturity` 不代表生产就绪。
+企业项目——**新任务选型**：`xander route-pack enterprise --json` 查看专项路线，`xander task feature --type=enterprise --tier=A --mode=new --json` 查看任务证据计划，主工作流由 `xander recommend --task feature --scope large --risk high --type enterprise --traceability --json` 选择。
+
+企业项目——**原生任务恢复**：已有批准 Spec / 原生任务系统 / 治理总账时，用 `xander plan --target <项目> --type enterprise --mode existing --requirement approved --requirement-ref <ID> --json`（或 `--ledger <总账>`）恢复既有工作流与下一项获授权任务，不重新选型、不重建任务体系。详见 [企业 Web / 管理系统指南](docs/learning/PRODUCT-GUIDES.md)。静态 `maturity` 不代表生产就绪。
 
 ## 8. 核心能力与架构
 
@@ -266,10 +268,10 @@ X-SuperPlay-Dev-Workbench/
 
 ## 12. 版本与发布
 
-- 运行时版本在 `package.json` 与 `src/catalog.mjs` 的 `RUNTIME.version`，当前 `0.7.1`（最新 `main` 相对 v0.7.1 有尚未发版的增量）。
+- **稳定 Release**：Git tag + [GitHub Releases](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/releases) 是版本追溯的唯一权威来源；当前稳定标签为 `v0.7.1`，本仓不维护第二份 `CHANGELOG.md`。
+- **未发版 `main`**：相对 `v0.7.1` 仍有尚未打 tag 的增量（含 `xander plan` / `AGENT_EXECUTION_CONTRACT`）。`package.json` 与 `src/catalog.mjs` 的 `RUNTIME.version` 仍为 `0.7.1`，不能据此判断 `main` 与标签能力相同。
+- **静态发布**：`main` 合并后由 [Pages 工作流](.github/workflows/pages.yml) 部署[在线工作台](https://xander-xai.github.io/X-SuperPlay-Dev-Workbench/)；这只是本仓静态站点的部署，不是版本发布，也不发布 npm 包或服务端。
 - `v0.7.0` 标签的发布提交早于 MIT LICENSE，从该标签安装的副本不包含 LICENSE；`v0.7.1` 起稳定标签包含 LICENSE。
-- 版本追溯以 [GitHub Releases](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/releases) 为唯一权威来源；本仓不维护第二份 `CHANGELOG.md`。
-- 发布即 `main` 合并后由 [Pages 工作流](.github/workflows/pages.yml) 部署静态站点；没有 npm 包发布或服务端部署。
 
 ## 13. 贡献、安全与许可
 
