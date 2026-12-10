@@ -1217,7 +1217,7 @@ function cmdDoctor(argv) {
     const f = join(root, name);
     if (!isFile(f)) continue;
     const text = readText(f) ?? "";
-    const rx = /(?:```|~~~)(?:powershell|pwsh|sh|bash|shell)?\n([\s\S]*?)(?:```|~~~)/g;
+    const rx = /(?:```|~~~)(?:powershell|pwsh|sh|bash|shell)?\r?\n([\s\S]*?)(?:```|~~~)/g;
     let m;
     while ((m = rx.exec(text))) {
       for (const line of m[1].split(/\r?\n/)) {
