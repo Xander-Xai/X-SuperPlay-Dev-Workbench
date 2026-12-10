@@ -609,7 +609,7 @@ test("release route without a review stage still blocks same-person closure", ()
   ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
   const same = contract({
     route, evidence, recommendation: recommend({ task: "release" }),
-    options: { reviewer: "Agent A", implementer: "agent a", releaseAuthorized: true, risk: "high" }
+    options: { reviewer: "Agent  A", implementer: "agent a", releaseAuthorized: true, risk: "high" }
   });
   assert.equal(same.decision.type, "NEEDS_INDEPENDENT_REVIEW");
   const oneSide = contract({

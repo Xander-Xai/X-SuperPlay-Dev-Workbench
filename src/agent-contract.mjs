@@ -155,7 +155,7 @@ function summarizeStageGate(st, required = []) {
   };
 }
 
-const normalizedId = v => (isNonEmptyString(v) ? v.trim().toLowerCase() : "");
+const normalizedId = v => (isNonEmptyString(v) ? v.trim().toLowerCase().replace(/\s+/g, " ") : "");
 
 // Independent review is a risk/tier/gate decision, not "does this route list a
 // review stage". Distinct declared strings are not proof of two real executors.

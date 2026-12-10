@@ -23,10 +23,10 @@ function repo() {
 
 test("known upstream reports equal, ahead, behind and diverged without network", () => {
   const origin = repo();
-  const local = repo();
-  git(local, ["remote", "add", "origin", origin]);
-  git(local, ["fetch", "origin"]);
-  git(local, ["branch", "--set-upstream-to=origin/main"]);
+  const local = mkdtempSync(join(tmpdir(), "wb-upstream-"));
+  git(local, ["clone", origin, "."]);
+  git(local, ["config", "user.email", "test@example.invalid"]);
+  git(local, ["config", "user.name", "upstream-test"]);
   let state = knownUpstream(local);
   assert.equal(state.ahead, 0);
   assert.equal(state.behind, 0);
