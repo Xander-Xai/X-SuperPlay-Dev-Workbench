@@ -632,13 +632,31 @@ test("imported declarations are not mapped to COMPLETE or VERIFIED", () => {
   });
   assert.equal(c.evidence.trusted, false);
   assert.equal(c.evidence.status, "IMPORTED_NOT_TRUSTED");
-  if (c.decision.type === "STOP") {
-    assert.equal(c.decision.stopReason, "DECLARATIONS_RECORDED");
-    assert.equal(c.decision.loopTerminal, null);
-    assert.equal(c.gates.deliveryState.consumerAccepted, false);
-  } else {
-    assert.notEqual(c.decision.stopReason, "COMPLETE");
-  }
+  assert.equal(c.decision.type, "STOP");
+  assert.equal(c.decision.stopReason, "DECLARATIONS_RECORDED");
+  assert.equal(c.decision.loopTerminal, null);
+  assert.equal(c.gates.deliveryState.consumerAccepted, false);
+});
+
+test("a tier that requires review cannot be skipped because risk is low", () => {
+  const items = [
+    verified("implementation", "test"),
+    verified("verification", "test"),
+    verified("verification", "receipt"),
+    verified("verification", "integration-probe")
+  ];
+  const evidence = report(items, { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
+  const unrereviewed = contract({ task: "performance", evidence, options: { risk: "low", scope: "small" } });
+  assert.equal(unrereviewed.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+  assert.ok(unrereviewed.decision.reasons.some(r => r.code === "INDEPENDENT_REVIEW_REQUIRED"));
+
+  const reviewed = contract({
+    task: "performance",
+    evidence: report([...items, verified("verification", "review")], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD }),
+    options: { risk: "low", scope: "small", reviewer: "reviewer-b", implementer: "implementer-a" }
+  });
+  assert.notEqual(reviewed.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+  assert.ok(reviewed.decision.reasons.some(r => r.code === "INDEPENDENT_REVIEW_DECLARED"));
 });
 
 test("low-risk documentation does not force an independent-review workflow", () => {

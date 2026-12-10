@@ -171,7 +171,7 @@ function reviewRequired(route, options) {
   if (releaseLike) return true;
   if (taskId === "security") return true;
   if (risk === "high" || risk === "medium") return true;
-  if (route?.tier?.review === "required" && risk !== "low") return true;
+  if (route?.tier?.review === "required") return true;
   return false;
 }
 

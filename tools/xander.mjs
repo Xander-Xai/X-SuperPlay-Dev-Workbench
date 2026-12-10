@@ -1187,7 +1187,15 @@ function cmdDoctor(argv) {
   const root = resolve(repoArg);
   if (!isDir(root)) { console.error("FAIL: not a directory: " + root); return 2; }
   const findings = [];
-  const add = (kind, location, evidence, recommendation) => findings.push({ kind, location, evidence, recommendation });
+  const behindKnown = (targetRepoState(root).upstream?.behind ?? 0) > 0;
+  const add = (kind, location, evidence, recommendation) => findings.push({
+    kind,
+    location,
+    evidence: behindKnown && /(link target missing|script does not exist)/i.test(evidence)
+      ? evidence + " (local absence only; checkout is behind the known upstream ref, not proof the file is absent upstream)"
+      : evidence,
+    recommendation
+  });
 
   for (const fp of collectRepoFiles(root, { mode: "quality" }).files) {
     if (extnameLower(fp) !== ".md") continue;
