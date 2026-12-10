@@ -183,3 +183,37 @@ test("an equal known ref is not reported as live remote equality", () => {
     assert.equal(git(local, ["rev-parse", "origin/main"]), git(origin, ["rev-parse", "HEAD~1"]));
   });
 });
+
+test("doctor qualifies missing links and scripts only when behind the known upstream", () => {
+  const origin = repo();
+  const local = mkdtempSync(join(tmpdir(), "wb-upstream-"));
+  withCleanup([origin, local], () => {
+    writeFileSync(join(origin, "README.md"), "# Fixture\n\n[Guide](guide.md)\n\n```bash\ncheck.sh\n```\n");
+    git(origin, ["add", "README.md"]);
+    git(origin, ["commit", "-m", "document paths"]);
+    git(local, ["clone", origin, "."]);
+    const qualifier = "local absence only; checkout is behind the known upstream ref, not proof the file is absent upstream";
+    const equal = runXander(["doctor", local]);
+    assert.equal(equal.status, 1, equal.stderr);
+    assert.match(equal.stdout, /link target missing: guide\.md/);
+    assert.match(equal.stdout, /documented script does not exist: check\.sh/);
+    assert.ok(!equal.stdout.includes(qualifier), equal.stdout);
+
+    writeFileSync(join(origin, "guide.md"), "# Guide\n");
+    writeFileSync(join(origin, "check.sh"), "#!/bin/sh\nexit 0\n");
+    git(origin, ["add", "guide.md", "check.sh"]);
+    git(origin, ["commit", "-m", "supply documented paths"]);
+    git(local, ["fetch", "origin"]);
+    const tracked = git(local, ["rev-parse", "origin/main"]);
+    const head = git(local, ["rev-parse", "HEAD"]);
+    const before = git(local, ["status", "--porcelain"]);
+    assert.equal(knownUpstream(local).behind, 1);
+    const behind = runXander(["doctor", local]);
+    assert.equal(behind.status, 1, behind.stderr);
+    assert.ok(behind.stdout.includes("link target missing: guide.md (" + qualifier + ")"), behind.stdout);
+    assert.ok(behind.stdout.includes("documented script does not exist: check.sh (" + qualifier + ")"), behind.stdout);
+    assert.equal(git(local, ["rev-parse", "HEAD"]), head);
+    assert.equal(git(local, ["rev-parse", "origin/main"]), tracked);
+    assert.equal(git(local, ["status", "--porcelain"]), before);
+  });
+});
