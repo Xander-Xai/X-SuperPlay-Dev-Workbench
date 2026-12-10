@@ -659,6 +659,21 @@ test("a tier that requires review cannot be skipped because risk is low", () => 
   assert.ok(reviewed.decision.reasons.some(r => r.code === "INDEPENDENT_REVIEW_DECLARED"));
 });
 
+test("tiers whose review is recommended or optional do not force it for low-risk work", () => {
+  const evidence = report([
+    verified("implementation", "test"),
+    verified("verification", "test"),
+    verified("verification", "receipt"),
+    verified("verification", "integration-probe")
+  ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
+  for (const tier of ["C", "D"]) {
+    const route = composeRoute({ type: "saas", task: "performance", tier, mode: "new", impact: "unknown" });
+    const c = contract({ route, evidence, options: { risk: "low", scope: "small" } });
+    assert.notEqual(c.decision.type, "NEEDS_INDEPENDENT_REVIEW", tier);
+    assert.ok(!c.decision.reasons.some(r => r.code === "INDEPENDENT_REVIEW_REQUIRED"), tier);
+  }
+});
+
 test("low-risk documentation does not force an independent-review workflow", () => {
   const c = contract({
     task: "documentation",
