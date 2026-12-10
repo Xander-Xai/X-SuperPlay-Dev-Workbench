@@ -720,3 +720,29 @@ test("a bounded low-risk doc fix is not forced onto a ledger", () => {
   assert.equal(c.decision.type, "CAN_EXECUTE");
   assert.ok(!c.decision.reasons.some(r => r.code === "REQUIREMENT_REF_NOT_TASK_INPUT"));
 });
+
+test("target.observed and ledger.summary preserve read-only separation without inferring VERIFIED", () => {
+  const c = contract({
+    targetExtra: {
+      observed: { language: "python", stack: null, profiles: [], hasEngineeringProfile: true, detectedLanguages: ["python"] }
+    },
+    requirement: {
+      status: "approved",
+      refs: [],
+      ledger: {
+        path: "docs/ledger.md",
+        exists: true,
+        nonEmpty: true,
+        title: "Ledger",
+        summary: { mode: "READ_ONLY_INDEX_NOT_PARSED", authoritative: false, verifiedInferred: 0, bytes: 120, lines: 8, headings: ["Ledger", "Items"] }
+      }
+    }
+  });
+  assert.deepEqual(validateAgentContract(c), []);
+  assert.equal(c.target.observed.language, "python");
+  assert.equal(c.requirement.ledger.summary.authoritative, false);
+  assert.equal(c.requirement.ledger.summary.verifiedInferred, 0);
+  const text = renderAgentContractText(c);
+  assert.match(text, /观测栈：语言 python/);
+  assert.match(text, /8 行，章节 2，未解析/);
+});

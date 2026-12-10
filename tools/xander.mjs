@@ -37,7 +37,7 @@ const STATUS_ORDER = { PASS: 0, NOT_APPLICABLE: 1, WARN: 2, UNKNOWN: 3, FAIL: 4 
 const IGNORED_DIRS = new Set([".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".pytest_cache", "_worktrees"]);
 const IGNORED_PATHS = new Set([".claude/worktrees", ".agents/worktrees", ".opencode/worktrees"]);
 const MAX_SCAN_BYTES = 2 * 1024 * 1024;
-const SCAN_EXTS = new Set([".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".go", ".yaml", ".yml", ".json", ".md", ".toml", ".sh", ".ps1", ".env", ".txt", ".pem", ".key", ".p12", ".pfx"]);
+const SCAN_EXTS = new Set([".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".go", ".yaml", ".yml", ".json", ".md", ".toml", ".ini", ".cfg", ".conf", ".sh", ".ps1", ".env", ".txt", ".pem", ".key", ".p12", ".pfx"]);
 const SCAN_NAMES = new Set([".env.example", ".npmrc", ".pypirc", ".netrc", ".git-credentials", "Dockerfile", "Makefile", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]);
 
 const readText = p => { try { return readFileSync(p, "utf8"); } catch { return null; } };
@@ -815,11 +815,31 @@ function buildAudit(root) {
     else add("tests.present", "WARN", "no tests detected", "quality.unit_tests");
   }
 
+  const envKeys = new Set();
+  if (isFile(envExample)) for (const line of (readText(envExample) ?? "").split(/\r?\n/)) {
+    const m = line.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)=/); if (m) envKeys.add(m[1]);
+  }
+  const isTestSource = fp => {
+    const rel = relative(root, fp).split(sep).join("/");
+    return /(?:^|\/)(?:test|tests|spec)\//.test(rel) || /(?:^test_|_test\.|\.test\.|\.spec\.)/.test(basename(fp));
+  };
+
   const aiProfiles = ["ai-application", "rag", "agent"].filter(p => profiles.includes(p));
-  if (aiProfiles.length) {
-    const present = ["evals", "evaluation", "tests/eval", "tests/evals", "benchmark", "benchmarks"].some(d => isDir(join(root, d)));
-    add("evals.present", present ? "PASS" : "WARN", present ? "" : "profiles " + aiProfiles.join(",") + " declared but no evals directory", "quality.evals");
-  } else add("evals.present", "NOT_APPLICABLE", "no AI profiles declared");
+  const evalDirs = ["evals", "evaluation", "tests/eval", "tests/evals", "benchmark", "benchmarks"].filter(d => isDir(join(root, d)));
+  const evalFiles = qualityFiles
+    .map(fp => relative(root, fp).split(sep).join("/"))
+    .filter(rel => /(?:^|\/)(?:scripts\/eval[^/]*|eval[-_]?replay[^/]*|[^/]*eval[-_]?samples[^/]*)\.(?:py|mjs|js|ts|json|jsonl|ya?ml)$/i.test(rel) ||
+      /(?:^|\/)docs\/evidence\/[^/]*eval[^/]*\.json$/i.test(rel));
+  const evalHits = [...evalDirs, ...evalFiles];
+  if (evalHits.length) {
+    add("evals.present", "PASS", "eval artifacts detected: " + evalHits.slice(0, 3).join(", "), "quality.evals");
+  } else if (aiProfiles.length) {
+    add("evals.present", "WARN", "profiles " + aiProfiles.join(",") + " declared but no evals directory or eval artifacts found", "quality.evals");
+  } else if (!ep) {
+    add("evals.present", "UNKNOWN", "ENGINEERING_PROFILE.yaml missing and no eval artifacts detected; eval applicability unknown", "quality.evals");
+  } else {
+    add("evals.present", "NOT_APPLICABLE", "no AI profiles or eval artifacts detected");
+  }
 
   const ciDir = join(root, ".github", "workflows");
   let ciFiles = [];
@@ -828,32 +848,68 @@ function buildAudit(root) {
   else if (["A", "B"].includes(tier)) add("ci.present", "WARN", "no CI workflows — verification not repeatable", "quality.ci");
   else add("ci.present", "NOT_APPLICABLE", "no CI (tier C/D)");
 
-  const ctCandidates = ["STATE.md", "docs/current-state.md", "docs/reference/current-state.md", "CURRENT_STATE.md"].map(f => join(root, f));
-  const ct = ctCandidates.find(isFile);
-  if (ct) {
-    const text = readText(ct) ?? "";
+  const customCurrentState = typeof ep?.docs?.current_state === "string" &&
+    !isAbsolute(ep.docs.current_state) &&
+    !ep.docs.current_state.split(/[\\/]/).includes("..")
+    ? [ep.docs.current_state]
+    : [];
+  const ctRelCandidates = [
+    ...customCurrentState,
+    "STATE.md", "docs/current-state.md", "docs/reference/current-state.md", "CURRENT_STATE.md",
+    "STATUS.md", "docs/STATUS.md", "docs/implementation/STATUS.md"
+  ];
+  const ctRel = ctRelCandidates.find(rel => isFile(join(root, rel)));
+  if (ctRel) {
+    const text = readText(join(root, ctRel)) ?? "";
     const m = text.match(/last_verified[:=]\s*(\d{4}-\d{2}-\d{2})/);
-    if (!m) add("docs.freshness", "WARN", "current-truth file lacks last_verified", "docs.freshness");
+    if (!m) add("docs.freshness", "UNKNOWN", ctRel + " found without explicit last_verified: YYYY-MM-DD; freshness unverified", "docs.freshness");
     else {
       const age = Math.floor((Date.now() - Date.parse(m[1] + "T00:00:00Z")) / 86400000);
-      if (age > 30 && ["A", "B"].includes(tier)) add("docs.freshness", "WARN", "current truth " + age + "d stale", "docs.freshness");
-      else add("docs.freshness", "PASS", "last_verified " + m[1] + " (" + age + "d)");
+      if (age > 30 && ["A", "B"].includes(tier)) add("docs.freshness", "WARN", ctRel + " " + age + "d stale", "docs.freshness");
+      else add("docs.freshness", "PASS", ctRel + " last_verified " + m[1] + " (" + age + "d)");
     }
-  } else add("docs.freshness", "NOT_APPLICABLE", "no current-truth file");
+  } else {
+    const fallbackStatusDoc = qualityFiles
+      .map(fp => relative(root, fp).split(sep).join("/"))
+      .find(rel => !/^(?:docs\/history|docs\/research|test|tests)\//.test(rel) && /(?:^|\/)(?:STATUS|CURRENT_STATE|STATE)\.md$/i.test(rel));
+    if (fallbackStatusDoc) add("docs.freshness", "UNKNOWN", "status doc " + fallbackStatusDoc + " lacks standard current-truth contract; freshness unverified", "docs.freshness");
+    else add("docs.freshness", "NOT_APPLICABLE", "no current-truth file");
+  }
 
   const securityExceptions = (Array.isArray(ep?.exceptions) ? ep.exceptions : [])
     .filter(ex => ex && typeof ex === "object" && String(ex.rule ?? "") === "security.secret_scan");
   if (securityExceptions.length)
     add("security.secret_scan_exception", "FAIL", securityExceptions.length + " project exception(s) target security.secret_scan; secret findings cannot be waived", "security.secret_scan");
 
-  function scanTextForSecrets(text, rel, findings) {
+  const DISALLOWED_SYNTHETIC_EXTS = new Set([".pem", ".key", ".p12", ".pfx", ".ini", ".cfg", ".conf", ".env"]);
+  const DISALLOWED_SYNTHETIC_NAMES = new Set([".npmrc", ".pypirc", ".netrc", ".git-credentials", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"]);
+  const isTestOrDocPath = rel => {
+    const clean = rel.replace(/ \(staged(?::\d+)?\)$/, "");
+    const base = basename(clean);
+    const lowerBase = base.toLowerCase();
+    if (lowerBase.startsWith(".env") || /\.env(?:\.|$)/.test(lowerBase)) return false;
+    if (DISALLOWED_SYNTHETIC_EXTS.has(extnameLower(lowerBase)) || DISALLOWED_SYNTHETIC_NAMES.has(lowerBase)) return false;
+    return /(?:^|\/)(?:test|tests|spec|specs|fixtures|__tests__|docs)\//.test(clean) ||
+      /(?:^test_|_test\.|\.test\.|\.spec\.)/.test(base);
+  };
+  const hasSyntheticFixtureMarker = lineText => /\bxander-ignore:\s*synthetic-fixture\b/i.test(lineText);
+
+  function scanTextForSecrets(text, rel, findings, stats) {
     if (!text) return;
     const safeRel = rel.replace(/[\u0000-\u001f\u007f]/g, "?");
+    const testOrDoc = isTestOrDocPath(safeRel);
+    const lines = text.split(/\r\n|\r|\n/);
     for (const rule of SECRET_RULES) {
       rule.rx.lastIndex = 0;
       let m;
       while ((m = rule.rx.exec(text))) {
         const line = text.slice(0, m.index).split(/\r\n|\r|\n/).length;
+        const lineText = lines[line - 1] ?? "";
+        if (testOrDoc && rule.id !== "secret.private-key" && hasSyntheticFixtureMarker(lineText)) {
+          stats.syntheticLines.add(safeRel + ":" + line);
+          if (!rule.rx.global) break;
+          continue;
+        }
         findings.push({ rel: safeRel, line, ruleId: rule.id });
         if (!rule.rx.global) break;
       }
@@ -861,12 +917,13 @@ function buildAudit(root) {
   }
 
   const findings = [];
+  const scanStats = { syntheticLines: new Set() };
   for (const fp of securityScan.files) {
     const text = readText(fp);
-    scanTextForSecrets(text, relative(root, fp).split(sep).join("/"), findings);
+    scanTextForSecrets(text, relative(root, fp).split(sep).join("/"), findings, scanStats);
   }
   for (const blob of securityScan.stagedBlobs) {
-    scanTextForSecrets(blob.text, blob.rel, findings);
+    scanTextForSecrets(blob.text, blob.rel, findings, scanStats);
   }
   findings.sort((a, b) => a.rel.localeCompare(b.rel) || a.line - b.line || a.ruleId.localeCompare(b.ruleId));
   const worktreeCount = securityScan.files.length;
@@ -878,6 +935,9 @@ function buildAudit(root) {
     ? "tracked + staged index + unignored untracked; gitignored untracked excluded, untracked ignored dirs excluded"
     : "no git index; directory ignores only (staged index not applicable)";
   const oversizedNote = securityScan.skippedOversized ? "; skipped " + securityScan.skippedOversized + " oversized file(s) (>2 MiB)" : "";
+  const syntheticNote = scanStats.syntheticLines.size
+    ? "; skipped " + scanStats.syntheticLines.size + " annotated synthetic fixture line(s) in test/doc paths"
+    : "";
   if (findings.length) {
     const byRule = {};
     for (const f of findings) byRule[f.ruleId] = (byRule[f.ruleId] ?? 0) + 1;
@@ -885,26 +945,22 @@ function buildAudit(root) {
     const fileCount = new Set(findings.map(f => f.rel)).size;
     const listed = findings.slice(0, 10).map(f => f.rel + ":" + f.line + " [" + f.ruleId + "]").join("; ");
     const more = findings.length > 10 ? " (+" + (findings.length - 10) + " more)" : "";
-    add("security.secret_scan", "FAIL", findings.length + " finding(s) in " + fileCount + " file(s) [" + ruleCounts + "]: " + listed + more + oversizedNote + "; match text withheld", "security.secret_scan");
+    const allInTestOrDoc = findings.every(f => isTestOrDocPath(f.rel));
+    const testHint = allInTestOrDoc
+      ? "; all findings in test/doc paths (intentional synthetic fixtures may use inline 'xander-ignore: synthetic-fixture')"
+      : "";
+    add("security.secret_scan", "FAIL", findings.length + " finding(s) in " + fileCount + " file(s) [" + ruleCounts + "]: " + listed + more + oversizedNote + syntheticNote + testHint + "; match text withheld", "security.secret_scan");
   } else if (securityScan.skippedOversized) {
     add(
       "security.secret_scan",
       "UNKNOWN",
-      "bounded scan: scanned " + scopeSummary + " (" + coverage + ") with no findings, but skipped " + securityScan.skippedOversized + " oversized file(s) (>2 MiB); unscanned content not verified",
+      "bounded scan: scanned " + scopeSummary + " (" + coverage + ") with no findings" + syntheticNote + ", but skipped " + securityScan.skippedOversized + " oversized file(s) (>2 MiB); unscanned content not verified",
       "security.secret_scan"
     );
   } else {
-    add("security.secret_scan", "PASS", "scanned " + scopeSummary + " (" + coverage + "), no secret-shaped findings", "security.secret_scan");
+    add("security.secret_scan", "PASS", "scanned " + scopeSummary + " (" + coverage + "), no secret-shaped findings" + syntheticNote, "security.secret_scan");
   }
 
-  const envKeys = new Set();
-  if (isFile(envExample)) for (const line of (readText(envExample) ?? "").split(/\r?\n/)) {
-    const m = line.trim().match(/^([A-Za-z_][A-Za-z0-9_]*)=/); if (m) envKeys.add(m[1]);
-  }
-  const isTestSource = fp => {
-    const rel = relative(root, fp).split(sep).join("/");
-    return /(?:^|\/)(?:test|tests|spec)\//.test(rel) || /(?:^test_|_test\.|\.test\.|\.spec\.)/.test(basename(fp));
-  };
   const readVars = new Set();
   for (const fp of qualityFiles) {
     if (isTestSource(fp)) continue;
@@ -930,9 +986,30 @@ function buildAudit(root) {
     else add("release.changelog", "WARN", "CHANGELOG exists but no [version] - date entries", "release.changelog");
   } else add("release.changelog", "NOT_APPLICABLE", "tier " + tier);
 
-  const migDirs = ["migrations", "alembic", "db/migrations"].filter(d => isDir(join(root, d)));
+  const migDirs = ["migrations", "alembic", "db/migrations", "backend/alembic", "prisma/migrations", "drizzle"].filter(d => isDir(join(root, d)));
   if (migDirs.length) add("db.migrations", "PASS", "migration handling: " + migDirs[0]);
-  else add("db.migrations", "NOT_APPLICABLE", "no migrations directory found (verify DB usage manually)");
+  else {
+    const dbCodeRx = new RegExp(
+      "\\b(?:" + ["sqlite" + "3", "sql" + "alchemy", "psy" + "copg2?", "async" + "pg", "better-sqlite" + "3", "mysql\\.connector"].join("|") + ")\\b|\\bCREATE\\s+" + "TABLE\\b",
+      "i"
+    );
+    const dbHits = [];
+    for (const cfg of ["alembic.ini", "prisma/schema.prisma", "drizzle.config.ts", "drizzle.config.js", "drizzle.config.mjs"]) {
+      if (isFile(join(root, cfg))) dbHits.push(cfg);
+    }
+    for (const fp of qualityFiles) {
+      if (dbHits.length >= 3) break;
+      if (isTestSource(fp)) continue;
+      const ext = extnameLower(fp);
+      if (![".py", ".js", ".mjs", ".ts", ".go", ".sql"].includes(ext)) continue;
+      const rel = relative(root, fp).split(sep).join("/");
+      if (rel.startsWith("docs/")) continue;
+      const text = readText(fp) ?? "";
+      if (dbCodeRx.test(text)) dbHits.push(rel);
+    }
+    if (dbHits.length) add("db.migrations", "UNKNOWN", "DB usage detected (" + dbHits.slice(0, 3).join(", ") + ") without a recognized migrations directory; verify schema migration strategy", "db.migrations");
+    else add("db.migrations", "NOT_APPLICABLE", "no DB usage or migrations directory detected");
+  }
 
   const rollbackHits = [];
   for (const fp of qualityFiles) {

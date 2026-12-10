@@ -506,3 +506,15 @@ test("applyPlan preserves exit code and trailing redacted error when progress ba
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("investigation routes low-risk or default read-only work to direct while preserving high-risk ai-hero", () => {
+  assert.equal(recommend({ task: "investigation" }).workflow, "direct");
+  assert.equal(recommend({ task: "investigation", risk: "low" }).workflow, "direct");
+  assert.equal(recommend({ task: "investigation", scope: "feature", risk: "low" }).workflow, "direct");
+  assert.equal(recommend({ task: "investigation", scope: "small", risk: "low" }).workflow, "direct");
+  assert.equal(recommend({ task: "investigation", risk: "high" }).workflow, "ai-hero");
+  assert.equal(recommend({ task: "investigation", scope: "small", risk: "high" }).workflow, "ai-hero");
+  assert.equal(recommend({ task: "investigation", scope: "large" }).workflow, "ai-hero");
+  assert.equal(recommend({ task: "investigation", scope: "feature", risk: "medium" }).workflow, "ai-hero");
+  assert.equal(recommend({ task: "investigation", traceability: true }).workflow, "ai-hero");
+});

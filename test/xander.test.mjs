@@ -285,3 +285,40 @@ test("config.env_pairing skips test fixtures and names runtime env vars when .en
   assert.equal(pairing.status,"UNKNOWN");
   assert.match(pairing.detail,/1 env vars read \(PORT\)/);
 }));
+
+test("audit detects brownfield eval artifacts, status docs, and DB usage with honest UNKNOWN when unrecognized",()=>withTemp(dir=>{
+  const target=join(dir,"py-brownfield");
+  mkdirSync(join(target,"scripts"),{recursive:true});
+  mkdirSync(join(target,"docs","implementation"),{recursive:true});
+  mkdirSync(join(target,"docs","evidence"),{recursive:true});
+  mkdirSync(join(target,"app"),{recursive:true});
+  writeFileSync(join(target,"README.md"),"# PyApp\n");
+  writeFileSync(join(target,"scripts","eval-replay.py"),"print('eval')\n");
+  writeFileSync(join(target,"docs","evidence","eval-replay-samples-v1.json"),"[]\n");
+  writeFileSync(join(target,"docs","implementation","STATUS.md"),"# Status\n\nNo verified header\n");
+  writeFileSync(join(target,"app","store.py"),"import sqlite3\n# CREATE TABLE tasks(id INT)\n");
+
+  // Missing ENGINEERING_PROFILE.yaml: evals.present still detects eval artifacts (PASS),
+  // docs.freshness detects STATUS.md without last_verified (UNKNOWN),
+  // db.migrations detects sqlite3 without migrations dir (UNKNOWN).
+  const r1=JSON.parse(cli("audit",target,"--json").stdout);
+  assert.equal(r1.checks.find(c=>c.name==="evals.present").status,"PASS");
+  assert.equal(r1.checks.find(c=>c.name==="docs.freshness").status,"UNKNOWN");
+  assert.equal(r1.checks.find(c=>c.name==="db.migrations").status,"UNKNOWN");
+
+  // Missing ENGINEERING_PROFILE.yaml without eval artifacts -> evals.present is UNKNOWN.
+  const noEval=join(dir,"no-ep-no-eval");
+  mkdirSync(noEval,{recursive:true});
+  writeFileSync(join(noEval,"README.md"),"# Bare\n");
+  const r2=JSON.parse(cli("audit",noEval,"--json").stdout);
+  assert.equal(r2.checks.find(c=>c.name==="evals.present").status,"UNKNOWN");
+  assert.equal(r2.checks.find(c=>c.name==="db.migrations").status,"NOT_APPLICABLE");
+
+  // Adding explicit last_verified + migrations/ turns docs.freshness & db.migrations to PASS.
+  const today=new Date().toISOString().slice(0,10);
+  writeFileSync(join(target,"docs","implementation","STATUS.md"),`# Status\n\nlast_verified: ${today}\n`);
+  mkdirSync(join(target,"migrations"),{recursive:true});
+  const r3=JSON.parse(cli("audit",target,"--json").stdout);
+  assert.equal(r3.checks.find(c=>c.name==="docs.freshness").status,"PASS");
+  assert.equal(r3.checks.find(c=>c.name==="db.migrations").status,"PASS");
+}));

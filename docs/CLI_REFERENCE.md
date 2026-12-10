@@ -33,7 +33,7 @@ xander <command> [options]
 | 命令 | 作用 | 主要参数 |
 |---|---|---|
 | `init <path>` | 生成项目基线（默认 dry-run） | `--profile a,b`（必填）、`--tier A\|B\|C\|D`、`--task`、`--mode new\|existing`、`--name`、`--dry-run` |
-| `audit [path]` | 只读工程检查 | `--json` |
+| `audit [path]` | 只读工程检查（含可控测试合成标记、eval/status/migrations 探测及诚实 `UNKNOWN`） | `--json` |
 | `doctor [path]` | 链接/命令/漂移检查 | — |
 | `maturity [path]` | L0–L6 缺口诊断 | `--json` |
 | `playbook [id]` | 四份操作手册（含 `brownfield`） | `--json` |
@@ -53,7 +53,7 @@ xander <command> [options]
 | `upstream restore` | 用 `skills-lock.json` 和 `--frozen-lockfile` 恢复缺失文件 | `--target`、`--agent`、`--apply --confirm-reviewed`；本地修改过的 Skill 需显式 `--confirm-overwrite-modified` |
 | `upstream doctor` | 只读检查目标目录 | `--target`、`--json` |
 | `status` | 只读原生进度：目标、已完成、未完成、阻塞、下一步 | `--target`、`--json` |
-| `plan` | 只读合成 `AGENT_EXECUTION_CONTRACT`：唯一工作流、真实安装状态、当前阶段、证据门禁、下一步决策与阻断原因；不安装、不执行、不写目标 | `--target`、`--type`、`--task`、`--tier`、`--mode`、`--scope`、`--risk`、`--impact`、`--traceability`、`--new-product`、`--addons`、`--agent`、`--workflow`、`--requirement approved\|draft\|unknown`、`--requirement-ref`（可重复）、`--ledger`、`--evidence`、`--issues`（远程 Issue Tracker 的本地只读导出）、`--reviewer`、`--implementer`、`--release-authorized`、`--budget-exhausted`、`--no-progress`、`--json` |
+| `plan` | 只读合成 `AGENT_EXECUTION_CONTRACT`：唯一工作流、真实安装状态、观测栈与建议路线、当前阶段、证据门禁、下一步决策与阻断原因；不安装、不执行、不写目标 | `--target`、`--type`、`--task`、`--tier`、`--mode`、`--scope`、`--risk`、`--impact`、`--traceability`、`--new-product`、`--addons`、`--agent`、`--workflow`、`--requirement approved\|draft\|unknown`、`--requirement-ref`（可重复）、`--ledger`、`--evidence`、`--issues`（相对目标或绝对路径）、`--reviewer`、`--implementer`、`--release-authorized`、`--budget-exhausted`、`--no-progress`、`--json` |
 
 ### 退出码
 
@@ -103,18 +103,91 @@ xander playbook brownfield
 `xander plan` 是外部目标项目 Coding Agent 的唯一机器入口（说明见 [AGENT_ENTRY.md](AGENT_ENTRY.md)）。它只读目标目录并组合既有规则，不调用模型、不安装、不执行工作流、不写目标文件。
 
 - 输出 `kind: AGENT_EXECUTION_CONTRACT`、`contractVersion: agent-execution-contract/v1`、`status: DERIVED_NOT_EXECUTED`。
-- `workflow` 来自 `recommend`；`--workflow` 固定选型，与规则一致记为 pinned，不一致标记为 override。未给 `--workflow` 时，若目标已有主工作流 footprint（`.specify` / `specs`、`.scratch`、`skills-lock.json`）则恢复该工作流并记 `recovered`，不按当前任务启发式静默切换；显式选型与既有 footprint 不一致时记 `conflictWithExisting`；两种主工作流 footprint 同时存在时退出 2，要求显式 `--workflow`。`installState` 为 `NOT_REQUIRED / NOT_INSTALLED / FILES_PRESENT / FILES_VERIFIED / INTEGRATION_PRESENT / UNKNOWN`，文件存在不等于宿主已发现。
+- `target.observed` 与 `route` 分离：`plan` 只读检查目标的 `ENGINEERING_PROFILE.yaml` 与磁盘语言/栈标记；Python 等非移动存量项目传入 `--type app` 时不会强行套用 `flutter`/`mobile` 默认栈，有效 Flutter 项目（含 `pubspec.yaml` 或声明 `flutter`）保持 `flutter`。
+- `workflow` 来自 `recommend`；低风险/默认只读 `investigation`（未标 `--risk high`、`--scope large`、`--traceability`、`--new-product` 或 `scope=feature + risk=medium`）路由至 `direct`，高风险/大范围调查仍路由 `ai-hero`。离线确定性 eval harness 准备可使用 `xander recommend --task eval` 或 `xander plan --task bug --scope small --risk low --addons ai-application --impact deterministic`，不会放松常规 `--task feature --addons ai-application` 或 `model-behavior`/`unknown` 的 `eval` 必需门禁。`--workflow` 固定选型，与规则一致记为 pinned，不一致标记为 override。未给 `--workflow` 时，若目标已有主工作流 footprint（`.specify` / `specs`、`.scratch`、`skills-lock.json`）则恢复该工作流并记 `recovered`，不按当前任务启发式静默切换；显式选型与既有 footprint 不一致时记 `conflictWithExisting`；两种主工作流 footprint 同时存在时退出 2，要求显式 `--workflow`。`installState` 为 `NOT_REQUIRED / NOT_INSTALLED / FILES_PRESENT / FILES_VERIFIED / INTEGRATION_PRESENT / UNKNOWN`，文件存在不等于宿主已发现。
 - `capabilities.status` 分开记录五层：能力已定义 / 文件已安装 / 宿主已发现 / 原生已调用 / 工作流已验证；后三层没有真实回执时保持 `NOT_RUN`。
 - `stage.nativeEntry` 给出当前阶段的原生命令入口（如 `/speckit-plan`、`/to-tickets`）、宿主适用性、安装状态、必要输入与预期工件；`invocation` 恒为 `NOT_RUN`，除非有真实宿主回执。direct / specialist 无上游原生命令，`command` 为 `null`。需求未决时 `NEEDS_CLARIFICATION` 仍给出该工作流的澄清入口（spec-kit `/speckit-clarify`、ai-hero `/grill-with-docs`，`sequence` 为对应短序列）；`AWAITING_APPROVAL` 给出阶段上下文但不给命令与序列，等待批准。
 - `--requirement` 决定澄清与批准：`unknown` → `NEEDS_CLARIFICATION`（低风险有界 `bug` / `documentation` / `dependency-update`，且显式 `--risk low` 与 `--scope small` 时例外）；`draft` → `AWAITING_APPROVAL`；`approved` 但没有 `--requirement-ref` 且没有非空 `--ledger` 时同样 `AWAITING_APPROVAL`（批准不可追溯）；有可追溯批准后才进入执行判断。
-- `--ledger` 只检查 Owner 指定总账是否存在并输出指针；缺失 → `EXTERNAL_BLOCKED`，不初始化新任务清单。若已知本地上游 `behind > 0`，缺失只说明当前工作树没有该文件，不能证明上游没有它，也不等于实时 GitHub；不要据此新建平行总账。任意 Markdown 总账仍由 Agent 直接读取，契约不解析其条目。
+- `--ledger` 只检查 Owner 指定总账是否存在并输出指针与只读文件结构索引（`requirement.ledger.summary`：字节数、行数、标题目录、`authoritative: false`、`verifiedInferred: 0`）；缺失 → `EXTERNAL_BLOCKED`，不初始化新任务清单。若已知本地上游 `behind > 0`，缺失只说明当前工作树没有该文件，不能证明上游没有它，也不等于实时 GitHub；不要据此新建平行总账。任意 Markdown 总账仍由 Agent 直接读取，契约不解析其复选框为 `VERIFIED`；需要机器任务计数时可同时传入 `--issues <export.json>`，但仍保留 `OWNER_DECISION (LEDGER_UNVERIFIED)`。
 - `target.upstream` 的 ahead/behind 只来自本地 remote-tracking ref。`plan` / `audit` 不 fetch。缺失、失败或无法解析时 ahead/behind 为未知，不伪造成 0/0。`remoteFreshness` 恒为 `UNKNOWN_LOCAL_REF_ONLY`，已知上游不等于实时远端。
+- `--ledger`、`--evidence` 与 `--issues` 路径解析规则一致：**相对目标项目路径与仓外绝对路径（含 Windows 盘符路径）均可使用**，缺失、不可读、目录或非法 JSON 一律退出 `2`。
 - `--evidence` 导入 `LOCAL_EVIDENCE_REPORT`：证据默认不可信；缺少必需证据 → `NEEDS_EVIDENCE`；没有 `sourceCommit` 身份链、目标不是可识别 HEAD 的 Git 仓库、工作树有未提交改动或状态未知、或身份 `sourceCommit` 与当前 HEAD 不一致（过期）都会阻断；同一阶段内 `VERIFIED` 与 `BLOCKED` 冲突，或路线内阶段存在任意 `BLOCKED` / `UNKNOWN` 观察，也不得晋级。证据文件是输入，不是候选的一部分：必须放在目标外，或目标内被 Git 忽略的路径。目标内任何未提交路径（含证据文件本身、重命名、删除）都阻断；不要用“提交证据后立即导入”规避。`git status` 强制 `--untracked-files=all`，不受本地 `status.showUntrackedFiles=no` 影响；`--assume-unchanged` / `--skip-worktree` 等 Git 机制属于已知不可检测边界。
-- `--issues` 读取远程 Issue Tracker 的本地只读导出（数组或 `{issues:[...]}`）：路径相对目标，必须存在且可读，最多 500 条 / 2 MiB，重复 ID 或非法字段退出 2；`blockedBy` 必须是 ID 数组；`state` 精确小写匹配 `closed/done/completed/resolved` 才算关闭，未知阻塞 ID 视为未满足；id/title 截断 200、阻塞引用截断 100。`plan` 不联网、不读凭证。
+- `--issues` 读取远程 Issue Tracker 的本地只读导出（数组或 `{issues:[...]}`）：最多 500 条 / 2 MiB，重复 ID 或非法字段退出 2；`blockedBy` 必须是 ID 数组；`state` 精确小写匹配 `closed/done/completed/resolved` 才算关闭，未知阻塞 ID 视为未满足；id/title 截断 200、阻塞引用截断 100。`plan` 不联网、不读凭证。
 - 原生任务依赖与关闭：存在可执行的 pending 任务时，被阻塞的后续任务只记 `DOWNSTREAM_BLOCKED`，不整体 `BLOCKED_DEPENDENCY`；仅当没有可执行任务且仍有被依赖阻塞任务时才 `BLOCKED_DEPENDENCY`。路线阶段证据齐全但原生任务未关闭时不得 `STOP(COMPLETE)`；自定义治理总账由 Agent 直接读取，契约不自动推断完成（`LEDGER_UNVERIFIED`）。尚无证据的阶段视为未开始，可开始执行（`STAGE_NOT_STARTED`），完成仍需全部必需证据。
 - 独立审查由风险、Tier、任务类型和发布/运行门禁决定，不因路线缺少 `review` 阶段而跳过。评审需要同时给出且规范化后不同的 `--reviewer` 与 `--implementer`；省略任一、相同、或仅大小写/首尾/内部空白不同，均为 `NEEDS_INDEPENDENT_REVIEW`。不同字符串不能证明两个真实执行者。低风险、小范围且不含发布/运行阶段的文档修改不强制多 Agent 流程。发布/运行阶段无 `--release-authorized` 时返回 `OWNER_DECISION`；`--budget-exhausted` 返回 `STOP(BUDGET_EXHAUSTED)`，`--no-progress` 返回 `STOP(NO_PROGRESS)`。
 - 决策对象包含 `type`、`canProceed`、`reasons`、`blockers`、`nextAction`、可选 `nextCommand`；`STOP` 带 `stopReason`（`COMPLETE` / `DECLARATIONS_RECORDED` / `BUDGET_EXHAUSTED` / `NO_PROGRESS`）。只有 `COMPLETE`、`BUDGET_EXHAUSTED`、`NO_PROGRESS` 映射到既有 `LOOP_TERMINAL_STATES`（`decision.loopTerminal`）。`DECLARATIONS_RECORDED` 表示导入声明齐全，不映射为 `VERIFIED` 或 `ACCEPTED`，`loopTerminal` 保持 `null`。`STOP` 是停止对应执行路线，不是交付、发布或消费者验收。契约不推断任何交付层，`gates.deliveryState.consumerAccepted` 恒为 `false`。
 - 退出码：`0` 契约已生成（含阻断决策）；`2` 参数、目标或证据文件非法。契约是执行指导，不是授权，也不能强制控制外部 Agent。
+
+### `LOCAL_EVIDENCE_REPORT` 格式与 CLI 可验证示例
+
+| 字段 | 要求与合法枚举 |
+|---|---|
+| 顶层字段 | `schemaVersion: 1`、`kind: "LOCAL_EVIDENCE_REPORT"`、`status: "IMPORTED_NOT_TRUSTED"`、`items`（数组，最多 200 项）、`identities`（数组，最多 50 项） |
+| `items[]` | `stage`（`intake \| discovery \| specification \| architecture \| planning \| implementation \| verification \| review \| release \| operation \| postmortem`）、`kind`（`test \| eval \| integration-probe \| manual-probe \| receipt \| review \| doc-update \| adr`）、`layer`（`VERIFIED` 必须为 `LOCAL_TESTED \| CI_VERIFIED \| RELEASED \| ACCEPTED`，不得为 `NOT_RUN`）、`state`（`NOT_RUN \| BLOCKED \| IN_PROGRESS \| VERIFIED \| UNKNOWN`）；`VERIFIED` 必须带非空 `command`、`result`、`artifact`（最多 500 字符），可选 `recordedAt`（最多 40 字符） |
+| `identities[]` | `kind`（`reviewed_candidate \| built_artifact \| released_artifact \| runtime_receipt \| consumer_acceptance`）、`algorithm: "sha256"`、`digest`（64 位小写十六进制）、`sourceCommit`（40 位小写十六进制，全链一致且等于目标 HEAD）、`locator`（非空字符串，最多 500 字符），可选 `recordedAt` |
+
+**最小有效示例**（`sourceCommit` 等于目标干净工作树 `HEAD`，`xander plan --evidence` 退出 `0` 且保持 `trusted: false`）：
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "LOCAL_EVIDENCE_REPORT",
+  "status": "IMPORTED_NOT_TRUSTED",
+  "identities": [
+    {
+      "kind": "reviewed_candidate",
+      "algorithm": "sha256",
+      "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sourceCommit": "1111111111111111111111111111111111111111",
+      "locator": "artifacts/local-verify.log"
+    }
+  ],
+  "items": [
+    {
+      "stage": "intake",
+      "kind": "doc-update",
+      "layer": "LOCAL_TESTED",
+      "state": "VERIFIED",
+      "command": "node --test",
+      "result": "all tests passed",
+      "artifact": "artifacts/local-verify.log"
+    }
+  ]
+}
+```
+
+**过期 SHA 示例**（将上面 `sourceCommit` 替换为旧提交 `0000000000000000000000000000000000000000`）：退出 `0`，`evidence.stale: true`，`decision.type: "NEEDS_EVIDENCE"`（`STALE_EVIDENCE`）。
+
+**非法示例**（`VERIFIED` 缺少 `command`/`artifact` 或使用 `layer: "NOT_RUN"`，或 `digest` 非 64 位十六进制）：
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "LOCAL_EVIDENCE_REPORT",
+  "status": "IMPORTED_NOT_TRUSTED",
+  "identities": [],
+  "items": [
+    {
+      "stage": "verification",
+      "kind": "test",
+      "layer": "NOT_RUN",
+      "state": "VERIFIED",
+      "command": "",
+      "result": "ok",
+      "artifact": ""
+    }
+  ]
+}
+```
+
+上述非法示例运行 `xander plan --evidence` 时立即退出 `2`。
+
+### `xander audit` 合成测试夹具与未知态规则
+
+- `security.secret_scan` 不一刀切跳过 `tests/` / `docs/`；未标记的测试植入负例仍触发 `FAIL`（退出 `2`）。仅测试、夹具或文档路径中的故意合成夹具行可使用行内注释 `xander-ignore: synthetic-fixture`（`secret.private-key` 永不豁免；生产/配置/ `.env*` 路径出现该标记无效并保持 `FAIL`）。
+- `evals.present` 除检查 `evals/` 等标准目录外，也识别常见评测脚本与数据集路径；缺 `ENGINEERING_PROFILE.yaml` 且未检出评测时诚实返回 `UNKNOWN`。
+- `docs.freshness` 识别 `STATE.md`、`docs/current-state.md`、`STATUS.md`、`docs/STATUS.md`、`docs/implementation/STATUS.md`（及 `ENGINEERING_PROFILE.yaml` 的 `docs.current_state`）；缺少显式 `last_verified: YYYY-MM-DD` 时返回 `UNKNOWN`。
+- `db.migrations` 在检测到数据库/ORM/建表使用信号却无标准迁移目录时诚实返回 `UNKNOWN`（无数据库使用时返回 `NOT_APPLICABLE`）。
 
 ## 4. 验证层级
 

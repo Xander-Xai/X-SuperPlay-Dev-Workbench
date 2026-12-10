@@ -7,13 +7,14 @@ import { existsSync, lstatSync, readFileSync, readdirSync, statSync } from "node
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { ADDONS, TASK_IDS, TIERS, TYPES } from "../src/catalog.mjs";
+import { ADDONS, STACKS, TASK_IDS, TIERS, TYPES } from "../src/catalog.mjs";
 import { composeRoute, IMPACT_SCOPES, normalizeImpact } from "../src/routing.mjs";
 import { recommend, upstreamInstallCommand, AGENTS as OSS_AGENTS } from "../src/oss-first.mjs";
 import { normalizeEvidenceReport } from "../src/evidence.mjs";
 import { buildAgentContract, validateAgentContract, renderAgentContractText } from "../src/agent-contract.mjs";
 import { aiHeroProgress, issueTrackerProgress, specKitProgress, targetRepoState } from "./native-progress.mjs";
 import { snapshotTarget, specKitIntegrationOk } from "./oss-install.mjs";
+import { inspectTargetStack } from "./project-probe.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MAX_EVIDENCE_BYTES = 2 * 1024 * 1024;
@@ -94,12 +95,19 @@ function inferMode(target, git) {
   return git.headSha !== "UNKNOWN" ? "existing" : "new";
 }
 
+export function resolveInputPath(target, rawPath, label) {
+  if (typeof rawPath !== "string" || !rawPath.trim() || rawPath.includes("\0"))
+    throw new Error(label + " path must be a non-empty string");
+  return resolve(target, rawPath);
+}
+
 function ledgerInfo(target, ledgerPath) {
   if (!ledgerPath) return null;
-  const path = resolve(target, ledgerPath);
+  const path = resolveInputPath(target, ledgerPath, "ledger");
   let exists = false;
   let nonEmpty = false;
   let title = null;
+  let summary = null;
   try {
     const st = lstatSync(path);
     exists = st.isFile() && !st.isSymbolicLink();
@@ -107,15 +115,30 @@ function ledgerInfo(target, ledgerPath) {
       const text = readMaybe(path) ?? "";
       nonEmpty = text.trim().length > 0;
       title = (text.match(/^#\s+(.+)$/m) ?? [])[1]?.trim().slice(0, 200) ?? null;
+      if (nonEmpty) {
+        const lines = text.split(/\r?\n/).length;
+        const headings = [...text.matchAll(/^#{1,3}\s+(.+)$/gm)]
+          .map(m => m[1].trim().slice(0, 120))
+          .filter(Boolean)
+          .slice(0, 12);
+        summary = {
+          mode: "READ_ONLY_INDEX_NOT_PARSED",
+          authoritative: false,
+          verifiedInferred: 0,
+          bytes: st.size,
+          lines,
+          headings
+        };
+      }
     } else {
       nonEmpty = exists && st.size > 0;
     }
   } catch { exists = false; }
-  return { path, exists, nonEmpty, title };
+  return { path, exists, nonEmpty, title, ...(summary ? { summary } : {}) };
 }
 
 function loadEvidence(target, evidencePath) {
-  const path = resolve(target, evidencePath);
+  const path = resolveInputPath(target, evidencePath, "evidence");
   let raw;
   try {
     const st = statSync(path);
@@ -180,11 +203,37 @@ export function buildPlan(input = {}) {
   const git = targetRepoState(target);
   const mode = opts.mode ?? inferMode(target, git);
   const type = opts.type ?? "mini-program";
-  const route = composeRoute({
+  const observed = inspectTargetStack(target);
+  const applicableStack = observed.stack && STACKS.some(s => s.id === observed.stack && s.appliesTo.includes(type))
+    ? observed.stack
+    : null;
+  const routeOpts = {
     type, task: opts.task, tier: opts.tier, mode, impact: normalizeImpact(opts.impact),
     addons: opts.addons
-  });
-  const issues = opts.issues ? issueTrackerProgress(resolve(target, opts.issues)) : [];
+  };
+  const noteParts = [];
+  if (applicableStack) {
+    routeOpts.stack = applicableStack;
+    if (observed.hasDeclaredProfiles) routeOpts.profiles = observed.profiles;
+  } else if (type === "app" && (observed.hasDeclaredProfiles ||
+      (observed.language && !["dart", "kotlin", "swift", "objective-c"].includes(observed.language)))) {
+    routeOpts.stack = null;
+    routeOpts.profiles = observed.hasDeclaredProfiles ? observed.profiles : ["backend"];
+    noteParts.push("Observed target stack/profile (" + (observed.language ?? "declared") + ") has no mobile/flutter markers; skipped default flutter stack for --type app.");
+  } else if (type === "mini-program" && (observed.hasDeclaredProfiles ||
+      (observed.language && !["javascript", "typescript"].includes(observed.language)))) {
+    routeOpts.stack = null;
+    routeOpts.profiles = observed.hasDeclaredProfiles ? observed.profiles : [];
+    noteParts.push("Observed target stack/profile (" + (observed.language ?? "declared") + ") has no mini-program markers; skipped default mini-native stack.");
+  } else if (observed.hasDeclaredProfiles) {
+    routeOpts.profiles = observed.profiles;
+  }
+  if (observed.unknownProfiles?.length) {
+    noteParts.push("Ignored unknown profile(s) in ENGINEERING_PROFILE.yaml: " + observed.unknownProfiles.join(", "));
+  }
+  if (noteParts.length) routeOpts.stackNote = noteParts.join(" ");
+  const route = composeRoute(routeOpts);
+  const issues = opts.issues ? issueTrackerProgress(resolveInputPath(target, opts.issues, "issues")) : [];
   const native = { workflows: [...aiHeroProgress(target), ...specKitProgress(target), ...issues] };
   const snap = snapshotTarget(target, ROOT, "NOT_RUN", opts.agent);
   const detected = detectExistingWorkflow(target, snap, native.workflows);
@@ -235,7 +284,14 @@ export function buildPlan(input = {}) {
     headSha: git.headSha,
     dirty: git.dirty,
     isGitRoot: git.isGitRoot,
-    upstream: git.upstream ?? null
+    upstream: git.upstream ?? null,
+    observed: {
+      language: observed.language,
+      stack: observed.stack,
+      profiles: observed.profiles,
+      hasEngineeringProfile: observed.hasEngineeringProfile,
+      detectedLanguages: observed.detectedLanguages
+    }
   };
   const contract = buildAgentContract({
     route,
@@ -306,11 +362,11 @@ export function planUsage() {
     "  --workflow <id>           pin direct|ai-hero|spec-kit|specialist; omit to recover the project's existing workflow (never silently switched)",
     "  --requirement approved|draft|unknown   approval state (default unknown → clarification)",
     "  --requirement-ref <id>    repeatable requirement/AC reference",
-    "  --ledger <path>           Owner-specified governance ledger (relative to target); missing → BLOCKED",
-    "  --evidence <file>         import a LOCAL_EVIDENCE_REPORT JSON (read-only, untrusted);",
-    "                            keep it outside the target or in a Git-ignored path, never uncommitted inside",
-    "  --issues <export.json>    read-only local export of a remote issue tracker (no network, no credentials);",
-    "                            array or {issues:[{id,title,state,blockedBy}]}",
+    "  --ledger <path>           Owner-specified governance ledger (relative to target or absolute); missing → BLOCKED",
+    "  --evidence <file>         import a LOCAL_EVIDENCE_REPORT JSON (read-only, untrusted; relative to target or absolute);",
+    "                            keep outside target or in a Git-ignored path; see docs/CLI_REFERENCE.md for full schema",
+    "  --issues <export.json>    read-only local export of a remote issue tracker (no network, no credentials;",
+    "                            relative to target or absolute); array or {issues:[{id,title,state,blockedBy}]}",
     "  --reviewer <id> --implementer <id>   independent review identity",
     "  --release-authorized / --budget-exhausted / --no-progress   explicit human decisions",
     "  --json                    machine-readable contract",

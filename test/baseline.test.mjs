@@ -72,3 +72,24 @@ test("CLI prints JSON by default, does not create output unless explicitly reque
   assert.equal(b.status,"READ_ONLY_DISCOVERY");
   assert.equal(existsSync(join(root,"project-baseline.json")),false);
 }));
+test("app probe does not infer flutter/mobile for Python brownfield while preserving Flutter projects",()=>{
+  const py=mkdtempSync(join(tmpdir(),"workbench-probe-py-"));
+  const fl=mkdtempSync(join(tmpdir(),"workbench-probe-fl-"));
+  try{
+    writeFileSync(join(py,"pyproject.toml"),"[project]\nname='py-app'\n");
+    writeFileSync(join(py,"ENGINEERING_PROFILE.yaml"),"project:\n  name: py-app\n  language: python\n  tier: B\n  profiles: []\n");
+    const pyBase=probeProject({target:py,type:"app"});
+    assert.equal(pyBase.suggestions.stack,null);
+    assert.equal(pyBase.suggestions.profiles.includes("flutter"),false);
+    assert.equal(pyBase.suggestions.profiles.includes("mobile"),false);
+
+    writeFileSync(join(fl,"pubspec.yaml"),"name: fl_app\n");
+    const flBase=probeProject({target:fl,type:"app"});
+    assert.equal(flBase.suggestions.stack,"flutter");
+    assert.ok(flBase.suggestions.profiles.includes("flutter"));
+    assert.ok(flBase.suggestions.profiles.includes("mobile"));
+  }finally{
+    rmSync(py,{recursive:true,force:true});
+    rmSync(fl,{recursive:true,force:true});
+  }
+});

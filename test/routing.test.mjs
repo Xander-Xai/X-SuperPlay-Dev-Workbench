@@ -165,3 +165,14 @@ test("the route evidence plan and summary share the same required gates",()=>{
   const plan=evidencePlanFor({task:"feature",tier:"B",mode:"new",profiles:["saas","web","backend","ai-application","rag"],stages:route.stages});
   assert.deepEqual(plan.stages.verification.required,required.verification);
 });
+test("explicit stack=null and declared profiles override default mobile/flutter assumptions",()=>{
+  const defaultApp=composeRoute({type:"app",task:"bug"});
+  assert.equal(defaultApp.stack,"flutter");
+  assert.ok(defaultApp.profiles.includes("flutter"));
+
+  const pythonApp=composeRoute({type:"app",task:"bug",stack:null,profiles:[],addons:["ai-application"],stackNote:"python target"});
+  assert.equal(pythonApp.stack,null);
+  assert.deepEqual(pythonApp.profiles,["ai-application"]);
+  assert.ok(pythonApp.warnings.some(w=>w.includes("python target")));
+  assert.deepEqual(validateRoute(pythonApp),[]);
+});
