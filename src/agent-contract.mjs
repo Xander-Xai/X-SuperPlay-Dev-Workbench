@@ -37,7 +37,7 @@ export const DECISION_TYPES = Object.freeze([
   "STOP"
 ]);
 
-export const STOP_REASONS = Object.freeze(["COMPLETE", "BUDGET_EXHAUSTED", "NO_PROGRESS"]);
+export const STOP_REASONS = Object.freeze(["COMPLETE", "DECLARATIONS_RECORDED", "BUDGET_EXHAUSTED", "NO_PROGRESS"]);
 
 export const DECISION_MEANINGS = Object.freeze({
   NEEDS_CLARIFICATION: "需求不明确，先完成澄清，不进入实现。",
@@ -156,6 +156,52 @@ function summarizeStageGate(st, required = []) {
 }
 
 const normalizedId = v => (isNonEmptyString(v) ? v.trim().toLowerCase() : "");
+
+// Independent review is a risk/tier/gate decision, not "does this route list a
+// review stage". Distinct declared strings are not proof of two real executors.
+function reviewRequired(route, options) {
+  const taskId = route?.task?.id ?? "feature";
+  const risk = options.risk ?? null;
+  const scope = options.scope ?? null;
+  const stages = route?.stages ?? [];
+  const releaseLike = stages.some(s => s.id === "release" || s.id === "operation");
+  const lowRiskDoc = risk === "low" && taskId === "documentation" && scope === "small" && !releaseLike;
+  if (lowRiskDoc) return false;
+  if (stages.some(s => s.id === "review")) return true;
+  if (releaseLike) return true;
+  if (taskId === "security") return true;
+  if (risk === "high" || risk === "medium") return true;
+  if (route?.tier?.review === "required" && risk !== "low") return true;
+  return false;
+}
+
+function identitiesIndependent(options) {
+  const reviewer = normalizedId(options.reviewer);
+  const implementer = normalizedId(options.implementer);
+  return reviewer !== "" && implementer !== "" && reviewer !== implementer;
+}
+
+function hasReviewEvidence(evidence) {
+  const stages = evidence?.summary?.stages ?? {};
+  return Object.values(stages).some(st =>
+    (st?.items ?? []).some(i => i.kind === "review" && i.state === "VERIFIED" && i.state !== "BLOCKED"));
+}
+
+// Imported declarations can be structurally complete. That is not acceptance.
+function closureStop(evidence) {
+  const untrusted = !evidence || evidence.status === "IMPORTED_NOT_TRUSTED" ||
+    evidence.identityStatus === "RECORDED_NOT_TRUSTED" || evidence.trusted === false;
+  if (untrusted) {
+    return {
+      stopReason: "DECLARATIONS_RECORDED",
+      nextAction: "声明齐全只说明导入记录完整，不是独立验收或消费者接受。保持 NOT_INFERRED，交由独立 Reviewer 或 Owner 确认。"
+    };
+  }
+  return {
+    stopReason: "COMPLETE",
+    nextAction: "停止本路线执行；消费者验收与正式发布仍是独立证据层。"
+  };
+}
 
 function normNative(native) {
   const workflows = Array.isArray(native?.workflows) ? native.workflows : [];
@@ -407,24 +453,38 @@ export function decideNext(context) {
   const routeStages = route?.stages ?? [];
   const summaryStages = evidence?.summary?.stages ?? null;
   const requiredMap = requiredByStage(route);
-  // A stage with no required evidence kind has nothing required to prove, but
-  // any BLOCKED/UNKNOWN observation in that stage still blocks it. Stages with
-  // required kinds must have every gate VERIFIED.
   const stageSatisfied = sid => summarizeStageGate(summaryStages?.[sid], requiredMap[sid] ?? []).complete;
+  // Existing approved work reuses project rules. Prepended intake/discovery stay
+  // in the 11-stage navigation, but they are not a second brief/profile task
+  // unless that stage already has a blocking observation.
+  const approvedExisting = route?.mode === "existing" && requirement.status === "approved" &&
+    (requirement.refs.length > 0 || (requirement.ledger?.exists === true && requirement.ledger.nonEmpty !== false));
+  const taskStageIds = new Set(route?.task?.stages ?? []);
+  const bootstrapSkip = id => approvedExisting && !taskStageIds.has(id) &&
+    ["intake", "discovery"].includes(id) &&
+    !(summaryStages?.[id]?.items ?? []).some(i => i.state === "BLOCKED" || i.state === "UNKNOWN");
+  const executionStages = routeStages.filter(s => !bootstrapSkip(s.id));
   let currentStage = null;
   let stageBasis = "ROUTE_FIRST_STAGE_NO_EVIDENCE";
-  const allStagesComplete = evidence && routeStages.length > 0 && routeStages.every(s => stageSatisfied(s.id));
+  const allStagesComplete = evidence && executionStages.length > 0 && executionStages.every(s => stageSatisfied(s.id));
+  if (approvedExisting) {
+    add("EXISTING_BOOTSTRAP_REUSED", "已批准的存量任务复用既有需求与项目规则；不因缺少 project-brief.md 或 ENGINEERING_PROFILE.yaml 重新开展接入。只补真实缺失的信息。");
+  }
+  if (native.mechanism === "none" && requirement.refs.length > 0 && !lowRiskBounded) {
+    add("REQUIREMENT_REF_NOT_TASK_INPUT", "需求引用不是任务输入。未提供 --ledger、--issues 或已有 AI Hero/Spec Kit 任务时，不能恢复原生任务状态，也不能把引用当成 U 项已完成。");
+  }
   if (allStagesComplete) {
     currentStage = null;
     stageBasis = "ALL_ROUTE_STAGES_VERIFIED";
-  } else if (native.mechanism !== "none" && routeStages.some(s => s.id === "implementation") && !stageSatisfied("implementation")) {
-    currentStage = routeStages.find(s => s.id === "implementation");
+  } else if (native.mechanism !== "none" && executionStages.some(s => s.id === "implementation") && !stageSatisfied("implementation")) {
+    currentStage = executionStages.find(s => s.id === "implementation");
     stageBasis = "NATIVE_TASKS";
   } else if (evidence) {
-    currentStage = routeStages.find(s => !stageSatisfied(s.id)) ?? routeStages[0] ?? null;
-    stageBasis = "FIRST_INCOMPLETE_EVIDENCE_STAGE";
+    currentStage = executionStages.find(s => !stageSatisfied(s.id)) ?? executionStages[0] ?? null;
+    stageBasis = approvedExisting ? "EXISTING_APPROVED_RESUME" : "FIRST_INCOMPLETE_EVIDENCE_STAGE";
   } else {
-    currentStage = routeStages[0] ?? null;
+    currentStage = executionStages[0] ?? null;
+    if (approvedExisting) stageBasis = "EXISTING_APPROVED_RESUME";
   }
 
   if (!currentStage) {
@@ -449,21 +509,24 @@ export function decideNext(context) {
         requiredGate: "ledger"
       });
     }
-    // Final closure still passes the human gates: independent review for a
-    // route that contains review, and Owner authorization for release.
-    if (routeStages.some(s => s.id === "review")) {
-      const reviewer = options.reviewer ?? null;
-      const implementer = options.implementer ?? null;
-      const independent = normalizedId(reviewer) !== "" && normalizedId(implementer) !== "" && normalizedId(reviewer) !== normalizedId(implementer);
-      if (!independent) {
-        add("INDEPENDENT_REVIEW_REQUIRED", "路线包含评审阶段；最终关闭前必须由与实现者不同的独立 Reviewer 评审。");
+    // Final closure uses the same review rule as a review stage: risk, tier,
+    // release/operation and security tasks, not only an explicit review stage.
+    // Declared string identity is not proof of two real executors.
+    if (reviewRequired(route, options)) {
+      const independent = identitiesIndependent(options);
+      const reviewed = hasReviewEvidence(evidence);
+      if (!independent || !reviewed) {
+        add("INDEPENDENT_REVIEW_REQUIRED", !independent
+          ? "最终关闭前必须由与实现者不同的独立 Reviewer 评审；只给其中一个身份、或仅大小写/空格不同，都不算独立审查。声明的字符串不能证明两个真实执行者。"
+          : "reviewer 与 implementer 的声明不同，但缺少 VERIFIED 的 review 证据；不得关闭。");
         return base("NEEDS_INDEPENDENT_REVIEW", {
-          currentStageId: "review",
+          currentStageId: routeStages.some(s => s.id === "review") ? "review" : (routeStages.find(s => s.id === "release" || s.id === "operation")?.id ?? null),
           stageBasis,
-          nextAction: "由独立 Reviewer 复核最终候选、测试与证据后再关闭。",
+          nextAction: "由独立 Reviewer 复核最终候选、测试与证据后再关闭。Workbench 不能验证外部人员身份。",
           requiredGate: "review"
         });
       }
+      add("INDEPENDENT_REVIEW_DECLARED", "已声明不同的 reviewer 与 implementer，且存在 review 证据。这只证明声明分离，不证明两个真实执行者独立。");
     }
     if (routeStages.some(s => s.id === "release" || s.id === "operation") && options.releaseAuthorized !== true) {
       add("RELEASE_REQUIRES_OWNER", "路线包含发布/运行阶段；最终关闭前需要 Owner 授权与回执。");
@@ -474,8 +537,12 @@ export function decideNext(context) {
         requiredGate: "release"
       });
     }
-    add("ALL_ROUTE_STAGES_VERIFIED", "本任务路线的全部阶段均有完成证据；等待消费者验收或进入停止状态。");
-    return base("STOP", { stopReason: "COMPLETE", stageBasis, nextAction: "停止本路线执行；消费者验收与正式发布仍是独立证据层。" });
+    const stop = closureStop(evidence);
+    add(stop.stopReason === "COMPLETE" ? "ALL_ROUTE_STAGES_VERIFIED" : "DECLARATIONS_NOT_ACCEPTANCE",
+      stop.stopReason === "COMPLETE"
+        ? "本任务路线的全部阶段均有完成证据；等待消费者验收或进入停止状态。"
+        : "导入声明在结构上齐全，但证据状态仍是 IMPORTED_NOT_TRUSTED / RECORDED_NOT_TRUSTED。不得映射为 COMPLETE、VERIFIED 或 ACCEPTED。");
+    return base("STOP", { stopReason: stop.stopReason, stageBasis, nextAction: stop.nextAction, acceptance: "NOT_INFERRED" });
   }
 
   // 8. Native work claimed complete without evidence is not closure.
@@ -503,6 +570,15 @@ export function decideNext(context) {
         });
       }
       if (currentStage.id === "release" || currentStage.id === "operation") {
+        if (reviewRequired(route, options) && (!identitiesIndependent(options) || !hasReviewEvidence(evidence))) {
+          add("INDEPENDENT_REVIEW_REQUIRED", "发布/运行尚未开始，但独立审查仍是前置门禁，不能因为路线未列出 review 阶段而跳过。");
+          return base("NEEDS_INDEPENDENT_REVIEW", {
+            currentStageId: currentStage.id,
+            stageBasis,
+            nextAction: "先完成独立审查，再请求 Owner 授权。",
+            requiredGate: "review"
+          });
+        }
         if (options.releaseAuthorized !== true) {
           add("RELEASE_REQUIRES_OWNER", "发布/生产运行需要 Owner 授权与真实回执。");
           return base("OWNER_DECISION", {
@@ -557,6 +633,15 @@ export function decideNext(context) {
   }
 
   if (currentStage.id === "release" || currentStage.id === "operation") {
+    if (reviewRequired(route, options) && (!identitiesIndependent(options) || !hasReviewEvidence(evidence))) {
+      add("INDEPENDENT_REVIEW_REQUIRED", "发布/运行前置路径仍须独立审查，即使路线没有单独的 review 阶段。");
+      return base("NEEDS_INDEPENDENT_REVIEW", {
+        currentStageId: currentStage.id,
+        stageBasis,
+        nextAction: "先由独立 Reviewer 复核候选与证据，再请求 Owner 发布授权。",
+        requiredGate: "review"
+      });
+    }
     if (options.releaseAuthorized !== true) {
       add("RELEASE_REQUIRES_OWNER", "发布/生产运行需要 Owner 授权与真实回执。");
       return base("OWNER_DECISION", {
@@ -630,7 +715,7 @@ export function buildAgentContract(input = {}) {
       noProgress: options.noProgress === true
     }
   });
-  const stopTerminal = decision.type === "STOP"
+  const stopTerminal = decision.type === "STOP" && decision.stopReason !== "DECLARATIONS_RECORDED"
     ? LOOP_TERMINAL_STATES.find(t => t.id === ({ COMPLETE: "VERIFIED", BUDGET_EXHAUSTED: "BUDGET_EXCEEDED", NO_PROGRESS: "NO_PROGRESS" })[decision.stopReason])
     : null;
 
@@ -655,7 +740,8 @@ export function buildAgentContract(input = {}) {
       gitRoot: targetState?.gitRoot ?? null,
       baseSha: targetState?.headSha ?? "UNKNOWN",
       dirty: targetState?.dirty ?? null,
-      isGitRoot: targetState?.isGitRoot === true
+      isGitRoot: targetState?.isGitRoot === true,
+      upstream: targetState?.upstream ?? null
     },
     requirement,
     route: {
@@ -904,7 +990,14 @@ export function renderAgentContractText(contract) {
     "状态：" + contract.status + "。这是只读执行指导，不是授权，也不是任务事实来源。",
     "",
     "目标：" + contract.target.path + " @ " + contract.target.baseSha +
-      (contract.target.dirty === null ? "（Git 状态未知）" : contract.target.dirty ? "（工作树有改动）" : "（工作树干净）"),
+      (contract.target.dirty === null ? "（Git 状态未知）" : contract.target.dirty ? "（工作树有改动）" : "（工作树干净）") +
+      (contract.target.upstream
+        ? " · 已知上游 " + (contract.target.upstream.upstreamRef ?? "未配置") +
+          " ahead=" + (contract.target.upstream.ahead ?? "UNKNOWN") +
+          " behind=" + (contract.target.upstream.behind ?? "UNKNOWN") +
+          (contract.target.upstream.behind > 0 ? " · 诊断基于可能过时的本地 checkout，不是实时 GitHub" : "") +
+          " · 远端实时性 " + contract.target.upstream.remoteFreshness
+        : ""),
     "Workbench：" + contract.workbench.runtime + " " + contract.workbench.version + " · " + contract.workbench.root,
     "需求：" + contract.requirement.status.toUpperCase() +
       (contract.requirement.refs.length ? " · " + contract.requirement.refs.join(", ") : "") +

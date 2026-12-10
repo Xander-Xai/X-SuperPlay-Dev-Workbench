@@ -770,6 +770,18 @@ function buildAudit(root) {
   add("engineering_profile", ep ? "PASS" : "WARN", ep ? "" : "ENGINEERING_PROFILE.yaml missing — tier/profiles unknown", "governance.profile");
   const gitInfo = inspectGitRepo(root);
   add("git.repo", gitInfo.present ? "PASS" : "WARN", gitInfo.detail);
+  const upstream = targetRepoState(root).upstream;
+  if (!gitInfo.present || !upstream) add("git.upstream", "NOT_APPLICABLE", "no local git checkout to compare");
+  else if (!upstream.upstreamConfigured) {
+    add("git.upstream", "PASS", "no upstream configured; ahead/behind UNKNOWN, not 0. remote freshness UNKNOWN_LOCAL_REF_ONLY", "git.upstream");
+  } else if (upstream.ahead == null || upstream.behind == null) {
+    add("git.upstream", "WARN", "upstream unknown (detached=" + upstream.detached + ", configured=" + upstream.upstreamConfigured + ", trackingRef=" + upstream.trackingRefPresent + "); not reporting ahead=0 behind=0. remote freshness UNKNOWN_LOCAL_REF_ONLY", "git.upstream");
+  } else {
+    const stale = upstream.behind > 0 ? " Diagnosis is based on a possibly stale local checkout, not live GitHub." : "";
+    add("git.upstream", upstream.behind > 0 ? "WARN" : "PASS",
+      "branch=" + (upstream.branch ?? "detached") + " upstream=" + upstream.upstreamRef + " ahead=" + upstream.ahead + " behind=" + upstream.behind + " diverged=" + upstream.diverged + " freshness=" + upstream.remoteFreshness + "." + stale,
+      "git.upstream");
+  }
 
   const envExample = join(root, ".env.example");
   let envFiles = [];

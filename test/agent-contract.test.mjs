@@ -294,15 +294,27 @@ test("release and operation need Owner authorization before final closure", () =
     verified("release", "receipt"),
     verified("release", "review")
   ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
-  const blocked = contract({ task: "release", evidence, recommendation: recommend({ task: "release" }) });
+  const samePerson = contract({
+    task: "release", evidence, recommendation: recommend({ task: "release" }),
+    options: { reviewer: "same", implementer: "Same", releaseAuthorized: true, risk: "high" }
+  });
+  assert.equal(samePerson.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+  const blocked = contract({
+    task: "release", evidence, recommendation: recommend({ task: "release" }),
+    options: { reviewer: "reviewer-b", implementer: "implementer-a" }
+  });
   assert.equal(blocked.decision.type, "OWNER_DECISION");
   assert.equal(blocked.decision.requiredGate, "release");
   const authorized = contract({
     task: "release", evidence,
     recommendation: recommend({ task: "release" }),
-    options: { releaseAuthorized: true }
+    options: { releaseAuthorized: true, reviewer: "reviewer-b", implementer: "implementer-a" }
   });
   assert.notEqual(authorized.decision.type, "OWNER_DECISION");
+  if (authorized.decision.type === "STOP") {
+    assert.notEqual(authorized.decision.stopReason, "COMPLETE");
+    assert.equal(authorized.decision.loopTerminal, null);
+  }
 });
 
 test("budget exhaustion stops execution", () => {
@@ -584,4 +596,94 @@ test("text rendering comes from the same contract object", () => {
   assert.match(text, /DERIVED_NOT_EXECUTED/);
   assert.match(text, /决策：CAN_EXECUTE/);
   assert.match(text, /不是授权/);
+});
+
+test("release route without a review stage still blocks same-person closure", () => {
+  const route = routeFor("release", { mode: "existing" });
+  assert.equal(route.stages.some(s => s.id === "review"), false);
+  const evidence = report([
+    verified("verification", "receipt"),
+    verified("verification", "integration-probe"),
+    verified("release", "receipt"),
+    verified("release", "review")
+  ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
+  const same = contract({
+    route, evidence, recommendation: recommend({ task: "release" }),
+    options: { reviewer: "Agent A", implementer: "agent a", releaseAuthorized: true, risk: "high" }
+  });
+  assert.equal(same.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+  const oneSide = contract({
+    route, evidence, recommendation: recommend({ task: "release" }),
+    options: { reviewer: "agent-b", releaseAuthorized: true, risk: "high" }
+  });
+  assert.equal(oneSide.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+});
+
+test("imported declarations are not mapped to COMPLETE or VERIFIED", () => {
+  const evidence = report([
+    verified("verification", "receipt"),
+    verified("verification", "integration-probe"),
+    verified("release", "receipt"),
+    verified("release", "review")
+  ], { kind: "reviewed_candidate", algorithm: "sha256", digest: HEX64, sourceCommit: HEAD, locator: "commit " + HEAD });
+  const c = contract({
+    task: "release", evidence, recommendation: recommend({ task: "release" }),
+    options: { reviewer: "reviewer-b", implementer: "implementer-a", releaseAuthorized: true, risk: "high" }
+  });
+  assert.equal(c.evidence.trusted, false);
+  assert.equal(c.evidence.status, "IMPORTED_NOT_TRUSTED");
+  if (c.decision.type === "STOP") {
+    assert.equal(c.decision.stopReason, "DECLARATIONS_RECORDED");
+    assert.equal(c.decision.loopTerminal, null);
+    assert.equal(c.gates.deliveryState.consumerAccepted, false);
+  } else {
+    assert.notEqual(c.decision.stopReason, "COMPLETE");
+  }
+});
+
+test("low-risk documentation does not force an independent-review workflow", () => {
+  const c = contract({
+    task: "documentation",
+    requirement: { status: "approved", refs: ["DOC-1"] },
+    options: { risk: "low", scope: "small" }
+  });
+  assert.notEqual(c.decision.type, "NEEDS_INDEPENDENT_REVIEW");
+  assert.equal(c.decision.type, "CAN_EXECUTE");
+});
+
+test("approved existing delivery does not restart at intake for a missing brief filename", () => {
+  const route = routeFor("release", { mode: "existing" });
+  assert.equal(route.stages[0].id, "intake");
+  const c = contract({
+    route,
+    task: "release",
+    requirement: { status: "approved", refs: ["PR-49"] },
+    recommendation: recommend({ task: "release", mode: "existing" }),
+    options: { risk: "medium", scope: "feature" }
+  });
+  assert.notEqual(c.stage?.id, "intake");
+  assert.ok(c.decision.reasons.some(r => r.code === "EXISTING_BOOTSTRAP_REUSED"));
+  assert.ok(c.decision.reasons.some(r => r.code === "REQUIREMENT_REF_NOT_TASK_INPUT"));
+  assert.match(renderAgentContractText(c), /project-brief\.md/);
+});
+
+test("a requirement ref does not pretend native tasks were recovered", () => {
+  const c = contract({
+    task: "bug",
+    requirement: { status: "approved", refs: ["U01"] },
+    native: { workflows: [] },
+    options: { risk: "medium", scope: "feature" }
+  });
+  assert.equal(c.nativeTask.mechanism, "none");
+  assert.ok(c.decision.reasons.some(r => r.code === "REQUIREMENT_REF_NOT_TASK_INPUT"));
+});
+
+test("a bounded low-risk doc fix is not forced onto a ledger", () => {
+  const c = contract({
+    task: "documentation",
+    requirement: { status: "unknown", refs: [] },
+    options: { risk: "low", scope: "small" }
+  });
+  assert.equal(c.decision.type, "CAN_EXECUTE");
+  assert.ok(!c.decision.reasons.some(r => r.code === "REQUIREMENT_REF_NOT_TASK_INPUT"));
 });

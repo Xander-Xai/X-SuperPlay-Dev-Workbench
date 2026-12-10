@@ -17,7 +17,7 @@ export function samePath(a, b) {
 export function targetRepoState(target) {
   const git = (args) => spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
   const top = git(["rev-parse", "--show-toplevel"]);
-  if (top.status !== 0) return { gitRoot: null, headSha: "UNKNOWN", dirty: null, isGitRoot: false };
+  if (top.status !== 0) return { gitRoot: null, headSha: "UNKNOWN", dirty: null, isGitRoot: false, upstream: null };
   const head = git(["rev-parse", "HEAD"]);
   // Force untracked enumeration so a local status.showUntrackedFiles=no cannot
   // hide uncommitted work; a failed status stays null (unknown), never clean.
@@ -26,7 +26,59 @@ export function targetRepoState(target) {
     gitRoot: resolve(top.stdout.trim()),
     isGitRoot: samePath(resolve(top.stdout.trim()), resolve(target)),
     headSha: head.status === 0 ? head.stdout.trim() : "UNKNOWN",
-    dirty: status.status === 0 ? status.stdout.trim().length > 0 : null
+    dirty: status.status === 0 ? status.stdout.trim().length > 0 : null,
+    upstream: knownUpstream(target)
+  };
+}
+
+// Local remote-tracking knowledge only. Never fetch, pull, or treat the
+// tracking ref as live GitHub state. A failed command is UNKNOWN, never 0.
+export function knownUpstream(target) {
+  const git = (args) => spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
+  const branch = git(["symbolic-ref", "--quiet", "--short", "HEAD"]);
+  const detached = branch.status !== 0;
+  const branchName = detached ? null : branch.stdout.trim();
+  const configuredRemote = branchName ? git(["config", "--get", "branch." + branchName + ".remote"]) : { status: 1, stdout: "" };
+  const configuredMerge = branchName ? git(["config", "--get", "branch." + branchName + ".merge"]) : { status: 1, stdout: "" };
+  const upstream = git(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"]);
+  const base = {
+    branch: branchName,
+    detached,
+    upstreamRef: null,
+    upstreamSha: null,
+    ahead: null,
+    behind: null,
+    diverged: null,
+    upstreamConfigured: configuredRemote.status === 0 && configuredMerge.status === 0,
+    trackingRefPresent: false,
+    remoteFreshness: "UNKNOWN_LOCAL_REF_ONLY",
+    source: "local-remote-tracking-ref"
+  };
+  if (upstream.status !== 0) return base;
+  const upstreamRef = upstream.stdout.trim();
+  const sha = git(["rev-parse", upstreamRef]);
+  if (sha.status !== 0) {
+    return { ...base, upstreamRef, upstreamConfigured: true, trackingRefPresent: false };
+  }
+  const counts = git(["rev-list", "--left-right", "--count", "HEAD...@{upstream}"]);
+  if (counts.status !== 0) {
+    return { ...base, upstreamRef, upstreamSha: sha.stdout.trim(), upstreamConfigured: true, trackingRefPresent: true };
+  }
+  const parts = counts.stdout.trim().split(/\s+/);
+  if (parts.length !== 2 || parts.some(p => !/^\d+$/.test(p))) {
+    return { ...base, upstreamRef, upstreamSha: sha.stdout.trim(), upstreamConfigured: true, trackingRefPresent: true };
+  }
+  const ahead = Number(parts[0]);
+  const behind = Number(parts[1]);
+  return {
+    ...base,
+    upstreamRef,
+    upstreamSha: sha.stdout.trim(),
+    ahead,
+    behind,
+    diverged: ahead > 0 && behind > 0,
+    upstreamConfigured: true,
+    trackingRefPresent: true
   };
 }
 

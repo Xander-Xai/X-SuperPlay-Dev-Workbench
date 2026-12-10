@@ -234,7 +234,8 @@ export function buildPlan(input = {}) {
     gitRoot: git.gitRoot,
     headSha: git.headSha,
     dirty: git.dirty,
-    isGitRoot: git.isGitRoot
+    isGitRoot: git.isGitRoot,
+    upstream: git.upstream ?? null
   };
   const contract = buildAgentContract({
     route,
