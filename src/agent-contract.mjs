@@ -337,8 +337,15 @@ export function decideNext(context) {
   // 1. A missing governance ledger is an explicit block, never an invitation
   // to initialize a new task list.
   if (requirement.ledger && !requirement.ledger.exists) {
-    block("LEDGER_MISSING", "指定的治理总账不存在；不得初始化新的任务清单，先恢复原文件或取得 Owner 授权。");
-    return base("EXTERNAL_BLOCKED", { nextAction: "恢复 Owner 指定的总账文件，或请 Owner 指定替代来源。" });
+    const behindKnown = (target?.upstream?.behind ?? 0) > 0;
+    block("LEDGER_MISSING", behindKnown
+      ? "指定的治理总账在当前工作树中不存在。checkout 落后于已知本地上游引用，此缺失不能证明上游没有该文件，也不等于实时 GitHub 状态；不得据此新建平行总账。"
+      : "指定的治理总账不存在；不得初始化新的任务清单，先恢复原文件或取得 Owner 授权。");
+    return base("EXTERNAL_BLOCKED", {
+      nextAction: behindKnown
+        ? "先核对已知上游引用中是否已有该总账；落后的 checkout 不能当作文件已删除。不要新建平行总账。"
+        : "恢复 Owner 指定的总账文件，或请 Owner 指定替代来源。"
+    });
   }
 
   // 2. Explicit budget stop. Budget is checked before approval so an exhausted

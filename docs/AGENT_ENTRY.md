@@ -86,7 +86,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 | `OWNER_DECISION` | 发布 / 生产 / 预算等需要 Owner 授权 |
 | `EXTERNAL_BLOCKED` | 工作流不可用、总账缺失等真实外部阻塞 |
 | `CAN_ADVANCE` | 当前阶段证据成立，可推进下一阶段 |
-| `STOP` | 达到停止条件（`COMPLETE` / `BUDGET_EXHAUSTED` / `NO_PROGRESS`） |
+| `STOP` | 停止对应执行路线（`COMPLETE` / `DECLARATIONS_RECORDED` / `BUDGET_EXHAUSTED` / `NO_PROGRESS`）。`STOP` 不必然表示交付完成；`DECLARATIONS_RECORDED` 只表示导入声明齐全，不是 `VERIFIED`、`ACCEPTED`、发布或消费者验收 |
 
 确定性规则（不可由 Agent 自行放宽）：未批准不得实现；已批准必须有可追溯引用；缺身份链、目标不可识别 HEAD、工作树不干净、冲突或旧 SHA 证据不得推进；阶段内任一 `BLOCKED` / `UNKNOWN` 观察都阻断该阶段；勾选复选框不等于验收；阶段验收不等于跨阶段关闭；评审必须同时给出独立的 reviewer 与 implementer；发布需要人类 Gate；无新证据或预算耗尽即停止。补充边界：存在可执行的 pending 原生任务时，被依赖阻塞的后续任务不得让整个项目死锁；路线阶段证据齐全但原生任务仍未关闭时不得整体 `COMPLETE`；自定义治理总账由 Agent 直接读取，契约未解析，不得自动推断完成；尚无任何证据的阶段视为未开始，可开始执行，但完成仍需全部必需证据。
 

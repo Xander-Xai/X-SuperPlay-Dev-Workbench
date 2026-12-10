@@ -111,7 +111,7 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 | `CAN_EXECUTE` / `CAN_ADVANCE` | 可执行当前获授权任务 / 当前阶段证据成立可推进 |
 | `BLOCKED_DEPENDENCY` / `EXTERNAL_BLOCKED` | 原生任务依赖未满足 / 工作流不可用、总账缺失等真实外部阻塞 |
 | `NEEDS_EVIDENCE` / `NEEDS_INDEPENDENT_REVIEW` | 缺证据、证据冲突或过期 / 需要非实现者的独立审查 |
-| `OWNER_DECISION` / `STOP` | 发布、生产、预算等需 Owner 授权 / 达到停止条件 |
+| `OWNER_DECISION` / `STOP` | 发布、生产、预算等需 Owner 授权 / 停止对应执行路线。`STOP` 不表示交付完成；导入声明齐全时原因是 `DECLARATIONS_RECORDED`，不是验收 |
 
 契约是**执行指导**，不是授权，也不是第二套任务状态；目标项目规则始终优先。决策细则见 [AGENT_ENTRY.md](docs/AGENT_ENTRY.md) 与 [CLI_REFERENCE.md](docs/CLI_REFERENCE.md)。
 
