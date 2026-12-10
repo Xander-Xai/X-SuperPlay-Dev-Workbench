@@ -217,3 +217,26 @@ test("doctor qualifies missing links and scripts only when behind the known upst
     assert.equal(git(local, ["status", "--porcelain"]), before);
   });
 });
+
+test("doctor scans fenced script paths with explicit LF and CRLF Markdown", () => {
+  for (const newline of ["\\n", "\\r\\n"]) {
+    const dir = repo();
+    withCleanup([dir], () => {
+      git(dir, ["config", "core.autocrlf", "false"]);
+      const readme = ["# Fixture", "", "```bash", "check.sh", "```", ""].join(newline);
+      writeFileSync(join(dir, "README.md"), readme, "utf8");
+      git(dir, ["add", "README.md"]);
+      git(dir, ["commit", "-m", "document a script path"]);
+
+      const missing = runXander(["doctor", dir]);
+      assert.equal(missing.status, 1, missing.stderr + missing.stdout);
+      assert.match(missing.stdout, /dead-path/);
+      assert.match(missing.stdout, /documented script does not exist: check\\.sh/);
+
+      writeFileSync(join(dir, "check.sh"), "#!/bin/sh\\nexit 0\\n", "utf8");
+      const present = runXander(["doctor", dir]);
+      assert.equal(present.status, 0, present.stderr + present.stdout);
+      assert.doesNotMatch(present.stdout, /documented script does not exist: check\\.sh/);
+    });
+  }
+});
