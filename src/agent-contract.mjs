@@ -128,12 +128,26 @@ const arrayOfStrings = v => Array.isArray(v) && v.every(x => typeof x === "strin
 function normRequirement(input = {}) {
   const status = REQUIREMENT_STATUSES.includes(input.status) ? input.status : "unknown";
   const refs = Array.isArray(input.refs) ? [...new Set(input.refs.filter(isNonEmptyString))].slice(0, 50) : [];
+  const rawSummary = input.ledger?.summary;
+  const summary = rawSummary && typeof rawSummary === "object"
+    ? {
+        mode: String(rawSummary.mode ?? "READ_ONLY_INDEX_NOT_PARSED"),
+        authoritative: false,
+        verifiedInferred: 0,
+        bytes: Number.isFinite(rawSummary.bytes) ? rawSummary.bytes : null,
+        lines: Number.isFinite(rawSummary.lines) ? rawSummary.lines : null,
+        headings: Array.isArray(rawSummary.headings)
+          ? rawSummary.headings.filter(isNonEmptyString).slice(0, 12).map(h => h.slice(0, 120))
+          : []
+      }
+    : null;
   const ledger = input.ledger && typeof input.ledger === "object"
     ? {
         path: String(input.ledger.path ?? ""),
         exists: input.ledger.exists === true,
         nonEmpty: input.ledger.nonEmpty === true,
-        title: isNonEmptyString(input.ledger.title) ? input.ledger.title.slice(0, 200) : null
+        title: isNonEmptyString(input.ledger.title) ? input.ledger.title.slice(0, 200) : null,
+        ...(summary ? { summary } : {})
       }
     : null;
   return { status, refs, ledger };
@@ -748,7 +762,8 @@ export function buildAgentContract(input = {}) {
       baseSha: targetState?.headSha ?? "UNKNOWN",
       dirty: targetState?.dirty ?? null,
       isGitRoot: targetState?.isGitRoot === true,
-      upstream: targetState?.upstream ?? null
+      upstream: targetState?.upstream ?? null,
+      observed: targetState?.observed ?? null
     },
     requirement,
     route: {
@@ -826,7 +841,10 @@ export function buildAgentContract(input = {}) {
       // reported for transparency but never counted.
       ignored: native.ignored,
       ledgerNote: native.ledgerPresent
-        ? "总账只作指针：任务条目由 Agent 直接读取原文件；本契约不解析 Markdown，totals 不代表总账进度。"
+        ? "总账只作指针：任务条目由 Agent 直接读取原文件；本契约不解析 Markdown，totals 不代表总账进度。" +
+          (native.workflows.some(w => w.workflow === "issue-tracker")
+            ? "（当前 totals 仅统计 --issues 结构化导出；Markdown 总账仍保持 LEDGER_UNVERIFIED。）"
+            : "")
         : null
     },
     evidence: evidence ? {
@@ -1005,10 +1023,24 @@ export function renderAgentContractText(contract) {
           (contract.target.upstream.behind > 0 ? " · 诊断基于可能过时的本地 checkout，不是实时 GitHub" : "") +
           " · 远端实时性 " + contract.target.upstream.remoteFreshness
         : ""),
+    contract.target.observed
+      ? "观测栈：语言 " + (contract.target.observed.language ?? "UNKNOWN") +
+        " · 栈 " + (contract.target.observed.stack ?? "NONE") +
+        " · profiles " + (Array.isArray(contract.target.observed.profiles)
+          ? "[" + contract.target.observed.profiles.join(", ") + "]"
+          : "UNDECLARED")
+      : null,
     "Workbench：" + contract.workbench.runtime + " " + contract.workbench.version + " · " + contract.workbench.root,
     "需求：" + contract.requirement.status.toUpperCase() +
       (contract.requirement.refs.length ? " · " + contract.requirement.refs.join(", ") : "") +
-      (contract.requirement.ledger ? " · 总账 " + contract.requirement.ledger.path + (contract.requirement.ledger.exists ? "" : "（缺失）") : ""),
+      (contract.requirement.ledger
+        ? " · 总账 " + contract.requirement.ledger.path +
+          (contract.requirement.ledger.exists
+            ? (contract.requirement.ledger.summary
+                ? "（" + contract.requirement.ledger.summary.lines + " 行，章节 " + contract.requirement.ledger.summary.headings.length + "，未解析）"
+                : "")
+            : "（缺失）")
+        : ""),
     "任务：" + contract.route.task.id + " · 类型 " + contract.route.type + " · Tier " + contract.route.tier.id +
       " · 模式 " + contract.route.mode,
     "主工作流：" + (contract.workflow.id ?? "UNKNOWN") + " · 安装状态 " + contract.workflow.installState +

@@ -207,7 +207,11 @@ function choose(task, input) {
     if (input.risk === "high" || input.scope === "large" || input.scope === "feature") return "ai-hero";
     return "direct";
   }
-  if (task === "investigation") return input.scope === "small" ? "direct" : "ai-hero";
+  if (task === "investigation") {
+    if (traced || input.risk === "high") return "ai-hero";
+    if (input.scope === "feature" && input.risk === "medium") return "ai-hero";
+    return "direct";
+  }
   // Small, bounded, behavior-clear refactors stay direct only when risk is
   // explicitly low. Medium/unknown/high risk goes to AI Hero; a small diff never
   // lowers verification.

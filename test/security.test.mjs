@@ -438,3 +438,64 @@ test("doctor env-drift reports only variable names and never leaks secret values
   assert.match(doc.stdout,/MISSING_API_KEY/);
 }));
 
+test("synthetic-fixture marker is accepted only in test/doc paths and never hides planted test negatives or prod secrets",()=>withTemp(dir=>{
+  const target=makeProject(dir);
+  const openai="sk-"+"live-"+"AbCdEf1234567890Secret";
+  const planted="sk-"+"proj-"+"X".repeat(24);
+  const pemHeader="-----BEGIN "+"RSA PRIVATE KEY"+"-----";
+
+  // Annotated synthetic fixture in tests/ passes and reports transparent count.
+  writeFileSync(join(target,"tests","fixture_test.py"),"api_key = \""+openai+"\"  # xander-ignore: synthetic-fixture\n");
+  const ok=cli("audit",target,"--json");
+  assert.equal(ok.status,0,ok.stdout+ok.stderr);
+  const okScan=JSON.parse(ok.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(okScan.status,"PASS");
+  assert.match(okScan.detail,/1 annotated synthetic fixture line\(s\) in test\/doc paths/);
+
+  // Unannotated planted synthetic secret-like negative in tests/ MUST still trigger FAIL.
+  writeFileSync(join(target,"tests","planted_test.py"),"api_key = \""+planted+"\"\n");
+  const plantedRes=cli("audit",target,"--json");
+  assert.equal(plantedRes.status,2);
+  assertNoLeak(plantedRes,[planted]);
+  const plantedScan=JSON.parse(plantedRes.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(plantedScan.status,"FAIL");
+  assert.match(plantedScan.detail,/tests\/planted_test\.py:1/);
+  rmSync(join(target,"tests","planted_test.py"));
+
+  // Private keys are never suppressed even in tests/ with the synthetic marker.
+  writeFileSync(join(target,"tests","key_test.py"),"k = \""+pemHeader+"\"  # xander-ignore: synthetic-fixture\n");
+  assert.equal(cli("audit",target,"--json").status,2);
+  rmSync(join(target,"tests","key_test.py"));
+
+  // Production/runtime paths MUST ignore the marker and fail closed.
+  mkdirSync(join(target,"src"),{recursive:true});
+  writeFileSync(join(target,"src","config.js"),"const api_key = \""+openai+"\"; // xander-ignore: synthetic-fixture\n");
+  const prodRes=cli("audit",target,"--json");
+  assert.equal(prodRes.status,2);
+  assertNoLeak(prodRes,[openai]);
+  const prodScan=JSON.parse(prodRes.stdout).checks.find(c=>c.name==="security.secret_scan");
+  assert.equal(prodScan.status,"FAIL");
+  assert.match(prodScan.detail,/src\/config\.js:1/);
+  rmSync(join(target,"src","config.js"));
+
+  // .env* and config/key paths MUST ignore the synthetic marker even inside tests/ or docs/ or .test. filenames.
+  mkdirSync(join(target,"docs"),{recursive:true});
+  for(const [rel,label] of [
+    [join("tests",".env"),"tests/.env"],
+    [join("docs","prod.env"),"docs/prod.env"],
+    [".env.test.local",".env.test.local"],
+    [join("tests","settings.ini"),"tests/settings.ini"],
+    [join("tests","secret.key"),"tests/secret.key"],
+    [join("tests",".npmrc"),"tests/.npmrc"]
+  ]){
+    const fp=join(target,rel);
+    writeFileSync(fp,"API_KEY="+planted+" # xander-ignore: synthetic-fixture\n");
+    const envRes=cli("audit",target,"--json");
+    assert.equal(envRes.status,2,label+" must still fail");
+    assertNoLeak(envRes,[planted]);
+    const envScan=JSON.parse(envRes.stdout).checks.find(c=>c.name==="security.secret_scan");
+    assert.equal(envScan.status,"FAIL",label);
+    assert.ok(envScan.detail.includes(label+":1"),envScan.detail);
+    rmSync(fp);
+  }
+}));

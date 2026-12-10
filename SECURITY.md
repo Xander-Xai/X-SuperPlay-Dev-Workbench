@@ -30,6 +30,8 @@ The methodology text itself is advisory. A project-local rule that is stricter t
 
 `xander audit` reports only the relative path, line number, rule ID, hit count and risk status. It never prints the matched text or a fragment of it. The `security.secret_scan` finding is fail-closed: a project exception cannot downgrade it to `NOT_APPLICABLE`. Any exception that targets this rule is itself reported as a failure and must be removed.
 
+`security.secret_scan` never blanket-excludes `tests/`, `fixtures/`, or `docs/`: unannotated secret-shaped negatives in tests still fail closed (Exit 2). Only test, fixture, or documentation paths (`test/`, `tests/`, `spec/`, `fixtures/`, `docs/`, or `*_test.*` / `*.test.*` / `*.spec.*`) may mark an intentional single-line synthetic fixture with an inline `xander-ignore: synthetic-fixture` comment (except `secret.private-key`, which is never suppressed), and skipped lines are counted transparently in the scan output. The same marker in runtime, configuration, or `.env*` files is ignored and remains `FAIL`.
+
 ## Supported versions
 
 Security fixes target the current `main` branch. Historical commits are provenance, not supported releases.

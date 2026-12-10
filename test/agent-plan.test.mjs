@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve, dirname } from "node:path";
+import { join, resolve, dirname, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveInputPath } from "../tools/agent-cli.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -682,5 +683,261 @@ test("plan prints the human view from the same derived contract", () => {
     assert.match(r.stdout, /需求：DRAFT/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("WB02: Python brownfield with --type app never infers flutter/mobile while Flutter projects preserve flutter", () => {
+  const py = mkdtempSync(join(tmpdir(), "workbench-plan-py-"));
+  const fl = mkdtempSync(join(tmpdir(), "workbench-plan-fl-"));
+  try {
+    initRepo(py);
+    writeFileSync(join(py, "pyproject.toml"), "[project]\nname='py'\n");
+    writeFileSync(join(py, "ENGINEERING_PROFILE.yaml"), "project:\n  name: py\n  language: python\n  tier: B\n  profiles: []\n");
+    const rPy = runPlan(["--target", py, "--type", "app", "--task", "bug", "--scope", "small", "--risk", "low",
+      "--requirement", "approved", "--requirement-ref", "R1", "--json"]);
+    assert.equal(rPy.status, 0, rPy.stderr);
+    const cPy = JSON.parse(rPy.stdout);
+    assert.equal(cPy.target.observed.language, "python");
+    assert.equal(cPy.target.observed.stack, null);
+    assert.equal(cPy.route.stack, null);
+    assert.equal(cPy.route.profiles.includes("flutter"), false);
+    assert.equal(cPy.route.profiles.includes("mobile"), false);
+    assert.ok(cPy.route.warnings.some(w => /skipped default flutter/i.test(w)));
+
+    initRepo(fl);
+    writeFileSync(join(fl, "pubspec.yaml"), "name: demo_flutter\n");
+    const rFl = runPlan(["--target", fl, "--type", "app", "--task", "bug", "--scope", "small", "--risk", "low",
+      "--requirement", "approved", "--requirement-ref", "R1", "--json"]);
+    assert.equal(rFl.status, 0, rFl.stderr);
+    const cFl = JSON.parse(rFl.stdout);
+    assert.equal(cFl.target.observed.stack, "flutter");
+    assert.equal(cFl.route.stack, "flutter");
+    assert.ok(cFl.route.profiles.includes("flutter"));
+    assert.ok(cFl.route.profiles.includes("mobile"));
+  } finally {
+    rmSync(py, { recursive: true, force: true });
+    rmSync(fl, { recursive: true, force: true });
+  }
+});
+
+test("WB03: documented minimal valid, stale, and invalid LOCAL_EVIDENCE_REPORT examples match CLI validation", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-wb03-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-wb03-ev-"));
+  try {
+    const head = initRepo(dir);
+    const validPath = join(outside, "valid.json");
+    writeFileSync(validPath, JSON.stringify({
+      schemaVersion: 1,
+      kind: "LOCAL_EVIDENCE_REPORT",
+      status: "IMPORTED_NOT_TRUSTED",
+      identities: [{
+        kind: "reviewed_candidate",
+        algorithm: "sha256",
+        digest: "a".repeat(64),
+        sourceCommit: head,
+        locator: "artifacts/local-verify.log"
+      }],
+      items: [{
+        stage: "intake",
+        kind: "doc-update",
+        layer: "LOCAL_TESTED",
+        state: "VERIFIED",
+        command: "node --test",
+        result: "all tests passed",
+        artifact: "artifacts/local-verify.log"
+      }]
+    }));
+    const validRes = runPlan(["--target", dir, "--task", "investigation", "--requirement", "approved",
+      "--requirement-ref", "R1", "--evidence", validPath, "--json"]);
+    assert.equal(validRes.status, 0, validRes.stderr);
+    const validContract = JSON.parse(validRes.stdout);
+    assert.equal(validContract.evidence.trusted, false);
+    assert.equal(validContract.evidence.stale, false);
+
+    const stalePath = join(outside, "stale.json");
+    writeFileSync(stalePath, JSON.stringify({
+      schemaVersion: 1,
+      kind: "LOCAL_EVIDENCE_REPORT",
+      status: "IMPORTED_NOT_TRUSTED",
+      identities: [{
+        kind: "reviewed_candidate",
+        algorithm: "sha256",
+        digest: "a".repeat(64),
+        sourceCommit: "0".repeat(40),
+        locator: "artifacts/local-verify.log"
+      }],
+      items: [{
+        stage: "intake",
+        kind: "doc-update",
+        layer: "LOCAL_TESTED",
+        state: "VERIFIED",
+        command: "node --test",
+        result: "all tests passed",
+        artifact: "artifacts/local-verify.log"
+      }]
+    }));
+    const staleRes = runPlan(["--target", dir, "--task", "investigation", "--requirement", "approved",
+      "--requirement-ref", "R1", "--evidence", stalePath, "--json"]);
+    assert.equal(staleRes.status, 0, staleRes.stderr);
+    const staleContract = JSON.parse(staleRes.stdout);
+    assert.equal(staleContract.evidence.stale, true);
+    assert.equal(staleContract.decision.type, "NEEDS_EVIDENCE");
+    assert.ok(staleContract.decision.reasons.some(r => r.code === "STALE_EVIDENCE"));
+
+    const invalidPath = join(outside, "invalid.json");
+    writeFileSync(invalidPath, JSON.stringify({
+      schemaVersion: 1,
+      kind: "LOCAL_EVIDENCE_REPORT",
+      status: "IMPORTED_NOT_TRUSTED",
+      identities: [],
+      items: [{
+        stage: "verification",
+        kind: "test",
+        layer: "NOT_RUN",
+        state: "VERIFIED",
+        command: "",
+        result: "ok",
+        artifact: ""
+      }]
+    }));
+    const invalidRes = runPlan(["--target", dir, "--task", "investigation", "--requirement", "approved",
+      "--requirement-ref", "R1", "--evidence", invalidPath, "--json"]);
+    assert.equal(invalidRes.status, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("WB05: investigation defaults to direct without blocking on ai-hero while preserving high-risk & AI eval gates", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-wb05-"));
+  try {
+    initRepo(dir);
+    const defaultInv = runPlan(["--target", dir, "--task", "investigation", "--requirement", "approved", "--requirement-ref", "R1", "--json"]);
+    assert.equal(defaultInv.status, 0, defaultInv.stderr);
+    const cDefault = JSON.parse(defaultInv.stdout);
+    assert.equal(cDefault.workflow.id, "direct");
+    assert.equal(cDefault.decision.type, "CAN_EXECUTE");
+
+    const highInv = runPlan(["--target", dir, "--task", "investigation", "--risk", "high", "--requirement", "approved", "--requirement-ref", "R1", "--json"]);
+    assert.equal(highInv.status, 0, highInv.stderr);
+    const cHigh = JSON.parse(highInv.stdout);
+    assert.equal(cHigh.workflow.id, "ai-hero");
+    assert.equal(cHigh.decision.type, "EXTERNAL_BLOCKED");
+
+    // Bounded offline eval harness prep can use deterministic impact without relaxing AI feature eval gate.
+    const offlinePrep = runPlan(["--target", dir, "--task", "bug", "--scope", "small", "--risk", "low",
+      "--addons", "ai-application", "--impact", "deterministic", "--requirement", "approved", "--requirement-ref", "R1", "--json"]);
+    assert.equal(offlinePrep.status, 0, offlinePrep.stderr);
+    const cPrep = JSON.parse(offlinePrep.stdout);
+    assert.equal(cPrep.workflow.id, "direct");
+    assert.equal(cPrep.decision.type, "CAN_EXECUTE");
+    assert.equal(cPrep.route.stages.find(s => s.id === "verification").requiredEvidence.includes("eval"), false);
+
+    const aiFeature = runPlan(["--target", dir, "--task", "feature", "--addons", "ai-application",
+      "--requirement", "approved", "--requirement-ref", "R1", "--json"]);
+    assert.equal(aiFeature.status, 0, aiFeature.stderr);
+    const cFeature = JSON.parse(aiFeature.stdout);
+    assert.equal(cFeature.workflow.id, "ai-hero");
+    assert.ok(cFeature.route.stages.find(s => s.id === "verification").requiredEvidence.includes("eval"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("WB06: --issues and --evidence share consistent relative, absolute, and invalid-path handling", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-wb06-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-wb06-ext-"));
+  try {
+    const head = initRepo(dir);
+    writeFileSync(join(dir, ".gitignore"), "rel-issues.json\nrel-evidence.json\n");
+    spawnSync("git", ["-C", dir, "add", ".gitignore"], { encoding: "utf8" });
+    assert.equal(spawnSync("git", ["-C", dir, "commit", "-qm", "ignore inputs"], { encoding: "utf8" }).status, 0);
+    const cleanHead = spawnSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
+
+    const issuesPayload = JSON.stringify([{ id: "I-1", title: "Task one", state: "open" }]);
+    const evPayload = JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "b".repeat(64), sourceCommit: cleanHead, locator: "log" }],
+      items: [{ stage: "intake", kind: "doc-update", layer: "LOCAL_TESTED", state: "VERIFIED", command: "test", result: "ok", artifact: "log" }]
+    });
+    writeFileSync(join(dir, "rel-issues.json"), issuesPayload);
+    writeFileSync(join(dir, "rel-evidence.json"), evPayload);
+    writeFileSync(join(outside, "abs-issues.json"), issuesPayload);
+    writeFileSync(join(outside, "abs-evidence.json"), evPayload);
+
+    const relRes = runPlan(["--target", dir, "--task", "investigation", "--requirement", "approved", "--requirement-ref", "R1",
+      "--issues", "rel-issues.json", "--evidence", "rel-evidence.json", "--json"]);
+    assert.equal(relRes.status, 0, relRes.stderr);
+    const cRel = JSON.parse(relRes.stdout);
+    assert.equal(cRel.nativeTask.mechanism, "issue-tracker");
+    assert.equal(cRel.nativeTask.totals.pending, 1);
+
+    const absRes = runPlan(["--target", dir, "--task", "investigation", "--requirement", "approved", "--requirement-ref", "R1",
+      "--issues", join(outside, "abs-issues.json"), "--evidence", join(outside, "abs-evidence.json"), "--json"]);
+    assert.equal(absRes.status, 0, absRes.stderr);
+    const cAbs = JSON.parse(absRes.stdout);
+    assert.equal(cAbs.nativeTask.mechanism, "issue-tracker");
+    assert.equal(cAbs.nativeTask.totals.pending, 1);
+
+    // Synthetic Windows cross-drive paths must resolve to the alternate drive without prefixing target.
+    assert.equal(win32.resolve("C:\\synthetic-target", "Z:\\synthetic-cross-drive\\ext-issues.json"), "Z:\\synthetic-cross-drive\\ext-issues.json");
+    if (process.platform === "win32") {
+      assert.equal(resolveInputPath("C:\\synthetic-target", "Z:\\synthetic-cross-drive\\ext-issues.json", "issues"), "Z:\\synthetic-cross-drive\\ext-issues.json");
+      assert.equal(resolveInputPath("C:\\synthetic-target", "Z:\\synthetic-cross-drive\\ext-evidence.json", "evidence"), "Z:\\synthetic-cross-drive\\ext-evidence.json");
+      const missingDrive = runPlan(["--target", dir, "--task", "investigation", "--issues", "Z:\\synthetic-missing-drive\\ext-issues.json", "--json"]);
+      assert.equal(missingDrive.status, 2);
+    }
+
+    // Invalid/missing/directory evidence and issues must both fail closed with exit 2.
+    mkdirSync(join(outside, "adir"), { recursive: true });
+    writeFileSync(join(outside, "bad.json"), "{bad");
+    for (const flag of ["--issues", "--evidence"]) {
+      for (const bad of [join(outside, "missing.json"), join(outside, "adir"), join(outside, "bad.json")]) {
+        const fail = runPlan(["--target", dir, "--task", "investigation", flag, bad, "--json"]);
+        assert.equal(fail.status, 2, flag + " with " + bad + " must exit 2");
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("WB07: ledger assistant summary never treats checked Markdown boxes as VERIFIED and preserves LEDGER_UNVERIFIED", () => {
+  const dir = mkdtempSync(join(tmpdir(), "workbench-plan-wb07-"));
+  const outside = mkdtempSync(join(tmpdir(), "workbench-plan-wb07-ext-"));
+  try {
+    initRepo(dir);
+    writeFileSync(join(dir, "LEDGER.md"), "# Governance Ledger\n\n## Section A\n- [x] T1\n- [x] T2\n\n## Section B\n- [x] T3\n");
+    spawnSync("git", ["-C", dir, "add", "LEDGER.md"], { encoding: "utf8" });
+    assert.equal(spawnSync("git", ["-C", dir, "commit", "-qm", "ledger"], { encoding: "utf8" }).status, 0);
+    const head = spawnSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
+
+    const evPath = join(outside, "ev.json");
+    writeFileSync(evPath, JSON.stringify({
+      schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+      identities: [{ kind: "reviewed_candidate", algorithm: "sha256", digest: "d".repeat(64), sourceCommit: head, locator: "log" }],
+      items: [
+        { stage: "intake", kind: "doc-update", layer: "LOCAL_TESTED", state: "VERIFIED", command: "check", result: "ok", artifact: "log" },
+        { stage: "discovery", kind: "doc-update", layer: "LOCAL_TESTED", state: "VERIFIED", command: "check", result: "ok", artifact: "log" }
+      ]
+    }));
+    const issuesPath = join(outside, "issues.json");
+    writeFileSync(issuesPath, JSON.stringify([{ id: "T1", title: "Done", state: "closed" }]));
+
+    const res = runPlan(["--target", dir, "--task", "investigation", "--requirement", "approved",
+      "--ledger", "LEDGER.md", "--issues", issuesPath, "--evidence", evPath, "--json"]);
+    assert.equal(res.status, 0, res.stderr);
+    const c = JSON.parse(res.stdout);
+    assert.equal(c.decision.type, "OWNER_DECISION");
+    assert.ok(c.decision.reasons.some(r => r.code === "LEDGER_UNVERIFIED"));
+    assert.equal(c.requirement.ledger.summary.authoritative, false);
+    assert.equal(c.requirement.ledger.summary.verifiedInferred, 0);
+    assert.deepEqual(c.requirement.ledger.summary.headings, ["Governance Ledger", "Section A", "Section B"]);
+    assert.equal(c.nativeTask.totals.done, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
   }
 });

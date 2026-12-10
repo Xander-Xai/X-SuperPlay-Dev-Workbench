@@ -8,7 +8,7 @@ import { routePackFor } from "./route-packs.mjs";
 const byId = (arr, id) => arr.find(x => x.id === id);
 const uniq = arr => [...new Set(arr)];
 
-export function resolveProfiles({ type, stack, addons = [] }) {
+export function resolveProfiles({ type, stack, addons = [], baseProfiles = null }) {
   const warnings = [];
   if (!Object.hasOwn(TYPES, type)) throw new Error("Unknown project type: " + type);
   const chosenStack = stack ? byId(STACKS, stack) : null;
@@ -16,7 +16,9 @@ export function resolveProfiles({ type, stack, addons = [] }) {
   if (chosenStack && !chosenStack.appliesTo.includes(type))
     throw new Error("Stack " + stack + " does not apply to " + type);
 
-  const base = chosenStack ? chosenStack.profiles : TYPES[type].profiles;
+  const base = Array.isArray(baseProfiles)
+    ? baseProfiles
+    : (chosenStack ? chosenStack.profiles : TYPES[type].profiles);
   const addonProfiles = addons.flatMap(id => {
     const addon = byId(ADDONS, id);
     if (!addon) throw new Error("Unknown addon: " + id);
@@ -239,8 +241,10 @@ export function composeRoute(input = {}) {
   const mode = input.mode === "existing" ? "existing" : "new";
   const impact = normalizeImpact(input.impact);
   const task = routeForTask(input.task ?? "feature");
-  const stack = input.stack ?? DEFAULT_STACK[type] ?? null;
-  const { profiles, warnings } = resolveProfiles({ type, stack, addons: input.addons ?? [] });
+  const stack = Object.hasOwn(input, "stack") ? input.stack : (DEFAULT_STACK[type] ?? null);
+  const baseProfiles = Array.isArray(input.profiles) ? input.profiles : null;
+  const { profiles, warnings } = resolveProfiles({ type, stack, addons: input.addons ?? [], baseProfiles });
+  if (typeof input.stackNote === "string" && input.stackNote.trim()) warnings.push(input.stackNote.trim());
   const tier = tierObligations(tierId);
 
   const required = new Set(task.stages);
