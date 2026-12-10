@@ -86,7 +86,7 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 | `OWNER_DECISION` | 发布 / 生产 / 预算等需要 Owner 授权 |
 | `EXTERNAL_BLOCKED` | 工作流不可用、总账缺失等真实外部阻塞 |
 | `CAN_ADVANCE` | 当前阶段证据成立，可推进下一阶段 |
-| `STOP` | 达到停止条件（`COMPLETE` / `BUDGET_EXHAUSTED` / `NO_PROGRESS`） |
+| `STOP` | 停止对应执行路线（`COMPLETE` / `DECLARATIONS_RECORDED` / `BUDGET_EXHAUSTED` / `NO_PROGRESS`）。`STOP` 不必然表示交付完成；`DECLARATIONS_RECORDED` 只表示导入声明齐全，不是 `VERIFIED`、`ACCEPTED`、发布或消费者验收 |
 
 确定性规则（不可由 Agent 自行放宽）：未批准不得实现；已批准必须有可追溯引用；缺身份链、目标不可识别 HEAD、工作树不干净、冲突或旧 SHA 证据不得推进；阶段内任一 `BLOCKED` / `UNKNOWN` 观察都阻断该阶段；勾选复选框不等于验收；阶段验收不等于跨阶段关闭；评审必须同时给出独立的 reviewer 与 implementer；发布需要人类 Gate；无新证据或预算耗尽即停止。补充边界：存在可执行的 pending 原生任务时，被依赖阻塞的后续任务不得让整个项目死锁；路线阶段证据齐全但原生任务仍未关闭时不得整体 `COMPLETE`；自定义治理总账由 Agent 直接读取，契约未解析，不得自动推断完成；尚无任何证据的阶段视为未开始，可开始执行，但完成仍需全部必需证据。
 
@@ -108,6 +108,11 @@ Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` �
 - `identities[].sourceCommit` 与目标当前 HEAD 不一致时，契约标记证据过期（`STALE_EVIDENCE`），不得沿用。
 - 同一阶段内 `VERIFIED` 与 `BLOCKED` 并存视为冲突；阶段内非必需类型的 `BLOCKED` / `UNKNOWN` 观察同样阻断该阶段。
 - 五层能力状态分开记录；安装文件、读文档、Mock 或作者自述都不能升级为 `NATIVE_INVOKED` / `WORKFLOW_VERIFIED`。
+- 导入声明齐全时，停止原因是 `DECLARATIONS_RECORDED`，不是 `COMPLETE`。它不映射到 `VERIFIED` 或 `ACCEPTED`。占位 digest、匹配 HEAD 的 `sourceCommit`、以及声明的 `VERIFIED` 都不能单独构成真实验收。
+- 独立审查由风险、Tier、任务类型和发布/运行门禁决定，不因路线缺少 `review` 阶段而跳过。只声明一个身份、或 reviewer 与 implementer 仅大小写/空格不同，都不算独立。不同字符串也不能证明两个真实执行者。低风险、小范围的文档修改不强制多 Agent 流程。
+- `--requirement-ref` 不是任务输入。没有 `--ledger`、`--issues` 或已有 AI Hero / Spec Kit 记录时，契约不会假装恢复了原生任务。
+- 已批准的存量交付复用项目既有规则，不因缺少固定文件名 `project-brief.md` / `ENGINEERING_PROFILE.yaml` 重新做接入。新项目且需求未知时，澄清阶段仍然保留。
+- `target.upstream` 只报告本地 remote-tracking ref 的 ahead/behind。它不 fetch，也不等于实时 GitHub。behind > 0 时，文件缺失诊断可能来自过时 checkout。
 
 ## 边界
 

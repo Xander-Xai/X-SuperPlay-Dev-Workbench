@@ -762,14 +762,33 @@ function buildAudit(root) {
   if (typeof profiles === "string") profiles = profiles.replace(/^\[|\]$/g, "").split(",").map(x => x.trim()).filter(Boolean);
   if (!Array.isArray(profiles)) profiles = [];
   const report = new AuditReport(root);
-  const add = (n, s, d = "", r = "") => report.add(n, s, d, r);
+  const gitInfo = inspectGitRepo(root);
+  const upstream = gitInfo.present ? targetRepoState(root).upstream : null;
+  const behindKnown = !!(upstream && upstream.behind > 0);
+  const add = (n, s, d = "", r = "") => {
+    let detail = d;
+    if (behindKnown && typeof detail === "string" && /\bmissing\b/i.test(detail)) {
+      detail += " Local absence only: checkout is behind the known upstream ref; not proof the file is absent upstream, and not live GitHub state. Do not create a replacement from this warning.";
+    }
+    report.add(n, s, detail, r);
+  };
 
   add("readme", isFile(join(root, "README.md")) ? "PASS" : "WARN", isFile(join(root, "README.md")) ? "" : "README.md missing");
   for (const [file, rule] of [["AGENTS.md", "governance.agents"], ["CLAUDE.md", "governance.claude"]])
     add(file.toLowerCase(), isFile(join(root, file)) ? "PASS" : "WARN", isFile(join(root, file)) ? "" : file + " missing", rule);
   add("engineering_profile", ep ? "PASS" : "WARN", ep ? "" : "ENGINEERING_PROFILE.yaml missing — tier/profiles unknown", "governance.profile");
-  const gitInfo = inspectGitRepo(root);
   add("git.repo", gitInfo.present ? "PASS" : "WARN", gitInfo.detail);
+  if (!gitInfo.present || !upstream) add("git.upstream", "NOT_APPLICABLE", "no local git checkout to compare");
+  else if (!upstream.upstreamConfigured) {
+    add("git.upstream", "PASS", "no upstream configured; ahead/behind UNKNOWN, not 0. remote freshness UNKNOWN_LOCAL_REF_ONLY", "git.upstream");
+  } else if (upstream.ahead == null || upstream.behind == null) {
+    add("git.upstream", "WARN", "upstream unknown (detached=" + upstream.detached + ", configured=" + upstream.upstreamConfigured + ", trackingRef=" + upstream.trackingRefPresent + "); not reporting ahead=0 behind=0. remote freshness UNKNOWN_LOCAL_REF_ONLY", "git.upstream");
+  } else {
+    const stale = upstream.behind > 0 ? " Diagnosis is based on a possibly stale local checkout, not live GitHub." : "";
+    add("git.upstream", upstream.behind > 0 ? "WARN" : "PASS",
+      "branch=" + (upstream.branch ?? "detached") + " upstream=" + upstream.upstreamRef + " ahead=" + upstream.ahead + " behind=" + upstream.behind + " diverged=" + upstream.diverged + " freshness=" + upstream.remoteFreshness + "." + stale,
+      "git.upstream");
+  }
 
   const envExample = join(root, ".env.example");
   let envFiles = [];
@@ -1168,7 +1187,15 @@ function cmdDoctor(argv) {
   const root = resolve(repoArg);
   if (!isDir(root)) { console.error("FAIL: not a directory: " + root); return 2; }
   const findings = [];
-  const add = (kind, location, evidence, recommendation) => findings.push({ kind, location, evidence, recommendation });
+  const behindKnown = (targetRepoState(root).upstream?.behind ?? 0) > 0;
+  const add = (kind, location, evidence, recommendation) => findings.push({
+    kind,
+    location,
+    evidence: behindKnown && /(link target missing|script does not exist)/i.test(evidence)
+      ? evidence + " (local absence only; checkout is behind the known upstream ref, not proof the file is absent upstream)"
+      : evidence,
+    recommendation
+  });
 
   for (const fp of collectRepoFiles(root, { mode: "quality" }).files) {
     if (extnameLower(fp) !== ".md") continue;
@@ -1190,7 +1217,7 @@ function cmdDoctor(argv) {
     const f = join(root, name);
     if (!isFile(f)) continue;
     const text = readText(f) ?? "";
-    const rx = /(?:```|~~~)(?:powershell|pwsh|sh|bash|shell)?\n([\s\S]*?)(?:```|~~~)/g;
+    const rx = /(?:```|~~~)(?:powershell|pwsh|sh|bash|shell)?\r?\n([\s\S]*?)(?:```|~~~)/g;
     let m;
     while ((m = rx.exec(text))) {
       for (const line of m[1].split(/\r?\n/)) {
