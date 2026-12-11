@@ -30,6 +30,11 @@
       "at": "2026-12-12",
       "sha256": "dd5696a2f48a6ee5fe12d54bbad44b4bfcf223761ca693b07ef71d6ce26a08ec",
       "reason": "Phase 1 evidence backfill: section 9.2 statuses, 12 RTM, 16.7 task evidence and 16.7.1 exit states. No change to goals, scope, task IDs or acceptance criteria."
+    },
+    {
+      "at": "2026-12-12",
+      "sha256": "73c661810b115dd57183d9f759191707d8fe388d6204a5eeaf12aded81f6df41",
+      "reason": "Evidence correction: T05 row now names the final verified commit 20da242 and the re-verified shell-scope denial. No scope change."
     }
   ],
   "revisionRule": "Every later edit to the SPEC must append a revision entry with sha256, date and reason. A revision may only backfill evidence or fix errors inside the approved scope; changing goals, scope, task IDs or acceptance criteria requires a new Owner decision."
