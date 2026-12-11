@@ -1,0 +1,74 @@
+name: Harness governance
+# pull_request_target runs the workflow definition from the trusted base branch.
+# This job NEVER checks out or executes pull-request code: it downloads changed
+# blobs through the API, hashes them, and compares against the protected-files
+# manifest read from the base checkout.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+concurrency:
+  group: governance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  governance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted base only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Verify candidate content without executing it
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pr-head"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" > "$RUNNER_TEMP/files.jsonl"
+          jq -s 'add | map({filename, status})' "$RUNNER_TEMP/files.jsonl" > "$RUNNER_TEMP/files.json"
+          jq -r '.[].filename' "$RUNNER_TEMP/files.json" | while IFS= read -r path; do
+            [ -z "$path" ] && continue
+            mkdir -p "$RUNNER_TEMP/pr-head/$(dirname "$path")"
+            gh api "repos/$GITHUB_REPOSITORY/contents/$path?ref=$HEAD_SHA" --jq '.content' 2>/dev/null \
+              | base64 -d > "$RUNNER_TEMP/pr-head/$path" || true
+          done
+          set +e
+          node tools/governance-check.mjs \
+            --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
+            --changed "$RUNNER_TEMP/files.json" --head-dir "$RUNNER_TEMP/pr-head" \
+            --json > "$RUNNER_TEMP/governance.json"
+          status=$?
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/governance.json"
+          echo "STATUS=$status" >> "$GITHUB_ENV"
+      - name: Publish governance check on the candidate SHA
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          STATUS="${STATUS:-1}"
+          if [ "$STATUS" = "0" ]; then CONCLUSION=success; else CONCLUSION=failure; fi
+          SUMMARY="$(cat "$RUNNER_TEMP/governance.json" 2>/dev/null || echo 'governance check did not produce output')"
+          jq -n --arg sha "$HEAD_SHA" --arg conclusion "$CONCLUSION" --arg summary "$SUMMARY" \
+            '{name:"governance", head_sha:$sha, status:"completed", conclusion:$conclusion,
+              output:{title:"Harness governance", summary:$summary}}' \
+            | gh api --method POST "repos/$GITHUB_REPOSITORY/check-runs" --input -
+          if [ "$STATUS" != "0" ]; then
+            echo "Governance check failed: a protected file changed or the manifest is missing." >&2
+            exit 1
+          fi

@@ -34,7 +34,7 @@ xander <command> [options]
 |---|---|---|
 | `init <path>` | 生成项目基线（默认 dry-run） | `--profile a,b`（必填）、`--tier A\|B\|C\|D`、`--task`、`--mode new\|existing`、`--name`、`--dry-run` |
 | `audit [path]` | 只读工程检查（含可控测试合成标记、eval/status/migrations 探测及诚实 `UNKNOWN`） | `--json` |
-| `doctor [path]` | 链接/命令/漂移检查 | — |
+| `doctor [path]` | 链接/命令/漂移检查；同时输出 harness 状态 | `--json` |
 | `maturity [path]` | L0–L6 缺口诊断 | `--json` |
 | `playbook [id]` | 四份操作手册（含 `brownfield`） | `--json` |
 | `brownfield` | 只读存量工程导航：能力分类、变更类型、工具矩阵、fitness functions、8 步 SOP | `--lang python\|javascript\|java\|go\|csharp\|rust`、`--json`；不读目标、不安装、不执行 |
@@ -188,6 +188,71 @@ xander playbook brownfield
 - `evals.present` 除检查 `evals/` 等标准目录外，也识别常见评测脚本与数据集路径；缺 `ENGINEERING_PROFILE.yaml` 且未检出评测时诚实返回 `UNKNOWN`。
 - `docs.freshness` 识别 `STATE.md`、`docs/current-state.md`、`STATUS.md`、`docs/STATUS.md`、`docs/implementation/STATUS.md`（及 `ENGINEERING_PROFILE.yaml` 的 `docs.current_state`）；缺少显式 `last_verified: YYYY-MM-DD` 时返回 `UNKNOWN`。
 - `db.migrations` 在检测到数据库/ORM/建表使用信号却无标准迁移目录时诚实返回 `UNKNOWN`（无数据库使用时返回 `NOT_APPLICABLE`）。
+## 3.2 Harness Guard、connect、证据审计与治理检查（Phase 1）
+
+> 这些命令由 WB-HARNESS-001 引入，批准范围见 `docs/requirements/2026-12-11-wb-harness-001.md` §16。它们把 `plan` 的决策核心复用为 Guard，并把强制点放到宿主 Hook 与独立 CI；本地 Hook 不是不可绕过的安全边界。
+
+### `xander guard`
+
+```bash
+xander guard --target <dir> --operation write --path src/app.mjs --json
+xander guard --target <dir> --request <file|->   # 严格 HARNESS_GUARD_REQUEST JSON
+```
+
+- 工程决策由 `decideNext` 产生；**操作授权**来自 Owner 记录（`connect authorize`），二者分离。`--requirement approved` 等 Agent 可填参数只算声明，不构成写入授权。
+- 授权绑定：项目 Git 根 + 基线 commit、Spec 路径与 SHA-256、工作项 ID、允许路径/操作/命令、批准引用与有效期。任一不匹配即未授权。
+- 风险分级：`L0_READ_ONLY`（只读，直接 ALLOW）；`L1_SCOPED_WRITE`（范围与命令匹配才 ALLOW）；`L2_HIGH_RISK`（merge/release/deploy/spend/destructive、受保护路径、远程命令）永远 `REQUIRE_OWNER_DECISION`，Guard 不自行授权。
+- fail-closed：请求非法 → DENY；契约/配置缺失 → 退出 30；验证器摘要不匹配 → DENY。
+- 退出码：`0 ALLOW`、`10 DENY`、`20 REQUIRE_OWNER_DECISION`、`30 CONTRACT_ERROR`、`2 INVALID_INPUT`。
+
+### `xander connect`
+
+```bash
+xander connect plan   --target <dir> [--json]          # 默认只读诊断
+xander connect apply  --target <dir> ... --apply       # 写入项目级 Claude Code hooks
+xander connect status --target <dir> [--json]
+xander connect uninstall --target <dir> [--apply]
+xander connect authorize --target <dir> --work-item WBH-01 --requirement-ref REQ-1 \
+  --spec SPEC.md --allow-path "src/**" --expires 2026-12-31 --approval-ref ISSUE-65 --apply
+```
+
+- `plan`/`status` 不写文件；`apply`/`uninstall`/`authorize` 需要 `--apply`。
+- 只修改 `<target>/.claude/settings.json` 中自己的 hook 条目，保留用户其它配置；不覆盖 `AGENTS.md`/`CLAUDE.md`，不修改全局或 managed 配置。
+- 接入记录放在 `XANDER_HOME`（可配置）：`projects/<id>/guard-config.json`、`connect-manifest.json`、`authorization.json`；项目内只留 `.xander/harness/connect.json` 指针。重复 `apply` 不改变项目文件。
+- 检测 `.specify`/`specs`/`.scratch`/`skills-lock.json`/既有 AGENTS 的 footprint；两种主工作流同时存在时 `BLOCKED`，不静默切换。
+- Phase 1 只适配 Claude Code；`--host` 其它值直接拒绝。
+
+### Claude Code 项目级 Hook
+
+`apply` 写入四个事件，每个 handler 带 `onFailure: "block"`：
+
+- `PreToolUse`：`Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell` → Guard 决策；拒绝时退出 2。
+- `PostToolUse`：记录真实工具调用到 `XANDER_HOME/projects/<id>/audit/audit.jsonl`。
+- `SessionStart`：注入最小任务上下文（工作项、批准引用、范围、Guard 状态），新会话无需再次粘贴提示词。
+- `ConfigChange`：项目/本地设置重载时，若 harness hooks 被删除或改写则阻断。
+
+已知绕过面（必须如实记录）：`claude --bare` 跳过 settings hooks、`--dangerously-skip-permissions`、settings 热重载、Bash 文本匹配是启发式、拥有完整本地写权限的 Agent 可同时修改 Hook 与授权记录。managed settings 与远程 required check 才能构成更强边界（需 Owner 授权，Phase 3）。
+
+### `xander evidence audit`
+
+```bash
+xander evidence audit --target <dir> --evidence <report.json> --baseline <sha> [--candidate <sha>] --json
+```
+
+- 校验证据的 `sourceCommit` 必须等于候选 SHA；工作树脏、旧 SHA、未执行层冒充 `VERIFIED` 均 FAIL。
+- 受保护测试资产：删除、新增 `.skip/.only/todo`、断言数量下降、阈值下降均 FAIL；修改测试资产给出 WARNING（需独立审查）。
+- 产物 digest 与记录身份不一致 → FAIL。`PASS` 只表示“声明与候选内部一致”，不证明真实执行或验收。
+
+### `xander governance`
+
+```bash
+xander governance --base <sha> --head <sha> [--manifest governance/protected-files.json] [--json]
+xander governance --base-sha <sha> --head-sha <sha> --changed <pr-files.json> --head-dir <dir> --json
+```
+
+- 用 `governance/protected-files.json` 的 SHA-256 对比候选内容；受保护文件被修改/删除、或保护模式内新增未登记文件 → FAIL。
+- CI 模式只比较经 API 取回的字节，**不 checkout、不执行**候选代码；`pull_request_target` 工作流从 base 读取定义与 manifest。
+- 远端 required check 是否生效是独立状态：未实际观测前只能记 `PARTIAL`。
 
 ## 4. 验证层级
 

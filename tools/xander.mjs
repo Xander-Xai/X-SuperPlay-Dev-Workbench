@@ -30,6 +30,11 @@ import {
 import { runRecommendCli, runUpstreamCli } from "./oss-install.mjs";
 import { samePath, targetRepoState, aiHeroProgress, specKitProgress } from "./native-progress.mjs";
 import { runPlanCli } from "./agent-cli.mjs";
+import { runGuardCli } from "./guard-cli.mjs";
+import { runConnectCli } from "./connect-cli.mjs";
+import { runHarnessDoctor, harnessDoctorFindings, renderHarnessDoctor } from "./harness-doctor.mjs";
+import { runEvidenceCli } from "./evidence-audit-cli.mjs";
+import { runGovernanceCli } from "./governance-check.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const LEVEL_ORDER = { not_applicable: 0, optional: 1, recommended: 2, required: 3 };
@@ -1260,6 +1265,7 @@ function cmdMethod(argv) {
 // ---------------------------------------------------------------- doctor
 
 function cmdDoctor(argv) {
+  const json = argv.includes("--json");
   const repoArg = argv.find(a => !a.startsWith("--")) ?? ".";
   const root = resolve(repoArg);
   if (!isDir(root)) { console.error("FAIL: not a directory: " + root); return 2; }
@@ -1334,7 +1340,20 @@ function cmdDoctor(argv) {
     }
   }
 
-  if (!findings.length) { console.log("DOCTOR: no drift findings"); return 0; }
+  // Harness state is a separate layer: absent configuration is NOT_RUN, not a
+  // drift finding, but a connected project with a broken hook/guard is.
+  const harness = runHarnessDoctor(root);
+  for (const f of harnessDoctorFindings(harness)) findings.push(f);
+
+  if (json) {
+    console.log(JSON.stringify({ kind: "XANDER_DOCTOR", target: root, findings, harness }, null, 2));
+    return findings.length ? 1 : 0;
+  }
+  if (!findings.length) {
+    console.log("DOCTOR: no drift findings");
+    console.log(renderHarnessDoctor(harness));
+    return 0;
+  }
   console.log("DOCTOR: " + findings.length + " finding(s)\n");
   const byKind = {};
   for (const f of findings) (byKind[f.kind] ??= []).push(f);
@@ -1344,6 +1363,7 @@ function cmdDoctor(argv) {
     if (byKind[kind].length > 15) console.log("  … and " + (byKind[kind].length - 15) + " more");
     console.log();
   }
+  console.log(renderHarnessDoctor(harness));
   return 1;
 }
 
@@ -1590,6 +1610,12 @@ function usage() {
     "  xander upstream plan|install [--task <id>] [--scope small|feature|large] [--risk low|medium|high] [--workflow <id>] --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
     "  xander upstream restore --target <dir> --agent claude-code|codex [--apply --confirm-reviewed] [--json]",
     "  xander status --target <dir> [--json]",
+    "  xander guard --target <dir> --operation <op> [--path <p>]... [--command <c>]... [--json]",
+    "               exit 0 ALLOW · 10 DENY · 20 REQUIRE_OWNER_DECISION · 30 CONTRACT_ERROR · 2 INVALID_INPUT",
+    "  xander connect [plan|status|apply|update|uninstall|authorize] --target <dir> [--apply] [--json]",
+    "  xander evidence audit --target <dir> --evidence <file> --baseline <sha> [--candidate <sha>] [--json]",
+    "  xander governance --base <sha> --head <sha> [--manifest <file>] [--json]",
+    "  xander doctor [path] [--json]   includes harness state (READY/PARTIAL/BLOCKED/NOT_RUN)",
     "  xander plan --target <dir> [--type <t>] [--task <id>] [--tier A|B|C|D] [--mode new|existing]",
     "              [--scope small|feature|large] [--risk low|medium|high] [--impact <scope>] [--agent <id>]",
     "              [--workflow <id>] [--requirement approved|draft|unknown] [--requirement-ref <id>]...",
@@ -1625,6 +1651,10 @@ export function main(argv = process.argv.slice(2)) {
     case "upstream": return runUpstreamCli(rest);
     case "status": return cmdStatus(rest);
     case "plan": return runPlanCli(rest);
+    case "guard": return runGuardCli(rest);
+    case "connect": return runConnectCli(rest);
+    case "evidence": return runEvidenceCli(rest);
+    case "governance": return runGovernanceCli(rest);
     case "version": console.log(RUNTIME.name + " " + RUNTIME.version); return 0;
     default: console.error("Unknown command: " + cmd + "\n\n" + usage()); return 2;
   }

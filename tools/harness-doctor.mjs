@@ -1,0 +1,151 @@
+// Harness diagnostics for `xander doctor`: version/SHA, host, hooks, guard,
+// authorization, CI definition and connect freshness. Read-only and offline.
+// A configured file is not evidence of enforcement: CI stays PARTIAL until a
+// remote check is actually observed.
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { validateAuthorizationRecord } from "../src/harness-guard.mjs";
+import {
+  DEFAULT_PROTECTED_PATHS, GUARD_CORE, GUARD_SCRIPT, detectHost, projectDir,
+  readJson, sha256File, workbenchIdentity
+} from "./harness-common.mjs";
+import { targetRepoState } from "./native-progress.mjs";
+
+const STATUS_WEIGHT = { NOT_RUN: 0, READY: 0, PARTIAL: 1, STALE: 1, BLOCKED: 2, FAIL: 2 };
+
+export function runHarnessDoctor(root) {
+  const target = resolve(root);
+  const git = targetRepoState(target);
+  const workbench = workbenchIdentity();
+  const pdir = git.gitRoot ? projectDir(git.gitRoot) : null;
+  const manifest = pdir ? readJson(join(pdir, "connect-manifest.json")) : null;
+  const guardConfig = pdir ? readJson(join(pdir, "guard-config.json")) : null;
+  const authorizationPath = pdir ? join(pdir, "authorization.json") : null;
+  const authorization = pdir ? readJson(join(pdir, "authorization.json")) : null;
+  const pointer = readJson(join(target, ".xander", "harness", "connect.json"));
+  const checks = [];
+  const check = (id, status, evidence, recommendation = null, extra = {}) =>
+    checks.push({ id, status, evidence, recommendation, ...extra });
+
+  check("workbench", workbench.sha !== "UNKNOWN" ? "READY" : "PARTIAL",
+    "version " + workbench.version + " · sha " + workbench.sha + " · root " + workbench.root,
+    workbench.sha === "UNKNOWN" ? "Run from a Git checkout so the source identity can be recorded." : null,
+    { version: workbench.version, sha: workbench.sha, guardCoreSha256: workbench.guardCoreSha256 });
+
+  const host = detectHost("claude-code");
+  check("host", host.status, host.version ? "claude " + host.version : host.note,
+    host.status === "READY" ? null : "Install the Claude Code CLI before connecting.",
+    { host: host.host, version: host.version });
+
+  if (!git.gitRoot) check("project", "BLOCKED", "target is not a Git repository", "Connect requires a Git root.");
+  else check("project", "READY", "git root " + git.gitRoot + " · HEAD " + git.headSha + (git.dirty === true ? " · dirty" : ""),
+    git.dirty === true ? "Produce evidence on a clean candidate." : null);
+
+  if (!manifest) {
+    check("connect", "NOT_RUN", "no connect manifest for this project", "Run `xander connect plan` then apply.");
+  } else {
+    check("connect", "READY", "connected at " + manifest.updatedAt + " · project " + manifest.projectId);
+    if (!guardConfig) check("guard-config", "BLOCKED", "guard-config.json is missing", "Re-run `xander connect apply`.");
+    else check("guard-config", "READY", "guard " + guardConfig.guardVersion + " · task " + guardConfig.route.task);
+    if (!pointer) check("pointer", "PARTIAL", "in-repo connect pointer is missing", "Re-run `xander connect apply`.");
+    else if (pointer.projectId !== manifest.projectId) check("pointer", "BLOCKED", "pointer project does not match the manifest", "Re-run connect.");
+    else check("pointer", "READY", "pointer matches project " + pointer.projectId);
+
+    // Hooks must still be present and identical in intent.
+    const settingsPath = join(target, ".claude", "settings.json");
+    let hooksOk = false;
+    let hooksEvidence = "project settings missing";
+    if (existsSync(settingsPath)) {
+      try {
+        const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+        const events = ["PreToolUse", "PostToolUse", "SessionStart", "ConfigChange"];
+        const missing = events.filter(event => !(Array.isArray(settings?.hooks?.[event]) &&
+          settings.hooks[event].some(g => (g?.hooks ?? []).some(h => typeof h?.command === "string" &&
+            h.command.includes("harness-hook.mjs") && h.command.includes("--event " + event)))));
+        hooksOk = missing.length === 0;
+        hooksEvidence = hooksOk ? "all four hook events present" : "missing or altered: " + missing.join(", ");
+      } catch (e) { hooksEvidence = "settings unparseable: " + e.message; }
+    }
+    check("hooks", hooksOk ? "READY" : "BLOCKED", hooksEvidence,
+      hooksOk ? null : "Re-run `xander connect apply`; investigate who changed the settings file.");
+
+    const settingsSha = sha256File(settingsPath);
+    const recordedSha = manifest.settings?.sha256 ?? null;
+    if (recordedSha && settingsSha && settingsSha !== recordedSha)
+      check("settings-digest", "STALE", "settings file changed since connect", "Re-connect or review the change; the guard record is stale.",
+        { recorded: recordedSha, actual: settingsSha });
+    else check("settings-digest", settingsSha ? "READY" : "BLOCKED", settingsSha ? "settings digest matches connect record" : "settings missing");
+
+    const guardNow = sha256File(GUARD_CORE);
+    const hookNow = sha256File(GUARD_SCRIPT);
+    if (manifest.workbench?.guardCoreSha256 && guardNow !== manifest.workbench.guardCoreSha256)
+      check("guard-integrity", "STALE", "guard core changed since connect", "Re-run connect so the recorded verifier digest matches.",
+        { recorded: manifest.workbench.guardCoreSha256, actual: guardNow });
+    else check("guard-integrity", guardNow ? "READY" : "BLOCKED", "guard core digest matches connect record");
+    if (manifest.workbench?.hookScriptSha256 && hookNow !== manifest.workbench.hookScriptSha256)
+      check("hook-integrity", "STALE", "hook script changed since connect", "Re-run connect.");
+    else check("hook-integrity", hookNow ? "READY" : "BLOCKED", "hook script digest matches connect record");
+
+    if (manifest.workbench?.sha && manifest.workbench.sha !== "UNKNOWN" && manifest.workbench.sha !== workbench.sha)
+      check("connect-freshness", "STALE", "connected from Workbench commit " + manifest.workbench.sha + " but current is " + workbench.sha,
+        "Re-run `xander connect apply` to refresh the recorded Workbench identity.");
+    else check("connect-freshness", "READY", "connected Workbench identity matches the current checkout");
+
+    if (!authorizationPath || !authorization) {
+      check("authorization", "PARTIAL", "no Owner authorization record; writes are denied until one is recorded",
+        "Run `xander connect authorize` for the approved task.");
+    } else {
+      const errors = validateAuthorizationRecord(authorization);
+      if (errors.length) check("authorization", "BLOCKED", "authorization invalid: " + errors.join("; "), "Re-record the authorization.");
+      else if (authorization.project.baseSha !== git.headSha)
+        check("authorization", "STALE", "authorization baseline " + authorization.project.baseSha + " != HEAD " + git.headSha,
+          "Re-approve on the current candidate.");
+      else if (authorization.approval.expiresAt < new Date().toISOString().slice(0, 10))
+        check("authorization", "STALE", "expired on " + authorization.approval.expiresAt, "Re-approve with a new expiry.");
+      else check("authorization", "READY", "task " + authorization.task.id + " · ref " + authorization.approval.ref +
+        " · expires " + authorization.approval.expiresAt);
+    }
+    if (manifest.authorization?.sha256 && authorizationPath && sha256File(authorizationPath) !== manifest.authorization.sha256)
+      check("authorization-digest", "BLOCKED", "authorization record changed since connect", "Re-authorize from the Owner side.");
+    else if (manifest.authorization?.sha256) check("authorization-digest", "READY", "authorization digest matches connect record");
+  }
+
+  const ciPath = join(target, ".github", "workflows", "ci.yml");
+  const govPath = join(target, ".github", "workflows", "governance.yml");
+  if (!existsSync(ciPath)) check("ci", "NOT_RUN", "no .github/workflows/ci.yml in the target", "Use the target's native CI or connect the Workbench repository itself.");
+  else check("ci", "PARTIAL", "CI definition present" + (existsSync(govPath) ? " with governance workflow" : " without governance workflow") +
+    " · remote required check NOT_OBSERVED", "Remote enforcement is unverified; observe an actual failed run before claiming PASS.");
+
+  const weight = Math.max(...checks.map(c => STATUS_WEIGHT[c.status] ?? 0));
+  const status = !manifest ? "NOT_RUN"
+    : weight >= 2 ? "BLOCKED"
+    : weight >= 1 ? "PARTIAL"
+    : checks.some(c => c.status === "READY") ? "READY" : "NOT_RUN";
+  return {
+    kind: "XANDER_HARNESS_DOCTOR",
+    target,
+    status,
+    connected: !!manifest,
+    checks,
+    protectedPaths: guardConfig?.protectedPaths ?? [...DEFAULT_PROTECTED_PATHS],
+    note: "Local diagnostics only. Remote CI, branch protection and business acceptance are separate states."
+  };
+}
+
+export function harnessDoctorFindings(report) {
+  if (!report.connected) return [];
+  return report.checks
+    .filter(c => ["BLOCKED", "STALE", "FAIL"].includes(c.status))
+    .map(c => ({ kind: "harness-" + c.id, location: report.target, evidence: c.evidence, recommendation: c.recommendation ?? "Fix the harness state." }));
+}
+
+export function renderHarnessDoctor(report) {
+  const lines = [
+    "",
+    "## harness (" + report.status + ")",
+    ...report.checks.map(c => "- [" + c.id + "] " + c.status + " — " + c.evidence +
+      (c.recommendation ? "\n  recommendation: " + c.recommendation : "")),
+    "  ! " + report.note
+  ];
+  return lines.join("\n");
+}
