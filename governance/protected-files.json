@@ -21,7 +21,7 @@
     "tools/connect-cli.mjs": "90cd0c9a456da756b08198c11a28f5a9afc70b6204576af4eae769aae0e7fd05",
     "tools/dependency-scan.mjs": "a2a30e835f7eec2415c3d3c2447ecd00fe19a6ff5ffa3fdeeffde3fc1f4e4249",
     "tools/evidence-audit-cli.mjs": "534e1d8292642482eb97424fa0b182b46302dcdd17621aa550f2ad8e93a84d89",
-    "tools/governance-check.mjs": "d9350e086c0e0e42ddb752f58a7cd8c27d484a8189ce5f10456ca9ecdd38bed7",
+    "tools/governance-check.mjs": "26bc370a61931aab4043ca0e68558688e61a1f850d98ae245e506399218cada5",
     "tools/guard-cli.mjs": "06c9df47e88fbf55d4f5bf6bd50886e8f6f70332806075486ab3f199d216bf6e",
     "tools/guard-context.mjs": "8205e8240b813a61515299b5401af3351767972c3c4cc30ed3444bc1ce0b2be3",
     "tools/harness-common.mjs": "8995eee688b3ed4d4f8868ba4af7b271087f645e1bc30b2629884ee997530ce8",
