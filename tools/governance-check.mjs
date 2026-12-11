@@ -8,6 +8,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { realpathSync } from "node:fs";
 import { git, isInside, sha256File } from "./harness-common.mjs";
 import { matchGlob } from "../src/harness-guard.mjs";
 
@@ -204,4 +206,16 @@ export function governanceUsage() {
     "  --evidence <file>  optional evidence report; its sourceCommit must equal the head",
     "Exit: 0 PASS · 1 FAIL · 2 INVALID_INPUT"
   ].join("\n");
+}
+
+function isDirectExecution(metaUrl) {
+  if (!process.argv[1]) return false;
+  const self = fileURLToPath(metaUrl);
+  try { return realpathSync(process.argv[1]) === realpathSync(self); }
+  catch { return resolve(process.argv[1]) === self; }
+}
+
+if (isDirectExecution(import.meta.url)) {
+  try { process.exitCode = runGovernanceCli(process.argv.slice(2)); }
+  catch (e) { console.error("GOVERNANCE ERROR: " + e.message); process.exitCode = 2; }
 }
