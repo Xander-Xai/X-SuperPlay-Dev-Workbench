@@ -1674,3 +1674,5 @@ if (isDirectExecution(import.meta.url)) {
   try { process.exitCode = main(); }
   catch (e) { console.error("ERROR: " + e.message); process.exitCode = 2; }
 }
+
+// b2 governance probe: unauthorized protected-file change
