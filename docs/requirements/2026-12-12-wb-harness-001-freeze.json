@@ -45,6 +45,16 @@
       "at": "2026-12-12",
       "sha256": "16e7aa823d94e76bc8408e2058824b78ff954b4be610e4ed24ed9e5d09ae7a86",
       "reason": "Owner-directed pre-merge remediation R01-R08: section 9.2 N05/N12/N13/N16, section 12 RTM, section 16.7 task evidence and 16.7.1 exit states updated; new section 16.9 records the data-boundary and verifier fixes, real-host write loop, trust boundaries, and the protection-scope proposal. No change to goals, scope, task IDs or acceptance criteria."
+    },
+    {
+      "at": "2026-12-13",
+      "sha256": "2d46b7c28ab3ec3ab7f6e77cd57a91c75b44fe94f96a0a1680c464b71aebae78",
+      "reason": "Owner-directed 2026-12-13 wrap-up: remote advisory marked BLOCKED_PLATFORM_POLICY and remote enforcement BLOCKED; invalid-failure assessment and minimal disable plan recorded (new section 17); R06 fixture re-verification (connect refresh to 8465132, doctor READY, guard ALLOW/DENY, headless host permission denial) and the read-only Gaobao-Advisor survey (no suitable task, BUSINESS_PILOT NOT_RUN) recorded. No change to goals, scope, task IDs or acceptance criteria."
+    },
+    {
+      "at": "2026-12-13",
+      "sha256": "bce8ce725940e8fc71524b1c122d6ec2a07316e674b4cddc3bea129c1abffb89",
+      "reason": "Owner-directed final bounded remediation T01-T08: new section 18 records the connect refresh root cause and merge fix, doctor safe-refresh recovery entries, 17/17 connect tests and 362/362 verify, the R06 fixture refresh (only workItemId restored, authorization unchanged), governance workflow 451306560 disabled_manually, the unchanged host-execution PARTIAL boundary, the documentation entry updates, and the final FROZEN state. RTM rows for WBH-R01/R06/R07 updated. sha256 is the committed Git blob (LF), matching governance/protected-files.json. No change to goals, scope, task IDs or acceptance criteria."
     }
   ],
   "revisionRule": "Every later edit to the SPEC must append a revision entry with sha256, date and reason. A revision may only backfill evidence or fix errors inside the approved scope; changing goals, scope, task IDs or acceptance criteria requires a new Owner decision."
