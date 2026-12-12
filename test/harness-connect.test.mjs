@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,6 +51,28 @@ function cli(args, cwd, home) {
     cwd, encoding: "utf8", windowsHide: true,
     env: { ...process.env, XANDER_HOME: home, PATH: hostShim(home) + delimiter + (process.env.PATH ?? "") }
   });
+}
+
+function homeOf(dir) {
+  return JSON.parse(readFileSync(join(dir, ".xander", "harness", "connect.json"), "utf8")).home;
+}
+
+function readHomeJson(dir, name) {
+  return JSON.parse(readFileSync(join(homeOf(dir), name), "utf8"));
+}
+
+function writeHomeJson(dir, name, value) {
+  writeFileSync(join(homeOf(dir), name), JSON.stringify(value, null, 2) + "\n");
+}
+
+function countFiles(dir) {
+  if (!existsSync(dir)) return 0;
+  let count = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    count += entry.isDirectory() ? countFiles(path) : 1;
+  }
+  return count;
 }
 
 const CONNECT_ARGS = [
@@ -214,4 +236,182 @@ test("doctor reports harness READY when connected and BLOCKED when hooks are rem
   const brokenReport = JSON.parse(broken.stdout);
   assert.equal(brokenReport.harness.status, "BLOCKED");
   assert.ok(brokenReport.findings.some(f => f.kind === "harness-hooks"));
+})));
+
+test("flagless connect refresh preserves the recorded config and authorization, and doctor names the safe entry", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  const guardPath = join(homeOf(dir), "guard-config.json");
+  const authPath = join(homeOf(dir), "authorization.json");
+  const configBefore = readFileSync(guardPath, "utf8");
+  const authBefore = readFileSync(authPath, "utf8");
+  const manifestBefore = readHomeJson(dir, "connect-manifest.json");
+
+  // Simulate Workbench version drift so doctor reports connect-freshness=STALE.
+  const drifted = { ...manifestBefore, workbench: { ...manifestBefore.workbench, sha: "0".repeat(40) } };
+  writeHomeJson(dir, "connect-manifest.json", drifted);
+  const stale = JSON.parse(cli(["doctor", dir, "--json"], dir, home).stdout).harness;
+  const freshness = stale.checks.find(c => c.id === "connect-freshness");
+  assert.equal(freshness.status, "STALE");
+  assert.match(freshness.recommendation, /connect apply --target/);
+  assert.match(freshness.recommendation, /no extra flags/);
+  assert.match(stale.refresh.command, /connect apply --target/);
+  assert.ok(stale.refresh.preserves.includes("authorization"));
+
+  const refreshed = cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home);
+  assert.equal(refreshed.status, 0, refreshed.stderr);
+  const out = JSON.parse(refreshed.stdout);
+  assert.equal(out.guardConfig.changed, false, JSON.stringify(out.guardConfig));
+  assert.deepEqual(out.guardConfig.changedFields, []);
+  assert.equal(readFileSync(guardPath, "utf8"), configBefore, "refresh must not rewrite guard-config.json");
+  assert.equal(readFileSync(authPath, "utf8"), authBefore, "refresh must not rewrite authorization.json");
+  assert.equal(readHomeJson(dir, "connect-manifest.json").authorization.sha256, manifestBefore.authorization.sha256);
+
+  const healthy = JSON.parse(cli(["doctor", dir, "--json"], dir, home).stdout).harness;
+  for (const id of ["connect-freshness", "authorization", "spec-binding", "settings-digest", "guard-integrity"]) {
+    assert.equal(healthy.checks.find(c => c.id === id).status, "READY", id);
+  }
+
+  const again = cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home);
+  assert.equal(JSON.parse(again.stdout).status, "UNCHANGED");
+  assert.equal(readFileSync(guardPath, "utf8"), configBefore);
+})));
+
+test("flagless refresh restores identities erased by an earlier rebuild", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  const authBefore = readFileSync(join(homeOf(dir), "authorization.json"), "utf8");
+
+  // Reproduce the reported defect: work item, requirement refs and Spec became null.
+  const erased = readHomeJson(dir, "guard-config.json");
+  erased.workItemId = null;
+  erased.requirement.refs = [];
+  erased.spec = null;
+  writeHomeJson(dir, "guard-config.json", erased);
+
+  const out = JSON.parse(cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home).stdout);
+  assert.deepEqual(out.guardConfig.restoredFromAuthorization.sort(), ["requirement.refs", "spec", "workItemId"]);
+  const restored = readHomeJson(dir, "guard-config.json");
+  assert.equal(restored.workItemId, "WBH-TEST");
+  assert.deepEqual(restored.requirement.refs, ["REQ-1"]);
+  assert.deepEqual(restored.spec, { path: "SPEC.md" });
+  assert.equal(readFileSync(join(homeOf(dir), "authorization.json"), "utf8"), authBefore);
+  assert.equal(cli(["guard", "--target", dir, "--operation", "write", "--path", "src/app.mjs", "--json"], dir, home).status, 0);
+})));
+
+test("refresh never extends an expired authorization or revives it", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  const expiredArgs = AUTHORIZE_ARGS.map(a => a === "2099-12-31" ? "2020-01-01" : a);
+  assert.equal(cli([...expiredArgs, "--target", dir], dir, home).status, 0);
+  const authPath = join(homeOf(dir), "authorization.json");
+  const authBefore = readFileSync(authPath, "utf8");
+
+  assert.equal(cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home).status, 0);
+  assert.equal(readFileSync(authPath, "utf8"), authBefore);
+  const d = cli(["guard", "--target", dir, "--operation", "write", "--path", "src/app.mjs", "--json"], dir, home);
+  assert.equal(d.status, 10, d.stdout + d.stderr);
+  assert.ok(JSON.parse(d.stdout).reasonCodes.includes("AUTHORIZATION_EXPIRED"));
+  const doctor = JSON.parse(cli(["doctor", dir, "--json"], dir, home).stdout).harness;
+  const auth = doctor.checks.find(c => c.id === "authorization");
+  assert.equal(auth.status, "STALE");
+  assert.match(auth.recommendation, /never extends an expiry/);
+})));
+
+test("refresh never auto-approves a changed Spec", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  const authPath = join(homeOf(dir), "authorization.json");
+  const authBefore = readFileSync(authPath, "utf8");
+  writeFileSync(join(dir, "SPEC.md"), "# Fixture spec\n\nChanged after approval.\n");
+
+  const refreshed = cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home);
+  assert.equal(refreshed.status, 0, refreshed.stderr);
+  assert.equal(readFileSync(authPath, "utf8"), authBefore);
+  const d = cli(["guard", "--target", dir, "--operation", "write", "--path", "src/app.mjs", "--json"], dir, home);
+  assert.equal(d.status, 20, d.stdout + d.stderr);
+  assert.ok(JSON.parse(d.stdout).reasonCodes.includes("AUTHORIZATION_SPEC_CHANGED"));
+  const doctor = JSON.parse(cli(["doctor", dir, "--json"], dir, home).stdout).harness;
+  const binding = doctor.checks.find(c => c.id === "spec-binding");
+  assert.equal(binding.status, "STALE");
+  assert.match(binding.recommendation, /never auto-approves/);
+})));
+
+test("explicit work item or Spec changes conflicting with the Owner authorization are refused", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  const guardPath = join(homeOf(dir), "guard-config.json");
+  const authPath = join(homeOf(dir), "authorization.json");
+  const configBefore = readFileSync(guardPath, "utf8");
+  const authBefore = readFileSync(authPath, "utf8");
+
+  // A removed hook would be re-added by a successful apply, so this proves a
+  // refusal happens before any write rather than after settings were merged.
+  const settingsPath = join(dir, ".claude", "settings.json");
+  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+  delete settings.hooks.PreToolUse;
+  writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+  const settingsBefore = readFileSync(settingsPath, "utf8");
+  const backupsBefore = countFiles(join(homeOf(dir), "backups"));
+  const assertUnchanged = label => {
+    assert.equal(readFileSync(settingsPath, "utf8"), settingsBefore, label + " must not rewrite settings");
+    assert.equal(countFiles(join(homeOf(dir), "backups")), backupsBefore, label + " must not create a backup");
+  };
+
+  const workItem = cli(["connect", "apply", "--target", dir, "--work-item", "OTHER", "--apply", "--json"], dir, home);
+  assert.equal(workItem.status, 1);
+  assert.match(workItem.stderr, /does not match authorized task/);
+  assert.equal(readFileSync(guardPath, "utf8"), configBefore);
+  assert.equal(readFileSync(authPath, "utf8"), authBefore);
+  assertUnchanged("refused work item");
+
+  const spec = cli(["connect", "apply", "--target", dir, "--spec", "README.md", "--apply", "--json"], dir, home);
+  assert.equal(spec.status, 1);
+  assert.match(spec.stderr, /does not match authorized Spec/);
+  assertUnchanged("refused Spec");
+
+  const flags = cli(["connect", "apply", "--target", dir, "--expires", "2099-12-31", "--apply", "--json"], dir, home);
+  assert.equal(flags.status, 1);
+  assert.match(flags.stderr, /only valid with `connect authorize`/);
+  assert.equal(readFileSync(authPath, "utf8"), authBefore);
+  assertUnchanged("rejected authorization flags");
+})));
+
+test("a configured protected-path list survives a flagless refresh", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir, "--protect-path", "custom/**"], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  assert.deepEqual(readHomeJson(dir, "guard-config.json").protectedPaths, ["custom/**"]);
+  assert.equal(cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home).status, 0);
+  assert.deepEqual(readHomeJson(dir, "guard-config.json").protectedPaths, ["custom/**"]);
+})));
+
+test("a corrupt guard config is never silently overwritten", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  const guardPath = join(homeOf(dir), "guard-config.json");
+  writeFileSync(guardPath, "{ not json\n");
+  const apply = cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home);
+  assert.equal(apply.status, 1);
+  assert.match(apply.stderr, /unreadable/);
+  assert.equal(readFileSync(guardPath, "utf8"), "{ not json\n");
+  const doctor = JSON.parse(cli(["doctor", dir, "--json"], dir, home).stdout).harness;
+  assert.equal(doctor.checks.find(c => c.id === "guard-config").status, "BLOCKED");
+})));
+
+test("connect update uses the same preserving path as apply", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  const configBefore = readFileSync(join(homeOf(dir), "guard-config.json"), "utf8");
+  const authBefore = readFileSync(join(homeOf(dir), "authorization.json"), "utf8");
+  const update = cli(["connect", "update", "--target", dir, "--apply", "--json"], dir, home);
+  assert.equal(update.status, 0, update.stderr);
+  assert.equal(JSON.parse(update.stdout).status, "UNCHANGED");
+  assert.equal(readFileSync(join(homeOf(dir), "guard-config.json"), "utf8"), configBefore);
+  assert.equal(readFileSync(join(homeOf(dir), "authorization.json"), "utf8"), authBefore);
 })));
