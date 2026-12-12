@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,10 +33,23 @@ function initRepo(dir) {
   assert.equal(gitIn(dir, "commit", "-qm", "init").status, 0);
 }
 
+function hostShim(home) {
+  const bin = join(home, "host-bin");
+  mkdirSync(bin, { recursive: true });
+  if (process.platform === "win32") {
+    const cmd = join(bin, "claude.cmd");
+    if (!existsSync(cmd)) writeFileSync(cmd, "@echo off\r\necho 2.1.296\r\n");
+  } else {
+    const cmd = join(bin, "claude");
+    if (!existsSync(cmd)) { writeFileSync(cmd, "#!/bin/sh\necho 2.1.296\n"); chmodSync(cmd, 0o755); }
+  }
+  return bin;
+}
+
 function cli(args, cwd, home) {
   return spawnSync(process.execPath, [BIN, ...args], {
     cwd, encoding: "utf8", windowsHide: true,
-    env: { ...process.env, XANDER_HOME: home }
+    env: { ...process.env, XANDER_HOME: home, PATH: hostShim(home) + delimiter + (process.env.PATH ?? "") }
   });
 }
 
