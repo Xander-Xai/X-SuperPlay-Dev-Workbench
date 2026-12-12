@@ -392,17 +392,10 @@ export function applyConnect(opts, report) {
     throw new Error("Authorization flags (--allow-path/--allow-command/--allow-operation/--expires/--approval-ref/--note) are only valid with `connect authorize`; apply/update never changes the Owner record.");
   const settings = readSettings(report.target);
   if (settings.error) throw new Error("Refusing to overwrite unparseable settings: " + settings.error);
-  const backup = backupSettings(report.target, report);
-  const value = settings.value ?? {};
-  const merged = mergeHooks(value.hooks, report.target);
-  const next = { ...value };
-  if (Object.keys(merged.hooks).length) next.hooks = merged.hooks;
-  else delete next.hooks;
-  const settingsChanged = JSON.stringify(next) !== JSON.stringify(value) || !settings.exists;
-  if (settingsChanged) ensureDir(dirname(settings.path));
-  if (settingsChanged) writeJsonAtomic(settings.path, next);
 
-  const home = ensureDir(projectDir(report.gitRoot));
+  // Every refusal must happen before the first write: a rejected apply leaves
+  // settings.json and the backup set byte-identical.
+  const home = projectDir(report.gitRoot);
   const authorizationPath = join(home, "authorization.json");
   const authorizationRecord = existsSync(authorizationPath) ? readJson(authorizationPath) : null;
   const conflicts = authorizationConflicts(opts, authorizationRecord);
@@ -420,6 +413,18 @@ export function applyConnect(opts, report) {
     ? restoreFromAuthorization(guardConfig, authorizationRecord) : [];
   const guardConfigChanges = configChanges(existingGuardConfig, guardConfig);
   const guardConfigChanged = guardConfigChanges.length > 0;
+
+  ensureDir(home);
+  const backup = backupSettings(report.target, report);
+  const value = settings.value ?? {};
+  const merged = mergeHooks(value.hooks, report.target);
+  const next = { ...value };
+  if (Object.keys(merged.hooks).length) next.hooks = merged.hooks;
+  else delete next.hooks;
+  const settingsChanged = JSON.stringify(next) !== JSON.stringify(value) || !settings.exists;
+  if (settingsChanged) ensureDir(dirname(settings.path));
+  if (settingsChanged) writeJsonAtomic(settings.path, next);
+
   if (guardConfigChanged) writeJsonAtomic(guardConfigPath, guardConfig);
   const pointerPath = resolve(report.target, POINTER_REL);
   const existingPointer = readJson(pointerPath);

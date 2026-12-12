@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,6 +63,16 @@ function readHomeJson(dir, name) {
 
 function writeHomeJson(dir, name, value) {
   writeFileSync(join(homeOf(dir), name), JSON.stringify(value, null, 2) + "\n");
+}
+
+function countFiles(dir) {
+  if (!existsSync(dir)) return 0;
+  let count = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    count += entry.isDirectory() ? countFiles(path) : 1;
+  }
+  return count;
 }
 
 const CONNECT_ARGS = [
@@ -339,20 +349,36 @@ test("explicit work item or Spec changes conflicting with the Owner authorizatio
   const configBefore = readFileSync(guardPath, "utf8");
   const authBefore = readFileSync(authPath, "utf8");
 
+  // A removed hook would be re-added by a successful apply, so this proves a
+  // refusal happens before any write rather than after settings were merged.
+  const settingsPath = join(dir, ".claude", "settings.json");
+  const settings = JSON.parse(readFileSync(settingsPath, "utf8"));
+  delete settings.hooks.PreToolUse;
+  writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+  const settingsBefore = readFileSync(settingsPath, "utf8");
+  const backupsBefore = countFiles(join(homeOf(dir), "backups"));
+  const assertUnchanged = label => {
+    assert.equal(readFileSync(settingsPath, "utf8"), settingsBefore, label + " must not rewrite settings");
+    assert.equal(countFiles(join(homeOf(dir), "backups")), backupsBefore, label + " must not create a backup");
+  };
+
   const workItem = cli(["connect", "apply", "--target", dir, "--work-item", "OTHER", "--apply", "--json"], dir, home);
   assert.equal(workItem.status, 1);
   assert.match(workItem.stderr, /does not match authorized task/);
   assert.equal(readFileSync(guardPath, "utf8"), configBefore);
   assert.equal(readFileSync(authPath, "utf8"), authBefore);
+  assertUnchanged("refused work item");
 
   const spec = cli(["connect", "apply", "--target", dir, "--spec", "README.md", "--apply", "--json"], dir, home);
   assert.equal(spec.status, 1);
   assert.match(spec.stderr, /does not match authorized Spec/);
+  assertUnchanged("refused Spec");
 
   const flags = cli(["connect", "apply", "--target", dir, "--expires", "2099-12-31", "--apply", "--json"], dir, home);
   assert.equal(flags.status, 1);
   assert.match(flags.stderr, /only valid with `connect authorize`/);
   assert.equal(readFileSync(authPath, "utf8"), authBefore);
+  assertUnchanged("rejected authorization flags");
 })));
 
 test("a configured protected-path list survives a flagless refresh", () => withTemp(home => withTemp(dir => {

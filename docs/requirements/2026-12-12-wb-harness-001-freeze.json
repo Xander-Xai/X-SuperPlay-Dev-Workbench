@@ -55,6 +55,11 @@
       "at": "2026-12-13",
       "sha256": "bce8ce725940e8fc71524b1c122d6ec2a07316e674b4cddc3bea129c1abffb89",
       "reason": "Owner-directed final bounded remediation T01-T08: new section 18 records the connect refresh root cause and merge fix, doctor safe-refresh recovery entries, 17/17 connect tests and 362/362 verify, the R06 fixture refresh (only workItemId restored, authorization unchanged), governance workflow 451306560 disabled_manually, the unchanged host-execution PARTIAL boundary, the documentation entry updates, and the final FROZEN state. RTM rows for WBH-R01/R06/R07 updated. sha256 is the committed Git blob (LF), matching governance/protected-files.json. No change to goals, scope, task IDs or acceptance criteria."
+    },
+    {
+      "at": "2026-12-13",
+      "sha256": "ee8a978c9f057269d76b217151fbdfdf6fb71ad09780d7d9cba66f5716c50399",
+      "reason": "Follow-up inside the same round after an adversarial review: apply/update now run the authorization-conflict and unreadable-guard-config checks before any write, so a refused apply leaves .claude/settings.json and the backup set byte-identical; section 18.2/18.4 evidence updated. sha256 is the committed Git blob (LF). No change to goals, scope, task IDs or acceptance criteria."
     }
   ],
   "revisionRule": "Every later edit to the SPEC must append a revision entry with sha256, date and reason. A revision may only backfill evidence or fix errors inside the approved scope; changing goals, scope, task IDs or acceptance criteria requires a new Owner decision."
