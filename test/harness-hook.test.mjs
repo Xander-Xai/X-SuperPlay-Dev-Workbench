@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -144,6 +144,35 @@ test("ConfigChange blocks a reload that removed the harness hooks", () => withTe
   assert.match(r.stderr, /HOOK_CONFIG_TAMPERED/);
 })));
 
+test("ConfigChange blocks an altered command or a disabled fail-closed hook", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  connect(dir, home);
+  const settingsPath = join(dir, ".claude", "settings.json");
+  const original = readFileSync(settingsPath, "utf8");
+
+  const retargeted = JSON.parse(original);
+  for (const group of retargeted.hooks.PreToolUse) {
+    for (const hook of group.hooks) hook.command = hook.command.replace(/--target "[^"]+"/, "--target \"" + join(dir, "elsewhere") + "\"");
+  }
+  writeFileSync(settingsPath, JSON.stringify(retargeted, null, 2) + "\n");
+  const altered = runHook(dir, home, { hook_event_name: "ConfigChange", source: "local_settings", cwd: dir }, { event: "ConfigChange", explain: false });
+  assert.equal(altered.status, 2, altered.stdout + altered.stderr);
+  assert.match(altered.stderr, /no longer matches the installed guard/);
+
+  const notFailClosed = JSON.parse(original);
+  for (const group of notFailClosed.hooks.PreToolUse) {
+    for (const hook of group.hooks) delete hook.onFailure;
+  }
+  writeFileSync(settingsPath, JSON.stringify(notFailClosed, null, 2) + "\n");
+  const failOpen = runHook(dir, home, { hook_event_name: "ConfigChange", source: "project_settings", cwd: dir }, { event: "ConfigChange", explain: false });
+  assert.equal(failOpen.status, 2, failOpen.stdout + failOpen.stderr);
+  assert.match(failOpen.stderr, /no longer fails closed/);
+
+  writeFileSync(settingsPath, original);
+  const restored = runHook(dir, home, { hook_event_name: "ConfigChange", source: "project_settings", cwd: dir }, { event: "ConfigChange", explain: false });
+  assert.equal(restored.status, 0, restored.stdout + restored.stderr);
+})));
+
 test("hook maps shell redirection to the write scope", () => withTemp(home => withTemp(dir => {
   initRepo(dir);
   connect(dir, home);
@@ -166,6 +195,35 @@ test("hook maps shell redirection to the write scope", () => withTemp(home => wi
   });
   assert.equal(nodeWrite.status, 10, nodeWrite.stdout + nodeWrite.stderr);
 })));
+
+test("an absolute shell target outside the project is denied, not treated as a plain command", () => withTemp(home => withTemp(dir => withTemp(outsideDir => {
+  initRepo(dir);
+  connect(dir, home);
+  const target = join(outsideDir, "escape.txt").replace(/\\/g, "/");
+  const r = runHook(dir, home, {
+    hook_event_name: "PreToolUse", session_id: "s6b", cwd: dir,
+    tool_name: "Bash", tool_input: { command: "echo x > \"" + target + "\"" }
+  });
+  assert.equal(r.status, 10, r.stdout + r.stderr);
+  assert.ok(JSON.parse(r.stdout).reasonCodes.includes("AUTHORIZATION_SCOPE_MISMATCH"), r.stdout);
+}))));
+
+test("a junction inside the scope that points outside is denied", () => withTemp(home => withTemp(dir => withTemp(outsideDir => {
+  initRepo(dir);
+  connect(dir, home);
+  const link = join(dir, "src", "linked-out");
+  try {
+    symlinkSync(outsideDir, link, process.platform === "win32" ? "junction" : "dir");
+  } catch {
+    return; // environment cannot create links; capability stays NOT_RUN here
+  }
+  const r = runHook(dir, home, {
+    hook_event_name: "PreToolUse", session_id: "s6c", cwd: dir,
+    tool_name: "Write", tool_input: { file_path: join(link, "escape.txt") }
+  });
+  assert.equal(r.status, 10, r.stdout + r.stderr);
+  assert.ok(JSON.parse(r.stdout).reasonCodes.includes("AUTHORIZATION_SCOPE_MISMATCH"), r.stdout);
+}))));
 
 test("unparseable hook input and malformed write input fail closed", () => withTemp(home => withTemp(dir => {
   initRepo(dir);

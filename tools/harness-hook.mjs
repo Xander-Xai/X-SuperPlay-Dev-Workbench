@@ -8,14 +8,14 @@
 // boundary. --bare, permission-mode changes and settings hot reload are known
 // bypass surfaces; the independent CI fallback covers what local hooks cannot.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { join, resolve, isAbsolute } from "node:path";
+import { join, resolve, isAbsolute, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import {
   HARNESS_GUARD_REQUEST_KIND, HARNESS_GUARD_VERSION, guardExitCode, shellWriteTargets
 } from "../src/harness-guard.mjs";
 import { evaluateForTarget } from "./guard-context.mjs";
-import { ensureDir, isInside, projectDir, readJson, sha256Text, specDigest } from "./harness-common.mjs";
+import { GUARD_SCRIPT, ensureDir, projectDir, readJson, sha256Text, specDigest } from "./harness-common.mjs";
 import { targetRepoState } from "./native-progress.mjs";
 
 const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
@@ -45,12 +45,33 @@ function readPayload(opts) {
   try { return JSON.parse(raw); } catch { return { __unparseable: true }; }
 }
 
+// Resolve symlinks/junctions for the nearest existing ancestor, so a path that
+// appears inside the project but points outside is compared by its real target.
+function realTargetPath(path) {
+  let current = resolve(path);
+  const tail = [];
+  for (let depth = 0; depth < 64; depth++) {
+    try {
+      const real = realpathSync(current);
+      return tail.length ? resolve(real, ...tail.reverse()) : real;
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return resolve(path);
+      tail.push(basename(current));
+      current = parent;
+    }
+  }
+  return resolve(path);
+}
+
 function relativeIfInside(target, path) {
-  const abs = isAbsolute(path) ? resolve(path) : resolve(target, path);
-  const root = resolve(target);
-  const rel = abs.slice(root.length);
-  if (abs !== root && !rel.startsWith("\\") && !rel.startsWith("/")) return abs.replace(/\\/g, "/");
-  return abs === root ? "." : abs.slice(root.length + 1).replace(/\\/g, "/");
+  const abs = realTargetPath(isAbsolute(path) ? resolve(path) : resolve(target, path));
+  const root = realTargetPath(resolve(target));
+  const absCmp = process.platform === "win32" ? abs.toLowerCase() : abs;
+  const rootCmp = process.platform === "win32" ? root.toLowerCase() : root;
+  const rel = absCmp.slice(rootCmp.length);
+  if (absCmp !== rootCmp && !rel.startsWith("\\") && !rel.startsWith("/")) return abs.replace(/\\/g, "/");
+  return absCmp === rootCmp ? "." : abs.slice(root.length + 1).replace(/\\/g, "/");
 }
 
 function pathsFromTool(toolName, input) {
@@ -80,9 +101,7 @@ function requestForTool(toolName, toolInput, target) {
     const command = toolInput?.command;
     if (typeof command !== "string" || !command.trim())
       return { error: toolName + " hook input has no command" };
-    const targets = shellWriteTargets(command)
-      .filter(p => !isAbsolute(p) || isInside(target, resolve(p)))
-      .map(p => relativeIfInside(target, p));
+    const targets = shellWriteTargets(command).map(p => relativeIfInside(target, p));
     if (targets.length) {
       return {
         kind: HARNESS_GUARD_REQUEST_KIND,
@@ -160,6 +179,20 @@ function sessionContext({ target, payload, manifest, authorization }) {
   return lines.join("\n");
 }
 
+function canonicalCommand(text) {
+  return String(text ?? "").replace(/\\/g, "/").replace(/\s+/g, " ").trim();
+}
+
+function sameCommand(a, b) {
+  const left = canonicalCommand(a);
+  const right = canonicalCommand(b);
+  return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
+
+function expectedHookCommand(target, event) {
+  return "node " + JSON.stringify(GUARD_SCRIPT) + " --target " + JSON.stringify(resolve(target)) + " --event " + event;
+}
+
 function configIntegrityBlocked(target) {
   const settingsPath = resolve(target, ".claude/settings.json");
   if (!existsSync(settingsPath)) return "project settings file is missing";
@@ -170,13 +203,14 @@ function configIntegrityBlocked(target) {
   const wanted = { PreToolUse: "PreToolUse", PostToolUse: "PostToolUse", SessionStart: "SessionStart", ConfigChange: "ConfigChange" };
   for (const event of Object.keys(wanted)) {
     const groups = hooks[event];
-    const present = Array.isArray(groups) && groups.some(group =>
-      (group?.hooks ?? []).some(hook =>
-        typeof hook?.command === "string" &&
-        hook.command.includes("harness-hook.mjs") &&
-        hook.command.includes("--target") &&
-        hook.command.includes("--event " + event)));
-    if (!present) return "the " + event + " harness hook was removed or altered";
+    const found = (Array.isArray(groups) ? groups : [])
+      .flatMap(group => (Array.isArray(group?.hooks) ? group.hooks : []))
+      .find(hook => typeof hook?.command === "string" && hook.command.includes("harness-hook.mjs"));
+    if (!found) return "the " + event + " harness hook was removed or altered";
+    if (!sameCommand(found.command, expectedHookCommand(target, event)))
+      return "the " + event + " harness hook command no longer matches the installed guard";
+    if (found.onFailure !== "block")
+      return "the " + event + " harness hook no longer fails closed";
   }
   return null;
 }

@@ -57,6 +57,12 @@ const REMOTE_COMMAND_PATTERNS = Object.freeze([
   /\bcurl\b[^\n|]*\|\s*(?:ba|z|pw)?sh\b/i,
   /\bwget\b[^\n|]*\|\s*(?:ba|z|pw)?sh\b/i
 ]);
+// The harness's own write actions change the enforcement surface itself. They
+// are L2 even though the text is only a heuristic signal.
+const HARNESS_CONTROL_PATTERNS = Object.freeze([
+  /\bxander\b[^\n]*\bconnect\s+(?:apply|update|uninstall|authorize)\b/i,
+  /\bconnect-cli\.mjs\b[^\n]*\b(?:apply|update|uninstall|authorize)\b/i
+]);
 
 const isNonEmptyString = v => typeof v === "string" && v.trim().length > 0;
 const arrayOfStrings = v => Array.isArray(v) && v.every(isNonEmptyString);
@@ -66,7 +72,19 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const OPERATION_SET = new Set(GUARD_OPERATIONS);
 
 export function normalizePath(p) {
-  return String(p ?? "").replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/+$/, "");
+  const unified = String(p ?? "").replace(/\\/g, "/");
+  const absolute = unified.startsWith("/");
+  const parts = [];
+  for (const segment of unified.split("/")) {
+    if (!segment || segment === ".") continue;
+    if (segment === "..") {
+      if (parts.length && parts[parts.length - 1] !== "..") parts.pop();
+      else if (!absolute) parts.push("..");
+      continue;
+    }
+    parts.push(segment);
+  }
+  return (absolute ? "/" : "") + parts.join("/");
 }
 
 // Glob with ** across segments and * inside one segment. Case-insensitive on
@@ -136,6 +154,7 @@ export function classifyRisk(request) {
   const commands = request.commands ?? [];
   if (commands.some(cmd => DESTRUCTIVE_COMMAND_PATTERNS.some(rx => rx.test(cmd)))) return "L2_HIGH_RISK";
   if (commands.some(cmd => REMOTE_COMMAND_PATTERNS.some(rx => rx.test(cmd)))) return "L2_HIGH_RISK";
+  if (commands.some(cmd => HARNESS_CONTROL_PATTERNS.some(rx => rx.test(cmd)))) return "L2_HIGH_RISK";
   const protectedGlobs = request.protectedPaths ?? [];
   if ((request.paths ?? []).some(path => protectedGlobs.some(glob => matchGlob(glob, path, request.platform)))) {
     return "L2_HIGH_RISK";

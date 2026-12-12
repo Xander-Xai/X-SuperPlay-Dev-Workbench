@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   HARNESS_GUARD_REQUEST_KIND, HARNESS_GUARD_VERSION, OWNER_AUTHORIZATION_KIND,
-  evaluateGuard, guardExitCode, matchGlob, shellWriteTargets, validateAuthorizationRecord, validateGuardRequest
+  evaluateGuard, guardExitCode, matchGlob, normalizePath, shellWriteTargets, validateAuthorizationRecord, validateGuardRequest
 } from "../src/harness-guard.mjs";
 import { composeRoute } from "../src/routing.mjs";
 
@@ -159,6 +159,11 @@ test("protected paths, merge/release and remote commands stay L2", () => {
   const destructive = evaluateGuard({ request: request({ operation: "command", paths: [], commands: ["rm -rf src"] }), context: context() });
   assert.equal(destructive.decision, "REQUIRE_OWNER_DECISION");
   assert.ok(destructive.reasonCodes.includes("DESTRUCTIVE_COMMAND"));
+  for (const cmd of ["xander connect uninstall --apply", "node tools/xander.mjs connect authorize --apply", "node tools/connect-cli.mjs apply --apply"]) {
+    const control = evaluateGuard({ request: request({ operation: "command", paths: [], commands: [cmd] }), context: context() });
+    assert.equal(control.decision, "REQUIRE_OWNER_DECISION", cmd);
+    assert.equal(control.riskClass, "L2_HIGH_RISK", cmd);
+  }
 });
 
 test("a modified verifier is denied before any authorization is considered", () => {
@@ -184,6 +189,20 @@ test("glob matching covers ** and single-segment *", () => {
   assert.equal(matchGlob("src/*.mjs", "src/a/b.mjs", "linux"), false);
   assert.equal(matchGlob("src/**", "README.md", "linux"), false);
   assert.equal(matchGlob("**/*.test.*", "test/x.test.mjs", "linux"), true);
+  assert.equal(matchGlob("src/**", "src/../secret", "linux"), false, "parent traversal cannot satisfy an in-scope glob");
+  assert.equal(matchGlob("src/**", "src/./app.mjs", "linux"), true, "dot segments are normalized before matching");
+  assert.equal(matchGlob("src/**", "src/sub/../app.mjs", "linux"), true, "resolvable parent segments stay inside their scope");
+  assert.equal(normalizePath("a\\b/../c"), "a/c");
+});
+
+test("a stopped engineering decision denies further writes (N15)", () => {
+  const d = evaluateGuard({
+    request: request(),
+    context: context({ decisionInputs: decisionInputs({ options: { noProgress: true } }) })
+  });
+  assert.equal(d.decision, "DENY");
+  assert.equal(guardExitCode(d), 10);
+  assert.ok(d.reasonCodes.includes("ENGINEERING_STOP"), JSON.stringify(d.reasonCodes));
 });
 
 test("a blocked current-stage observation denies the write (no stage skipping)", () => {

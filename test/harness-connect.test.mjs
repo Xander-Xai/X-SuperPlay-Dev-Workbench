@@ -155,6 +155,21 @@ test("guard fails closed when the guard config is missing", () => withTemp(home 
   assert.equal(JSON.parse(d.stdout).decision, "DENY");
 })));
 
+test("a second worktree cannot reuse the first worktree's authorization (N14)", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  const worktree = join(dir, "wt-check");
+  const added = gitIn(dir, "worktree", "add", "-q", "-b", "wt-check", worktree);
+  assert.equal(added.status, 0, added.stderr);
+  const d = cli(["guard", "--target", worktree, "--operation", "write", "--path", "src/app.mjs", "--json"], dir, home);
+  assert.equal(d.status, 30, d.stdout + d.stderr);
+  const decision = JSON.parse(d.stdout);
+  assert.equal(decision.decision, "DENY");
+  assert.ok(decision.reasonCodes.includes("CONTRACT_MISSING") || decision.reasonCodes.includes("AUTHORIZATION_PROJECT_MISMATCH"),
+    JSON.stringify(decision.reasonCodes));
+})));
+
 test("uninstall removes only harness entries and restores the settings file", () => withTemp(home => withTemp(dir => {
   initRepo(dir);
   assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
