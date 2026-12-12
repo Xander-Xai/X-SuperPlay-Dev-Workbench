@@ -2,7 +2,7 @@
   "kind": "WB_PROTECTED_FILES",
   "schemaVersion": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-12",
+  "generatedAt": "2026-12-13",
   "patterns": [
     ".github/workflows/**",
     "governance/**",
