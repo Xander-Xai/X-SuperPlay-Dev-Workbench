@@ -38,7 +38,7 @@
     },
     {
       "at": "2026-12-12",
-      "sha256": "eee71ad71a154e65b0b162e6e6806a7f6cde4fdccae491fa4d65a02bde6f6fad",
+      "sha256": "4280107d5fa6d22089bfa3038829cc702ca56a5f4fa18b87ce865ce00f8b8013",
       "reason": "Owner instruction 2026-12-12: bounded push of the existing branch and one Draft PR linked to Issue #65 are authorized; merge, deploy and remote governance configuration remain NOT_AUTHORIZED. SPEC evidence updated for the rebased candidate, current-candidate host revalidation limit, and new protected-file tests. No goal, task-ID or acceptance-criteria change."
     }
   ],
