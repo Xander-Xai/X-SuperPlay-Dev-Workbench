@@ -1,0 +1,51 @@
+{
+  "kind": "WB_HARNESS_SPEC_FREEZE",
+  "spec": "docs/requirements/2026-12-11-wb-harness-001.md",
+  "approvedAt": "2026-12-12",
+  "approval": "Owner conditional approval of WB-HARNESS-001 SPEC and Phase 1 (WBH-T02..T08); scope is the sole exception to the repository feature freeze",
+  "gitBaseline": {
+    "branch": "main",
+    "commit": "1e984b0ed21cbbeee79b01a28cdf4723078dc2a8",
+    "note": "main at the moment the SPEC was frozen; the SPEC file itself is untracked and is committed by the Phase 1 change"
+  },
+  "frozenSha256": "36dd53a3dca393a7b7843ea2751c2f252b7e10b87e41536edf0adcfbe2b6b213",
+  "frozenSections": "1-16 inclusive",
+  "scopeLock": {
+    "phase1Tasks": [
+      "WBH-T02",
+      "WBH-T03",
+      "WBH-T04",
+      "WBH-T05",
+      "WBH-T06",
+      "WBH-T07",
+      "WBH-T08"
+    ],
+    "phase2Plus": "NOT_AUTHORIZED",
+    "remoteGovernance": "NOT_AUTHORIZED",
+    "pushPrMergeDeploy": "PUSH_AND_DRAFT_PR_ONLY (Owner instruction 2026-12-12); merge and deploy NOT_AUTHORIZED",
+    "globalHostConfig": "NOT_AUTHORIZED"
+  },
+  "revisions": [
+    {
+      "at": "2026-12-12",
+      "sha256": "dd5696a2f48a6ee5fe12d54bbad44b4bfcf223761ca693b07ef71d6ce26a08ec",
+      "reason": "Phase 1 evidence backfill: section 9.2 statuses, 12 RTM, 16.7 task evidence and 16.7.1 exit states. No change to goals, scope, task IDs or acceptance criteria."
+    },
+    {
+      "at": "2026-12-12",
+      "sha256": "73c661810b115dd57183d9f759191707d8fe388d6204a5eeaf12aded81f6df41",
+      "reason": "Evidence correction: T05 row now names the final verified commit 20da242 and the re-verified shell-scope denial. No scope change."
+    },
+    {
+      "at": "2026-12-12",
+      "sha256": "844e33b506ab35af4f7f8881706f61681e2a619d0007ae0ac23507470ed88f5a",
+      "reason": "Owner instruction 2026-12-12: bounded push of the existing branch and one Draft PR linked to Issue #65 are authorized; merge, deploy and remote governance configuration remain NOT_AUTHORIZED. SPEC evidence updated for the rebased candidate, current-candidate host revalidation limit, and new protected-file tests. No goal, task-ID or acceptance-criteria change."
+    },
+    {
+      "at": "2026-12-12",
+      "sha256": "16e7aa823d94e76bc8408e2058824b78ff954b4be610e4ed24ed9e5d09ae7a86",
+      "reason": "Owner-directed pre-merge remediation R01-R08: section 9.2 N05/N12/N13/N16, section 12 RTM, section 16.7 task evidence and 16.7.1 exit states updated; new section 16.9 records the data-boundary and verifier fixes, real-host write loop, trust boundaries, and the protection-scope proposal. No change to goals, scope, task IDs or acceptance criteria."
+    }
+  ],
+  "revisionRule": "Every later edit to the SPEC must append a revision entry with sha256, date and reason. A revision may only backfill evidence or fix errors inside the approved scope; changing goals, scope, task IDs or acceptance criteria requires a new Owner decision."
+}

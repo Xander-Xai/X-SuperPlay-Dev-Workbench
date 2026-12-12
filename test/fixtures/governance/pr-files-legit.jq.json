@@ -1,0 +1,27 @@
+[
+  {
+    "filename": "README.md",
+    "status": "modified",
+    "previous_filename": null
+  },
+  {
+    "filename": "src/feature.mjs",
+    "status": "added",
+    "previous_filename": null
+  },
+  {
+    "filename": "docs/new-name.md",
+    "status": "renamed",
+    "previous_filename": "docs/old-name.md"
+  },
+  {
+    "filename": "src/copied.mjs",
+    "status": "copied",
+    "previous_filename": "src/base.mjs"
+  },
+  {
+    "filename": "legacy/removed.mjs",
+    "status": "removed",
+    "previous_filename": null
+  }
+]

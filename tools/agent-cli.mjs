@@ -195,8 +195,10 @@ function workflowState(target, agent, workflowId, selection, nativeWorkflows = [
   return { id: workflowId, installState: "UNKNOWN", installCommand, agent, hostSkillDir };
 }
 
-export function buildPlan(input = {}) {
-  const opts = input.opts ?? parsePlanArgs(input.argv ?? []);
+// Compose the read-only inputs shared by `plan` and `guard`. Both consumers
+// must see the same route, requirement, native progress and evidence; only the
+// decision layer differs.
+export function buildPlanInputs(opts) {
   const target = resolve(opts.target);
   if (!existsSync(target) || !lstatSync(target).isDirectory())
     throw new Error("Target must be an existing directory: " + target);
@@ -270,7 +272,6 @@ export function buildPlan(input = {}) {
   const ignoredWorkflows = [...new Set(native.workflows
     .filter(w => !authoritativeWorkflows.includes(w))
     .map(w => w.workflow))];
-  const authoritativeNative = { workflows: authoritativeWorkflows, ignored: ignoredWorkflows };
   let evidence = null;
   let evidenceSource = null;
   if (opts.evidence) {
@@ -293,19 +294,35 @@ export function buildPlan(input = {}) {
       detectedLanguages: observed.detectedLanguages
     }
   };
-  const contract = buildAgentContract({
+  return {
+    target,
     route,
-    recommendation: selection,
+    selection,
     targetState,
-    workflowState: wfState,
+    wfState,
+    ledger,
+    native: { workflows: authoritativeWorkflows, ignored: ignoredWorkflows },
+    evidence,
+    evidenceSource
+  };
+}
+
+export function buildPlan(input = {}) {
+  const opts = input.opts ?? parsePlanArgs(input.argv ?? []);
+  const inputs = buildPlanInputs(opts);
+  const contract = buildAgentContract({
+    route: inputs.route,
+    recommendation: inputs.selection,
+    targetState: inputs.targetState,
+    workflowState: inputs.wfState,
     requirement: {
       status: opts.requirement,
       refs: opts.requirementRefs,
-      ledger
+      ledger: inputs.ledger
     },
-    native: authoritativeNative,
-    evidence,
-    evidenceSource,
+    native: inputs.native,
+    evidence: inputs.evidence,
+    evidenceSource: inputs.evidenceSource,
     options: {
       scope: opts.scope, risk: opts.risk, reviewer: opts.reviewer, implementer: opts.implementer,
       agent: opts.agent,

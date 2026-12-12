@@ -121,6 +121,21 @@ Tier C/D 只能降低非安全义务；`security` 的 review/test、`release` �
 
 `src/agent-contract.mjs` 是纯函数模块，组合既有 routing / oss-first / evidence / collaboration 数据，产出只读的 `AGENT_EXECUTION_CONTRACT`（`contractVersion: agent-execution-contract/v1`、`status: DERIVED_NOT_EXECUTED`）。它由 `tools/agent-cli.mjs`（Node 侧读取目标真实状态，只读、离线、不写文件）与 `tools/native-progress.mjs`（只读解析 AI Hero / Spec Kit / issue 导出）驱动，入口为 `xander plan`。契约是**执行指导**，不是授权、不是第二套任务数据库、也不是运行时强制；目标项目规则始终优先。`src/agent-contract.mjs` 不在 `tools/build-site.mjs` 的 `FILES` 白名单内，不进入浏览器发布产物。
 
+## Harness 执行约束层（Phase 1）
+
+`src/harness-guard.mjs` 是纯函数决策核心：它调用 `decideNext` 得到工程决策，并把**真实操作授权**作为独立输入评估。输出 `HARNESS_GUARD_DECISION`（`ALLOW` / `DENY` / `REQUIRE_OWNER_DECISION`）与稳定退出码（0/10/20/30/2）。`tools/guard-context.mjs` 复用 `tools/agent-cli.mjs` 的只读组合，保证 `plan` 与 `guard` 看到同一路由、需求、原生任务与证据。
+
+信任边界（必须如实报告，不得模糊）：
+
+1. **Owner 授权记录**（`connect authorize` 写入 `XANDER_HOME/projects/<id>/authorization.json`）绑定项目 Git 根、基线 commit、Spec SHA-256、工作项 ID、允许路径/操作/命令与有效期；它被 connect-time 摘要固定，但仍只是本地记录，不是远程签名。
+2. **Claude Code 项目级 Hook**（`tools/harness-hook.mjs`）是执行约束，不是安全边界：`--bare`、权限模式切换、settings 热重载、启发式命令匹配、拥有本地写权限的 Agent 都能绕过。`onFailure: "block"` 让 hook 异常时 fail-closed，但不能修复上述绕过面。
+3. **独立 CI**（`.github/workflows/governance.yml`）从 base 读取工作流与 `governance/protected-files.json`，通过 API 取候选字节并计算 SHA-256，**不 checkout、不执行** PR 代码。远端 required check 是否生效是独立状态。
+4. **证据**仍以 `NOT_RUN` / `IMPORTED_NOT_TRUSTED` 为默认；`xander evidence audit` 只证明声明与候选和测试资产内部一致，不证明执行或验收。
+
+三种状态分开报告：`LOCAL_HARNESS`（真实宿主会话）、`REMOTE_ENFORCEMENT`（远端强制门禁实际生效）、`BUSINESS_PILOT`（真实外部项目试点）。本地 PASS 不得推断另外两者。
+
+浏览器包不导入 harness 模块；`src/harness-guard.mjs` 不在 `tools/build-site.mjs` 的发布白名单内。
+
 ## 浏览器安全
 
 - `index.html` 使用 CSP：`default-src 'self'`、`connect-src 'none'`、`form-action 'none'`。

@@ -1,0 +1,123 @@
+name: Harness governance
+# pull_request_target runs the workflow definition from the trusted base branch.
+# This job NEVER checks out or executes pull-request code. It reads the candidate
+# through the Git Data API: the base and head commits are pinned by SHA, their
+# recursive trees are read with truncation treated as failure, and only protected
+# blobs are downloaded — addressed by Git object id, so a file name from the API
+# can never choose a path on disk.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+  pull-requests: read
+  checks: write
+concurrency:
+  group: governance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  governance:
+    name: governance-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted base only
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Assert the checkout is the trusted base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$BASE_SHA" ]; then
+            echo "::error::base checkout is $actual, expected $BASE_SHA"
+            exit 1
+          fi
+      - name: Fetch pinned trees and protected blobs
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REPO: ${{ github.repository }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Slugs go into API paths; reject anything that is not a plain owner/repo.
+          for slug in "$BASE_REPO" "$HEAD_REPO"; do
+            case "$slug" in
+              ''|*[!A-Za-z0-9_.\/-]*|*//*|*/*/*) echo "::error::unexpected repository slug: $slug"; exit 1 ;;
+            esac
+          done
+          out="$RUNNER_TEMP/governance"
+          rm -rf "$out"
+          mkdir -p "$out/blobs"
+          base_tree="$(gh api "repos/$BASE_REPO/git/commits/$BASE_SHA" --jq '.tree.sha')"
+          head_tree="$(gh api "repos/$HEAD_REPO/git/commits/$HEAD_SHA" --jq '.tree.sha')"
+          gh api "repos/$BASE_REPO/git/trees/$base_tree?recursive=1" > "$out/base-tree.json"
+          gh api "repos/$HEAD_REPO/git/trees/$head_tree?recursive=1" > "$out/head-tree.json"
+          # The trusted CLI validates tree shape, the commit→tree binding and
+          # truncation, and reports exactly which protected blobs are needed.
+          node tools/governance-check.mjs --plan-blobs \
+            --base-tree "$out/base-tree.json" --head-tree "$out/head-tree.json" \
+            --base-tree-sha "$base_tree" --head-tree-sha "$head_tree" \
+            --manifest governance/protected-files.json --json > "$out/blob-plan.json"
+          jq -r '.blobs[].sha' "$out/blob-plan.json" | sort -u | while IFS= read -r sha; do
+            case "$sha" in
+              ''|*[!0-9a-f]*) echo "::error::invalid blob object id: $sha"; exit 1 ;;
+            esac
+            if [ "${#sha}" -ne 40 ]; then echo "::error::invalid blob object id length: $sha"; exit 1; fi
+            # Any download error aborts the step: nothing is masked.
+            gh api "repos/$HEAD_REPO/git/blobs/$sha" --jq '.content' | tr -d '\n' | base64 -d > "$out/blobs/$sha"
+          done
+          printf 'dir=%s\nbase_tree=%s\nhead_tree=%s\n' "$out" "$base_tree" "$head_tree" >> "$GITHUB_OUTPUT"
+      - name: Verify candidate content without executing it
+        id: check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -uo pipefail
+          out="${{ steps.fetch.outputs.dir }}"
+          # The approved scope, when the Owner publishes one, is read from the
+          # trusted base checkout. Evidence has no trusted producer yet, so it is
+          # not passed and the report says so.
+          args=(--manifest governance/protected-files.json --require protectedAssets)
+          if [ -f governance/approved-scope.json ]; then
+            args+=(--allowed-file governance/approved-scope.json)
+            args+=(--require protectedAssets,approvedScope)
+          fi
+          status=0
+          node tools/governance-check.mjs \
+            --base-sha "$BASE_SHA" --head-sha "$HEAD_SHA" \
+            --base-tree "$out/base-tree.json" --head-tree "$out/head-tree.json" \
+            --base-tree-sha "${{ steps.fetch.outputs.base_tree }}" \
+            --head-tree-sha "${{ steps.fetch.outputs.head_tree }}" \
+            --blob-dir "$out/blobs" \
+            "${args[@]}" --json > "$out/governance.json" || status=$?
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          cat "$out/governance.json"
+      - name: Publish governance check on the candidate SHA
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          STATUS: ${{ steps.check.outputs.status }}
+        run: |
+          set -euo pipefail
+          if [ "${STATUS:-1}" = "0" ]; then CONCLUSION=success; else CONCLUSION=failure; fi
+          SUMMARY="$(cat "$RUNNER_TEMP/governance/governance.json" 2>/dev/null || echo 'governance check did not produce output')"
+          jq -n --arg sha "$HEAD_SHA" --arg conclusion "$CONCLUSION" --arg summary "$SUMMARY" \
+            '{name:"governance", head_sha:$sha, status:"completed", conclusion:$conclusion,
+              output:{title:"Harness governance", summary:($summary[0:60000])}}' \
+            | gh api --method POST "repos/${{ github.repository }}/check-runs" --input -
+          if [ "${STATUS:-1}" != "0" ]; then
+            echo "Governance check failed: protected assets changed, verification was incomplete, or the manifest is missing." >&2
+            exit 1
+          fi
