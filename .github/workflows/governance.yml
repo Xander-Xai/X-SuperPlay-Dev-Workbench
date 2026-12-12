@@ -15,6 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   governance:
+    name: governance-verify
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -37,7 +38,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pr-head"
           gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" > "$RUNNER_TEMP/files.jsonl"
-          jq -s 'add | map({filename, status})' "$RUNNER_TEMP/files.jsonl" > "$RUNNER_TEMP/files.json"
+          jq -s 'add | map({filename, status, previous_filename})' "$RUNNER_TEMP/files.jsonl" > "$RUNNER_TEMP/files.json"
           jq -r '.[].filename' "$RUNNER_TEMP/files.json" | while IFS= read -r path; do
             [ -z "$path" ] && continue
             mkdir -p "$RUNNER_TEMP/pr-head/$(dirname "$path")"

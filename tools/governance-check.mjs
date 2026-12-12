@@ -79,8 +79,26 @@ function parseChangedFile(path) {
   return raw.map(entry => {
     if (!entry || typeof entry.filename !== "string" || typeof entry.status !== "string")
       throw new Error("changed JSON entries need filename and status");
-    return { filename: entry.filename, status: entry.status };
+    if (entry.previous_filename !== undefined && typeof entry.previous_filename !== "string")
+      throw new Error("changed JSON previous_filename must be a string");
+    return { filename: entry.filename, status: entry.status, previousFilename: entry.previous_filename ?? null };
   });
+}
+
+function parseNameStatusLine(line) {
+  const parts = line.split("\t");
+  const code = parts[0] ?? "";
+  if ((code.startsWith("R") || code.startsWith("C")) && parts.length >= 3) {
+    return {
+      previousFilename: parts[1],
+      filename: parts[2],
+      status: code.startsWith("R") ? "renamed" : "copied"
+    };
+  }
+  return {
+    filename: parts[parts.length - 1],
+    status: code[0] === "D" ? "removed" : code[0] === "A" ? "added" : "modified"
+  };
 }
 
 export function runGovernanceCheck(opts, io = {}) {
@@ -105,10 +123,7 @@ export function runGovernanceCheck(opts, io = {}) {
   if (isLocal) {
     const diff = git(target, "diff", "--name-status", opts.base, opts.head);
     if (diff.status !== 0) { error("GOVERNANCE: git diff failed: " + diff.stderr); return 2; }
-    changed = diff.stdout.split(/\r?\n/).filter(Boolean).map(line => {
-      const parts = line.split("\t");
-      return { filename: parts[parts.length - 1], status: parts[0][0] === "D" ? "removed" : parts[0][0] === "A" ? "added" : "modified" };
-    });
+    changed = diff.stdout.split(/\r?\n/).filter(Boolean).map(parseNameStatusLine);
     headDigest = path => sha256TextGit(target, opts.head, path);
   } else {
     try { changed = parseChangedFile(opts.changed); }
@@ -124,6 +139,14 @@ export function runGovernanceCheck(opts, io = {}) {
     return process.platform === "win32" ? na.toLowerCase() === nb.toLowerCase() : na === nb;
   };
   for (const file of changed) {
+    if (file.previousFilename && file.previousFilename !== file.filename) {
+      if (samePath(file.previousFilename, opts.manifest)) {
+        add("PROTECTED_MANIFEST_MODIFIED", "The protected-files manifest was renamed or replaced; only an Owner-approved update may replace it: " + file.filename);
+      } else if (isProtected(file.previousFilename) && manifest.files[file.previousFilename]) {
+        add("PROTECTED_FILE_RENAMED_AWAY", "Protected file was renamed away from its approved path: " +
+          file.previousFilename + " → " + file.filename);
+      }
+    }
     if (!isProtected(file.filename)) continue;
     // The manifest can never approve its own replacement. A candidate that
     // edits it is always reported; only an Owner-approved update may replace it.

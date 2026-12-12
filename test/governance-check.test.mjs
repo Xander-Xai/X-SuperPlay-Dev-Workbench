@@ -133,3 +133,23 @@ test("governance API mode compares fetched content without executing it", () => 
   assert.equal(fail.status, 1);
   assert.ok(JSON.parse(fail.stdout).findings.some(f => f.code === "PROTECTED_FILE_MODIFIED"));
 })));
+
+test("governance rejects renaming a protected file away from its approved path", () => withTemp(home => withTemp(dir => {
+  const base = initRepo(dir);
+  const manifestPath = manifest(home, dir);
+  assert.equal(gitIn(dir, "mv", "tools/check.mjs", "check-renamed.mjs").status, 0);
+  const head = commit(dir, "rename protected file");
+  const local = govern(["--target", dir, "--base", base, "--head", head, "--manifest", manifestPath]);
+  assert.equal(local.status, 1, local.stdout + local.stderr);
+  assert.ok(JSON.parse(local.stdout).findings.some(f => f.code === "PROTECTED_FILE_RENAMED_AWAY"),
+    local.stdout);
+
+  const headDir = join(home, "head");
+  mkdirSync(headDir, { recursive: true });
+  writeFileSync(join(headDir, "check-renamed.mjs"), readFileSync(join(dir, "check-renamed.mjs")));
+  const changed = join(home, "changed.json");
+  writeFileSync(changed, JSON.stringify([{ filename: "check-renamed.mjs", status: "renamed", previous_filename: "tools/check.mjs" }]));
+  const api = govern(["--target", dir, "--base-sha", base, "--head-sha", base, "--changed", changed, "--head-dir", headDir, "--manifest", manifestPath]);
+  assert.equal(api.status, 1, api.stdout + api.stderr);
+  assert.ok(JSON.parse(api.stdout).findings.some(f => f.code === "PROTECTED_FILE_RENAMED_AWAY"), api.stdout);
+})));
