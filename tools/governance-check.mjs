@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { realpathSync } from "node:fs";
 import { git, isInside, sha256File } from "./harness-common.mjs";
-import { matchGlob } from "../src/harness-guard.mjs";
+import { matchGlob, normalizePath } from "../src/harness-guard.mjs";
 
 const VALUE_FLAGS = new Set([
   "--base", "--head", "--base-sha", "--head-sha", "--changed", "--head-dir",
@@ -118,8 +118,19 @@ export function runGovernanceCheck(opts, io = {}) {
   }
 
   const isProtected = path => manifest.patterns.some(pattern => matchGlob(pattern, path, process.platform));
+  const samePath = (a, b) => {
+    const na = normalizePath(resolve(target, a));
+    const nb = normalizePath(resolve(target, b));
+    return process.platform === "win32" ? na.toLowerCase() === nb.toLowerCase() : na === nb;
+  };
   for (const file of changed) {
     if (!isProtected(file.filename)) continue;
+    // The manifest can never approve its own replacement. A candidate that
+    // edits it is always reported; only an Owner-approved update may replace it.
+    if (samePath(file.filename, opts.manifest)) {
+      add("PROTECTED_MANIFEST_MODIFIED", "The protected-files manifest changed; only an Owner-approved update may replace it: " + file.filename);
+      continue;
+    }
     const recorded = manifest.files[file.filename];
     if (file.status === "removed") {
       if (recorded) add("PROTECTED_FILE_DELETED", "Protected file was deleted: " + file.filename);

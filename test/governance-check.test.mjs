@@ -86,6 +86,23 @@ test("governance rejects an added file inside a protected pattern", () => withTe
   assert.ok(JSON.parse(r.stdout).findings.some(f => f.code === "PROTECTED_FILE_ADDED_UNREVIEWED"));
 })));
 
+test("governance never lets the manifest approve its own replacement", () => withTemp(home => withTemp(dir => {
+  const base = initRepo(dir);
+  const manifestPath = join(dir, "governance", "protected-files.json");
+  mkdirSync(dirname(manifestPath), { recursive: true });
+  const body = {
+    kind: "WB_PROTECTED_FILES",
+    schemaVersion: 1,
+    patterns: ["governance/**", "tools/**"],
+    files: { "tools/check.mjs": sha256(readFileSync(join(dir, "tools", "check.mjs"))) }
+  };
+  writeFileSync(manifestPath, JSON.stringify(body, null, 2));
+  const head = commit(dir, "add manifest");
+  const r = govern(["--target", dir, "--base", base, "--head", head, "--manifest", "governance/protected-files.json"]);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.ok(JSON.parse(r.stdout).findings.some(f => f.code === "PROTECTED_MANIFEST_MODIFIED"), r.stdout);
+})));
+
 test("governance enforces an optional approved scope", () => withTemp(home => withTemp(dir => {
   const base = initRepo(dir);
   const manifestPath = manifest(home, dir);
