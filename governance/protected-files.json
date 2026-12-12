@@ -65,6 +65,6 @@
     "package.json": "c865afd2169a1581fadc748e358bd60de9d183017e256abc68fe30930dea5a5a",
     "src/harness-guard.mjs": "ebed55c068b3725a293b2ffc8be30745ac66ab219deee83a0b6138974ade112e",
     "src/evidence-hardening.mjs": "5b6b516f68750b5988d3e9153fa34bc1a4fb06a3f18eb12b3ac899fd9e4cc116",
-    "docs/requirements/2026-12-12-wb-harness-001-freeze.json": "8e31edd10315ea72a769b07826b69460f7658c8f4da11a801284740f30fee50e"
+    "docs/requirements/2026-12-12-wb-harness-001-freeze.json": "3d48020659a5d06f307cb35f6ce8deb8ee14ed62ad26bb6f3ba13d4e7bd07dfb"
   }
 }

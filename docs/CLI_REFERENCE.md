@@ -250,7 +250,8 @@ xander governance --base <sha> --head <sha> [--manifest governance/protected-fil
 xander governance --base-sha <sha> --head-sha <sha> --changed <pr-files.json> --head-dir <dir> --json
 ```
 
-- 用 `governance/protected-files.json` 的 SHA-256 对比候选内容；受保护文件被修改/删除、或保护模式内新增未登记文件 → FAIL。
+- 用 `governance/protected-files.json` 的 SHA-256 对比候选内容；受保护文件被修改/删除/改名离开受保护路径、或保护模式内新增未登记文件 → FAIL。
+- manifest 自身的修改始终报告 `PROTECTED_MANIFEST_MODIFIED`，候选不能自我批准；只能由 Owner 批准的更新替换。
 - CI 模式只比较经 API 取回的字节，**不 checkout、不执行**候选代码；`pull_request_target` 工作流从 base 读取定义与 manifest。
 - 远端 required check 是否生效是独立状态：未实际观测前只能记 `PARTIAL`。
 

@@ -22,7 +22,7 @@
     ],
     "phase2Plus": "NOT_AUTHORIZED",
     "remoteGovernance": "NOT_AUTHORIZED",
-    "pushPrMergeDeploy": "NOT_AUTHORIZED",
+    "pushPrMergeDeploy": "PUSH_AND_DRAFT_PR_ONLY (Owner instruction 2026-12-12); merge and deploy NOT_AUTHORIZED",
     "globalHostConfig": "NOT_AUTHORIZED"
   },
   "revisions": [
@@ -35,6 +35,11 @@
       "at": "2026-12-12",
       "sha256": "73c661810b115dd57183d9f759191707d8fe388d6204a5eeaf12aded81f6df41",
       "reason": "Evidence correction: T05 row now names the final verified commit 20da242 and the re-verified shell-scope denial. No scope change."
+    },
+    {
+      "at": "2026-12-12",
+      "sha256": "eee71ad71a154e65b0b162e6e6806a7f6cde4fdccae491fa4d65a02bde6f6fad",
+      "reason": "Owner instruction 2026-12-12: bounded push of the existing branch and one Draft PR linked to Issue #65 are authorized; merge, deploy and remote governance configuration remain NOT_AUTHORIZED. SPEC evidence updated for the rebased candidate, current-candidate host revalidation limit, and new protected-file tests. No goal, task-ID or acceptance-criteria change."
     }
   ],
   "revisionRule": "Every later edit to the SPEC must append a revision entry with sha256, date and reason. A revision may only backfill evidence or fix errors inside the approved scope; changing goals, scope, task IDs or acceptance criteria requires a new Owner decision."
