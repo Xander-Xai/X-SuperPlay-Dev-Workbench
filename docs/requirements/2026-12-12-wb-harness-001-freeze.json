@@ -40,6 +40,11 @@
       "at": "2026-12-12",
       "sha256": "844e33b506ab35af4f7f8881706f61681e2a619d0007ae0ac23507470ed88f5a",
       "reason": "Owner instruction 2026-12-12: bounded push of the existing branch and one Draft PR linked to Issue #65 are authorized; merge, deploy and remote governance configuration remain NOT_AUTHORIZED. SPEC evidence updated for the rebased candidate, current-candidate host revalidation limit, and new protected-file tests. No goal, task-ID or acceptance-criteria change."
+    },
+    {
+      "at": "2026-12-12",
+      "sha256": "16e7aa823d94e76bc8408e2058824b78ff954b4be610e4ed24ed9e5d09ae7a86",
+      "reason": "Owner-directed pre-merge remediation R01-R08: section 9.2 N05/N12/N13/N16, section 12 RTM, section 16.7 task evidence and 16.7.1 exit states updated; new section 16.9 records the data-boundary and verifier fixes, real-host write loop, trust boundaries, and the protection-scope proposal. No change to goals, scope, task IDs or acceptance criteria."
     }
   ],
   "revisionRule": "Every later edit to the SPEC must append a revision entry with sha256, date and reason. A revision may only backfill evidence or fix errors inside the approved scope; changing goals, scope, task IDs or acceptance criteria requires a new Owner decision."
