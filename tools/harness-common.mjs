@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join, relative, resolve, isAbsolute, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { normalizePath } from "../src/harness-guard.mjs";
 
 export const WORKBENCH_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const GUARD_SCRIPT = join(WORKBENCH_ROOT, "tools", "harness-hook.mjs");
@@ -27,6 +28,49 @@ export const DEFAULT_PROTECTED_PATHS = Object.freeze([
   "governance/**",
   "package.json"
 ]);
+
+export const MAX_PROTECTED_PATHS = 100;
+
+function normalizeProtectedPaths(values) {
+  if (!Array.isArray(values)) throw new Error("protected paths must be an array of strings");
+  const normalized = [];
+  for (const raw of values) {
+    if (typeof raw !== "string" || !raw.trim())
+      throw new Error("protected path entries must be non-empty strings");
+    const path = normalizePath(raw);
+    if (!path) throw new Error("protected path is empty after normalization: " + raw);
+    if (path.startsWith("/") || /^[A-Za-z]:\//.test(path))
+      throw new Error("protected path must be relative to the project root: " + raw);
+    if (path.split("/").includes(".."))
+      throw new Error("protected path must not escape the project root: " + raw);
+    normalized.push(path);
+  }
+  return normalized;
+}
+
+// The default control assets are a floor, never a replacement. Custom entries
+// are normalized, appended and deduplicated; oversized input fails rather than
+// letting the cap truncate a default.
+export function mergeProtectedPaths(...lists) {
+  const combined = [...DEFAULT_PROTECTED_PATHS];
+  for (const list of lists) {
+    if (list === undefined || list === null) continue;
+    if (!Array.isArray(list)) throw new Error("protected paths must be an array of strings");
+    combined.push(...list);
+  }
+  const seen = new Set();
+  const merged = [];
+  for (const path of normalizeProtectedPaths(combined)) {
+    const key = process.platform === "win32" ? path.toLowerCase() : path;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(path);
+  }
+  if (merged.length > MAX_PROTECTED_PATHS)
+    throw new Error("protected paths exceed " + MAX_PROTECTED_PATHS + " entries (" + merged.length +
+      "); default control assets are always retained, so remove custom entries instead");
+  return merged;
+}
 
 export function sha256Text(text) {
   return createHash("sha256").update(String(text), "utf8").digest("hex");
@@ -107,6 +151,12 @@ export function relPosix(from, to) {
 
 export function git(target, ...args) {
   return spawnSync("git", ["-C", target, ...args], { encoding: "utf8", windowsHide: true });
+}
+
+// Binary-safe Git reads (e.g. `show <sha>:<path>`) for digesting committed
+// blobs; `git()` decodes as UTF-8 and must not be used for artifacts.
+export function gitBuffer(target, ...args) {
+  return spawnSync("git", ["-C", target, ...args], { windowsHide: true });
 }
 
 export function workbenchIdentity() {

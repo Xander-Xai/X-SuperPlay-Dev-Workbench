@@ -361,6 +361,7 @@ function decisionOut(decision, extra) {
     contractDigest: extra.contractDigest ?? null,
     authorization: extra.authorization ?? null,
     engineering: extra.engineering ?? null,
+    target: extra.target ?? null,
     failClosed: extra.failClosed === true,
     limits: extra.limits ?? DEFAULT_LIMITS,
     notes: extra.notes ?? []
@@ -385,10 +386,16 @@ export function evaluateGuard({ request, context = {} }) {
   const platform = context.platform ?? request?.platform ?? "linux";
   const reasons = [];
   const add = (code, message) => reasons.push({ code, message });
+  // The worktree state is reported for every non-read decision. A dirty tree is
+  // normal during development, so it is surfaced, never denied on its own.
+  const targetSummary = context.target
+    ? { gitRoot: context.target.gitRoot ?? null, headSha: context.target.headSha ?? null, dirty: context.target.dirty === true }
+    : null;
+  const out = (decision, extra = {}) => decisionOut(decision, { target: targetSummary, ...extra });
   const requestErrors = validateGuardRequest(request);
   if (requestErrors.length) {
     for (const e of requestErrors) add("INVALID_REQUEST", e);
-    return decisionOut("DENY", {
+    return out("DENY", {
       riskClass: "L2_HIGH_RISK", reasons, contractDigest: context.contractDigest ?? null,
       failClosed: true, notes: ["Invalid Guard request is denied, never defaulted open."]
     });
@@ -408,7 +415,11 @@ export function evaluateGuard({ request, context = {} }) {
   if (riskClass === "L0_READ_ONLY") {
     add("L0_READ_ONLY", "Read-only operation; no write authorization required.");
     if (context.hostGuard === "NOT_INSTALLED") add("HOOK_NOT_INSTALLED", "Host hooks are not installed; L0 is unaffected.");
-    return decisionOut("ALLOW", { riskClass, reasons, contractDigest: context.contractDigest ?? null, authorization: null });
+    return out("ALLOW", { riskClass, reasons, contractDigest: context.contractDigest ?? null, authorization: null });
+  }
+  if (targetSummary?.dirty) {
+    add("WORKTREE_DIRTY", "Target worktree has uncommitted changes; authorization binds commit " +
+      (targetSummary.headSha ?? "UNKNOWN") + ", not the working tree. Produce evidence and delivery from a clean candidate.");
   }
 
   // Verifier integrity is checked before authorization: a modified guard or
@@ -418,18 +429,18 @@ export function evaluateGuard({ request, context = {} }) {
     if (!verifier.actualDigest) {
       add("VERIFIER_UNVERIFIED", "The guard/verifier implementation digest could not be measured.");
       add("FAIL_CLOSED", "Missing verifier identity is treated as compromised for write/command operations.");
-      return decisionOut("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
+      return out("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
     }
     if (verifier.actualDigest !== verifier.expectedDigest) {
       add("VERIFIER_MODIFIED", "The guard/verifier implementation changed since connect recorded its digest.");
       add("FAIL_CLOSED", "A modified verifier cannot authorize its own operations.");
-      return decisionOut("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
+      return out("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
     }
     add("VERIFIER_INTEGRITY_OK", "Guard implementation digest matches the connect-time record.");
   } else if (context.requireVerifier === true) {
     add("VERIFIER_UNVERIFIED", "No expected verifier digest is configured; the guard identity is unverified.");
     add("FAIL_CLOSED", "Write/command operations require a verifier identity.");
-    return decisionOut("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
+    return out("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
   }
 
   if (riskClass === "L2_HIGH_RISK") {
@@ -438,7 +449,7 @@ export function evaluateGuard({ request, context = {} }) {
     if (destructive) {
       add("DESTRUCTIVE_COMMAND", "Destructive operation detected; the Guard never authorizes it automatically.");
       add("REQUIRE_OWNER_DECISION", "Owner authorization must be provided outside the Guard through a protected mechanism.");
-      return decisionOut("REQUIRE_OWNER_DECISION", {
+      return out("REQUIRE_OWNER_DECISION", {
         riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: false,
         notes: ["Destructive operations require an Owner decision and a recorded rollback plan."]
       });
@@ -448,7 +459,7 @@ export function evaluateGuard({ request, context = {} }) {
     if (HIGH_RISK_OPERATIONS.has(req.operation)) add("HIGH_RISK_OPERATION", "Operation " + req.operation + " is L2 by definition.");
     if ((req.commands ?? []).length) add("HIGH_RISK_COMMAND", "Command reaches a remote or destructive surface.");
     add("REMOTE_ENFORCEMENT_REQUIRED", "Merge/release/deploy/spend and protected-asset changes stay REQUIRE_OWNER_DECISION even with a local record.");
-    return decisionOut("REQUIRE_OWNER_DECISION", {
+    return out("REQUIRE_OWNER_DECISION", {
       riskClass, reasons, contractDigest: context.contractDigest ?? null,
       notes: ["Guard does not grant release, merge, deploy, spend or destructive authority locally."]
     });
@@ -459,7 +470,7 @@ export function evaluateGuard({ request, context = {} }) {
   if (!decisionInputs) {
     add("CONTRACT_MISSING", "No composed engineering inputs; L1 cannot be evaluated.");
     add("FAIL_CLOSED", "Missing contract is denied for scoped writes.");
-    return decisionOut("DENY", {
+    return out("DENY", {
       riskClass, reasons, engineering: EMPTY_ENGINEERING_ERROR,
       contractDigest: context.contractDigest ?? null, failClosed: true
     });
@@ -470,7 +481,7 @@ export function evaluateGuard({ request, context = {} }) {
   } catch (e) {
     add("ENGINEERING_ERROR", "decideNext failed: " + e.message);
     add("FAIL_CLOSED", "A failing decision core is denied for scoped writes.");
-    return decisionOut("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
+    return out("DENY", { riskClass, reasons, contractDigest: context.contractDigest ?? null, failClosed: true });
   }
   const engineeringSummary = {
     type: engineering.type,
@@ -481,7 +492,7 @@ export function evaluateGuard({ request, context = {} }) {
   if (engineering.type !== "CAN_EXECUTE" && engineering.type !== "CAN_ADVANCE") {
     add("ENGINEERING_" + engineering.type, "Engineering decision is " + engineering.type + ", not CAN_EXECUTE/CAN_ADVANCE.");
     const chosen = OWNER_ONLY_DECISIONS.has(engineering.type) ? "REQUIRE_OWNER_DECISION" : "DENY";
-    return decisionOut(chosen, {
+    return out(chosen, {
       riskClass, reasons, engineering: engineeringSummary,
       contractDigest: context.contractDigest ?? null, failClosed: false
     });
@@ -503,7 +514,7 @@ export function evaluateGuard({ request, context = {} }) {
     // A changed Spec, a stale baseline or an edited record needs a new Owner
     // decision; a missing record is simply denied.
     const ownerNeeded = ["AUTHORIZATION_SPEC_CHANGED", "AUTHORIZATION_STALE", "AUTHORIZATION_TAMPERED"].includes(statusCode);
-    return decisionOut(ownerNeeded ? "REQUIRE_OWNER_DECISION" : "DENY", {
+    return out(ownerNeeded ? "REQUIRE_OWNER_DECISION" : "DENY", {
       riskClass, reasons, engineering: engineeringSummary,
       contractDigest: context.contractDigest ?? null,
       authorization: assessment.status,
@@ -513,7 +524,7 @@ export function evaluateGuard({ request, context = {} }) {
   add("SCOPE_OK", "Paths and commands are inside the approved task scope.");
   if (context.agentCanWriteVerifier === true)
     add("LOCAL_TRUST_LIMIT", "The implementing agent can write the guard/verifier path; local enforcement is opportunistic, CI must fall back.");
-  return decisionOut("ALLOW", {
+  return out("ALLOW", {
     riskClass, reasons, engineering: engineeringSummary,
     contractDigest: context.contractDigest ?? null,
     authorization: assessment.status,

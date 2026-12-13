@@ -9,8 +9,8 @@ import { dirname, join, resolve } from "node:path";
 import { TASK_IDS, TIERS, TYPES } from "../src/catalog.mjs";
 import { IMPACT_SCOPES } from "../src/routing.mjs";
 import {
-  CONNECT_VERSION, DEFAULT_PROTECTED_PATHS, GUARD_SCRIPT, backupDir, detectHost,
-  ensureDir, git, projectDir, projectId, readJson, sha256File,
+  CONNECT_VERSION, GUARD_SCRIPT, backupDir, detectHost,
+  ensureDir, git, mergeProtectedPaths, projectDir, projectId, readJson, sha256File,
   sha256Text, specDigest, workbenchIdentity, writeJsonAtomic
 } from "./harness-common.mjs";
 import {
@@ -33,7 +33,7 @@ const VALUE_FLAGS = new Set([
   "--allow-path", "--allow-command", "--allow-operation", "--protect-path",
   "--expires", "--approval-ref", "--note"
 ]);
-const BOOL_FLAGS = new Set(["--apply", "--json", "--dry-run", "--help"]);
+const BOOL_FLAGS = new Set(["--apply", "--json", "--dry-run", "--help", "--recreate-config"]);
 const ACTIONS = new Set(["plan", "status", "apply", "update", "uninstall", "authorize"]);
 
 export function parseConnectArgs(argv = []) {
@@ -43,7 +43,7 @@ export function parseConnectArgs(argv = []) {
     workflow: null, requirement: null, requirementRefs: [], ledger: null, spec: null, agent: null,
     workItem: null,
     allowPaths: [], allowCommands: [], allowOperations: [], protectPaths: [],
-    expires: null, approvalRef: null, note: null
+    expires: null, approvalRef: null, note: null, recreateConfig: false
   };
   let i = 0;
   if (argv[0] && !argv[0].startsWith("--")) {
@@ -57,6 +57,7 @@ export function parseConnectArgs(argv = []) {
       if (a === "--apply") opts.apply = true;
       if (a === "--json") opts.json = true;
       if (a === "--help") opts.help = true;
+      if (a === "--recreate-config") opts.recreateConfig = true;
       continue;
     }
     if (!VALUE_FLAGS.has(a)) throw new Error("Unknown option: " + a);
@@ -100,6 +101,7 @@ export function parseConnectArgs(argv = []) {
   if (opts.requirement !== null && !["approved", "draft", "unknown"].includes(opts.requirement))
     throw new Error("--requirement must be approved|draft|unknown");
   if (opts.host !== "claude-code") throw new Error("Phase 1 connects claude-code only; pass --host claude-code");
+  if (opts.protectPaths.length) mergeProtectedPaths(opts.protectPaths);
   return opts;
 }
 
@@ -233,6 +235,7 @@ export function diagnoseConnect(opts) {
   }
   report.footprints = detectFootprints(report.target);
   const conflicts = workflowConflicts(report.footprints);
+  report.conflicts = conflicts;
   if (conflicts.length) {
     report.status = "BLOCKED";
     reason("WORKFLOW_CONFLICT", "Multiple workflow footprints present (" + conflicts.join(", ") + "); pass an explicit workflow after resolving, or remove one footprint. Refusing to switch silently.");
@@ -260,6 +263,15 @@ export function diagnoseConnect(opts) {
       report.status = report.status === "BLOCKED" ? "BLOCKED" : "INTEGRATED";
       reason("ALREADY_CONNECTED", "Project settings already contain this target's harness hooks; a repeated apply is a no-op.");
     }
+  }
+  const recordedManifest = home ? readJson(join(home, "connect-manifest.json")) : null;
+  const guardConfigPresent = home ? existsSync(join(home, "guard-config.json")) : false;
+  if (recordedManifest && !guardConfigPresent) {
+    // A missing config with existing connect evidence is not a fresh project:
+    // rebuilding defaults here would silently drop the work item, route and
+    // protected paths. The apply path refuses unless the Owner says otherwise.
+    report.status = report.status === "BLOCKED" ? "BLOCKED" : "PARTIAL";
+    reason("GUARD_CONFIG_MISSING", "A connect manifest exists but guard-config.json is missing; apply refuses to rebuild first-connect defaults without --recreate-config.");
   }
   if (report.status === "READY" || report.status === "INTEGRATED")
     reason("PLAN_ONLY", "Diagnosis only; nothing is written without --apply.");
@@ -323,11 +335,10 @@ function guardConfigFor(opts, report, existing = null) {
       ledgerPath: pick(opts.ledger, prevRequirement.ledgerPath, null)
     },
     spec: opts.spec ? { path: opts.spec } : (existing?.spec ?? null),
-    protectedPaths: (opts.protectPaths.length
-      ? opts.protectPaths
-      : (Array.isArray(existing?.protectedPaths) && existing.protectedPaths.length
-        ? existing.protectedPaths
-        : [...DEFAULT_PROTECTED_PATHS])).slice(0, 100),
+    protectedPaths: mergeProtectedPaths(
+      Array.isArray(existing?.protectedPaths) ? existing.protectedPaths : [],
+      opts.protectPaths
+    ),
     // Honest flag: this agent can write the guard source in the shared
     // Workbench checkout, so local enforcement is opportunistic.
     agentCanWriteVerifier: true,
@@ -408,8 +419,16 @@ export function applyConnect(opts, report) {
   const existingGuardConfig = guardConfigExisted ? readJson(guardConfigPath) : null;
   if (guardConfigExisted && !existingGuardConfig)
     throw new Error("guard-config.json exists but is unreadable; refusing to overwrite it. Inspect " + guardConfigPath + " and back it up before reconnecting.");
+  const manifestPath = join(home, "connect-manifest.json");
+  const existingManifest = readJson(manifestPath);
+  if (existingManifest && !guardConfigExisted && !opts.recreateConfig)
+    throw new Error("connect-manifest.json exists but guard-config.json is missing. Refusing to rebuild first-connect defaults silently: the recorded work item, route, requirement refs, Spec binding and protected paths would be lost. Nothing was written. Restore guard-config.json from a trusted copy, or, if you intend to re-establish it, rerun with --recreate-config and the original route inputs.");
+  if (opts.recreateConfig && !existingManifest)
+    throw new Error("--recreate-config requires an existing connect manifest; run a normal first connect instead.");
+  if (opts.recreateConfig && guardConfigExisted)
+    throw new Error("--recreate-config is only for a missing guard-config.json; the existing file is preserved. Run a normal apply to refresh it.");
   const guardConfig = guardConfigFor(opts, report, existingGuardConfig);
-  const restoredFromAuthorization = existingGuardConfig
+  const restoredFromAuthorization = existingGuardConfig || opts.recreateConfig
     ? restoreFromAuthorization(guardConfig, authorizationRecord) : [];
   const guardConfigChanges = configChanges(existingGuardConfig, guardConfig);
   const guardConfigChanged = guardConfigChanges.length > 0;
@@ -444,7 +463,6 @@ export function applyConnect(opts, report) {
     existingPointer.connectVersion !== pointer.connectVersion;
   if (pointerChanged) writeJsonAtomic(pointerPath, pointer);
 
-  const existingManifest = readJson(join(home, "connect-manifest.json"));
   const authorization = existsSync(authorizationPath)
     ? { path: authorizationPath, sha256: sha256File(authorizationPath) }
     : null;
@@ -474,7 +492,8 @@ export function applyConnect(opts, report) {
   writeJsonAtomic(join(home, "connect-manifest.json"), manifest);
   return {
     manifest, settingsChanged, backup, guardConfigChanged, guardConfigChanges,
-    restoredFromAuthorization, authorizationPreserved: !!authorization
+    restoredFromAuthorization, authorizationPreserved: !!authorization,
+    guardConfigRecreated: !guardConfigExisted && !!existingManifest && opts.recreateConfig
   };
 }
 
@@ -630,6 +649,11 @@ export function runConnectCli(argv, io = {}) {
       ok: true, action: opts.action, applied: true, dryRun: false,
       status: result.manifest.changed ? "APPLIED" : "UNCHANGED",
       projectId: report.projectId,
+      diagnosis: {
+        status: report.status,
+        reasons: report.reasons,
+        host: { status: report.host?.status ?? null, version: report.host?.version ?? null, note: report.host?.note ?? null }
+      },
       files: {
         settings: result.manifest.settings.path,
         manifest: join(projectDir(report.gitRoot), "connect-manifest.json"),
@@ -638,7 +662,8 @@ export function runConnectCli(argv, io = {}) {
       guardConfig: {
         changed: result.guardConfigChanged,
         changedFields: result.guardConfigChanges,
-        restoredFromAuthorization: result.restoredFromAuthorization
+        restoredFromAuthorization: result.restoredFromAuthorization,
+        recreated: result.guardConfigRecreated
       },
       authorization: { preserved: result.authorizationPreserved, path: result.manifest.authorization?.path ?? null },
       backup: result.backup,
@@ -669,8 +694,10 @@ export function connectUsage() {
     "  --allow-path <glob>  repeatable approved write scope",
     "  --allow-command <p>  repeatable allowed command prefix",
     "  --allow-operation <op>  repeatable; defaults to read,write,command",
-    "  --protect-path <glob> repeatable protected path",
+    "  --protect-path <glob> repeatable protected path; added to the default control assets",
     "  --expires YYYY-MM-DD --approval-ref <ref> --note <text>   authorize only",
+    "  --recreate-config    only for a missing guard-config.json with a recorded connect;",
+    "                       rebuilds defaults explicitly instead of refusing",
     "  --apply --json",
     "",
     "Exit: 0 OK · 1 BLOCKED/ERROR · 2 INVALID_INPUT"

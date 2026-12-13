@@ -42,14 +42,14 @@
 ### 3.1 Spec Kit (`--existing-worktree`)
 
 - **隔离夹具**：`D:\Temp\Workbench-Validation\speckit-native`（干净 Git 仓库，非生产仓）。
-- **安装结果 (`FILES_VERIFIED`)**：`node tools/xeng.mjs upstream install --task feature --scope large --traceability --target D:\Temp\Workbench-Validation\speckit-native --agent claude-code --existing-worktree --apply --confirm-reviewed --json` 退出 `0`；`.specify/integration.json` 版本 `1.4.5`，脚本类型为 `ps`，diff 严格落在 `.specify/` 与 `.claude/skills/` 内。
+- **安装结果 (`FILES_VERIFIED`)**：记录时为 `node tools/xeng.mjs upstream install ...`（该入口已于 v0.7.0 退役；当前等价命令为 `xander upstream install ...`）→ 退出 `0`；`.specify/integration.json` 版本 `1.4.5`，脚本类型为 `ps`，diff 严格落在 `.specify/` 与 `.claude/skills/` 内。
 - **自动发现 (`AGENT_DISCOVERY`)**：`claude -p --output-format stream-json --verbose` 初始化事件（`subtype: init`）中 `tools` 包含 `"Skill"`，`slash_commands` 与 `skills` 完整列出全部 9 个 Spec Kit 命令（`speckit-analyze`、`speckit-checklist`、`speckit-clarify`、`speckit-constitution`、`speckit-converge`、`speckit-implement`、`speckit-plan`、`speckit-specify`、`speckit-tasks`）。
 - **原生调用与产物 (`NATIVE_INVOCATION`)**：输入 `/speckit-constitution ...` 后，会话真实发出 `tool_use` `{ "name": "Skill", "input": { "skill": "speckit-constitution" } }`（非手工 `Read SKILL.md`），运行 `.specify/scripts/powershell/resolve-template.ps1` 并生成 `.specify/memory/constitution.md`（`is_error: false`，`subtype: success`）。
 
 ### 3.2 AI Hero
 
 - **隔离夹具**：`D:\Temp\Workbench-Validation\aihero-native`（干净 Git 仓库，非生产仓）。
-- **安装结果 (`FILES_VERIFIED`)**：`node tools/xeng.mjs upstream install --task feature --target D:\Temp\Workbench-Validation\aihero-native --agent claude-code --confirm-no-plugin --apply --confirm-reviewed --json` 退出 `0`；`skills-lock.json` v2 校验 39/39 个固定 commit 与 content hash 全部匹配。
+- **安装结果 (`FILES_VERIFIED`)**：记录时为 `node tools/xeng.mjs upstream install ...`（该入口已于 v0.7.0 退役；当前等价命令为 `xander upstream install ...`）→ 退出 `0`；`skills-lock.json` v2 校验 39/39 个固定 commit 与 content hash 全部匹配。
 - **自动发现 (`AGENT_DISCOVERY`)**：`claude -p --output-format stream-json --verbose` 初始化事件（`subtype: init`）中 `tools` 包含 `"Skill"`，`slash_commands` 与 `skills` 完整包含全部 39 个 AI Hero Skill。
 - **原生调用与产物 (`NATIVE_INVOCATION`)**：输入 `/setup-matt-pocock-skills ...` 后，会话真实发出 `tool_use` `{ "name": "Skill", "input": { "skill": "setup-matt-pocock-skills" } }`（非手工 `Read SKILL.md`），并生成 `CLAUDE.md`、`docs/agents/issue-tracker.md`、`docs/agents/triage-labels.md` 与 `docs/agents/domain.md`（`is_error: false`，`subtype: success`）。
 - **Restore 校验**：2026-11-30 已在 `D:\Temp\AI-Agents\claude\oss-first-restore-2026-11-30` 验证 `xeng upstream restore` 恢复 39/39 锁定 Skill（`FILES_VERIFIED`）。本轮针对此前 `skills@1.9.1` 并发下载失败时进度条截断尾部报错的问题，在 `tools/oss-install.mjs` 新增 `formatDiagnosticOutput()` 与 `diagnosticTailLine()`（先脱敏，再清除 ANSI/进度条/回车覆写噪声，保留首尾上下文与退出码），并以合成错误输出完成单测回归。
@@ -109,10 +109,10 @@ Specialist 职责是推荐与导航复用项目已有工具，不安装通用框
 ### 7.1 AI Hero（`D:\Temp\Workbench-Validation\aihero-native`）
 
 - 基线：`768ae7fec4d02da88823242bde4adc728d62c33c`（tiny calculator with `add`）；`skills-lock.json` v2，39/39 Skills；证据提交 `777f030`。
-- `/to-spec`：原生斜杠命令入口，退出 `0`；产物 `.scratch/subtract-operation/spec.md`；日志 `.x-superplay/validation-aihero-to-spec.jsonl`。未读取任何 `SKILL.md` 冒充调用。
-- `/to-tickets`：首次因 Git Bash 路径转换把 `/to-tickets` 变成 Windows 路径而失败；改用字面命令后退出 `0`。Skill 在发布前请求确认，追加批准后生成 `.scratch/subtract-operation/issues/01-subtract-operation.md`。日志 `validation-aihero-to-tickets-2.jsonl`、`validation-aihero-to-tickets-3.jsonl`。
+- `/to-spec`：斜杠命令入口可运行，退出 `0`；产物 `.scratch/subtract-operation/spec.md`；日志 `.x-superplay/validation-aihero-to-spec.jsonl`。复核对数：日志中 **0 个** `tool_use {name:"Skill"}`，只有 Skill 内容进入上下文；因此只能记为 `WIRED_NOT_VERIFIED` / `UNKNOWN`，不能记为原生调用。
+- `/to-tickets`：首次因 Git Bash 路径转换把 `/to-tickets` 变成 Windows 路径而失败（该次失败日志中有 1 个被拒绝的 `Skill` 调用）；改用字面命令后退出 `0`。Skill 在发布前请求确认，追加批准后生成 `.scratch/subtract-operation/issues/01-subtract-operation.md`。成功日志 `validation-aihero-to-tickets-2.jsonl`、`validation-aihero-to-tickets-3.jsonl` 中均为 **0 个** `Skill` tool_use，同样保持 `WIRED_NOT_VERIFIED` / `UNKNOWN`。
 - `/implement`：`--permission-mode auto` 被宿主安全分类器拒绝；`manual` 模式下 TDD Skill 已加载并尝试写入与运行 `node`，均被权限拒绝。`src/`、`bin/`、`test/` 无改动，`node --test` 仍为基线 1 passed，`node bin/calc.mjs subtract 7 2` 打印用法并退出 `2`。日志 `validation-aihero-implement-manual.jsonl`。
-- 结论：`NATIVE_INVOCATION` 已在 `to-spec` / `to-tickets` 取得回执；`implement` 与最终验收为 `BLOCKED`，**未达到 `WORKFLOW_VERIFIED`**。
+- 结论：`to-spec` / `to-tickets` 只有斜杠命令与文档加载路径，没有真实 `Skill` tool_use 回执，`NATIVE_INVOCATION` 保持 `WIRED_NOT_VERIFIED` / `UNKNOWN`；`implement` 与最终验收为 `BLOCKED`，**未达到 `WORKFLOW_VERIFIED`**。上述日志位于仓外 `D:\Temp\Workbench-Validation\aihero-native\.x-superplay\`，且当次会话使用占位 session id，引用时须保留该限制。
 
 ### 7.2 Spec Kit（`D:\Temp\Workbench-Validation\speckit-native`）
 

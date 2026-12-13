@@ -53,6 +53,24 @@ function cli(args, cwd, home) {
   });
 }
 
+// Same CLI, but a failing host shim shadows the real CLI, so detectHost
+// reports BLOCKED while git stays on PATH.
+function cliWithFailingHost(args, cwd, home) {
+  const bin = join(home, "host-fail-bin");
+  mkdirSync(bin, { recursive: true });
+  if (process.platform === "win32") {
+    const cmd = join(bin, "claude.cmd");
+    if (!existsSync(cmd)) writeFileSync(cmd, "@echo off\r\nexit /b 1\r\n");
+  } else {
+    const cmd = join(bin, "claude");
+    if (!existsSync(cmd)) { writeFileSync(cmd, "#!/bin/sh\nexit 1\n"); chmodSync(cmd, 0o755); }
+  }
+  return spawnSync(process.execPath, [BIN, ...args], {
+    cwd, encoding: "utf8", windowsHide: true,
+    env: { ...process.env, XANDER_HOME: home, PATH: bin + delimiter + (process.env.PATH ?? "") }
+  });
+}
+
 function homeOf(dir) {
   return JSON.parse(readFileSync(join(dir, ".xander", "harness", "connect.json"), "utf8")).home;
 }
@@ -95,6 +113,7 @@ test("connect plan writes nothing and reports the exact plan", () => withTemp(ho
   assert.equal(plan.status, 0, plan.stderr);
   const report = JSON.parse(plan.stdout).report;
   assert.equal(report.status, "READY");
+  assert.deepEqual(report.conflicts, [], "a clean plan reports no conflicts");
   assert.ok(report.willWrite.includes(".claude/settings.json"));
   assert.equal(existsSync(join(dir, ".claude")), false, "plan must not create .claude");
   assert.equal(gitIn(dir, "status", "--porcelain").stdout, before, "plan must not write");
@@ -137,6 +156,7 @@ test("connect refuses an ambiguous dual workflow footprint", () => withTemp(home
   assert.equal(plan.status, 1);
   const report = JSON.parse(plan.stdout).report;
   assert.equal(report.status, "BLOCKED");
+  assert.deepEqual(report.conflicts, ["spec-kit", "ai-hero"], "conflicts are machine-readable, not only prose");
   assert.ok(report.reasons.some(r => r.code === "WORKFLOW_CONFLICT"));
   assert.equal(existsSync(join(dir, ".claude")), false);
 })));
@@ -257,9 +277,13 @@ test("flagless connect refresh preserves the recorded config and authorization, 
   assert.match(freshness.recommendation, /connect apply --target/);
   assert.match(freshness.recommendation, /no extra flags/);
   assert.match(stale.refresh.command, /connect apply --target/);
+  assert.match(stale.refresh.command, /--apply$/);
+  assert.deepEqual(stale.refresh.argv, ["connect", "apply", "--target", dir, "--apply"],
+    "the refresh entry is directly executable");
   assert.ok(stale.refresh.preserves.includes("authorization"));
 
-  const refreshed = cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home);
+  // Execute the doctor-published argv itself, not a hand-built equivalent.
+  const refreshed = cli([...stale.refresh.argv, "--json"], dir, home);
   assert.equal(refreshed.status, 0, refreshed.stderr);
   const out = JSON.parse(refreshed.stdout);
   assert.equal(out.guardConfig.changed, false, JSON.stringify(out.guardConfig));
@@ -381,13 +405,41 @@ test("explicit work item or Spec changes conflicting with the Owner authorizatio
   assertUnchanged("rejected authorization flags");
 })));
 
-test("a configured protected-path list survives a flagless refresh", () => withTemp(home => withTemp(dir => {
+test("custom protected paths are added to the default baseline and survive refresh", () => withTemp(home => withTemp(dir => {
   initRepo(dir);
-  assert.equal(cli([...CONNECT_ARGS, "--target", dir, "--protect-path", "custom/**"], dir, home).status, 0);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir, "--protect-path", "custom/**", "--protect-path", "custom/**"], dir, home).status, 0);
   assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
-  assert.deepEqual(readHomeJson(dir, "guard-config.json").protectedPaths, ["custom/**"]);
-  assert.equal(cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home).status, 0);
-  assert.deepEqual(readHomeJson(dir, "guard-config.json").protectedPaths, ["custom/**"]);
+  const config = readHomeJson(dir, "guard-config.json");
+  assert.equal(config.protectedPaths.filter(p => p === "custom/**").length, 1, "duplicates are collapsed");
+  for (const path of ["custom/**", ".github/workflows/**", "package.json", "governance/**", "tools/check.mjs", ".claude/settings.json"])
+    assert.ok(config.protectedPaths.includes(path), path + " stays protected: " + JSON.stringify(config.protectedPaths));
+
+  const refreshed = cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home);
+  assert.equal(refreshed.status, 0, refreshed.stderr);
+  assert.deepEqual(readHomeJson(dir, "guard-config.json").protectedPaths, config.protectedPaths);
+
+  // A default control asset stays L2 regardless of the custom add-on.
+  const protectedWrite = cli(["guard", "--target", dir, "--operation", "write", "--path", ".github/workflows/ci.yml", "--json"], dir, home);
+  assert.equal(protectedWrite.status, 20, protectedWrite.stdout + protectedWrite.stderr);
+  assert.equal(JSON.parse(protectedWrite.stdout).riskClass, "L2_HIGH_RISK");
+  const customWrite = cli(["guard", "--target", dir, "--operation", "write", "--path", "custom/notes.md", "--json"], dir, home);
+  assert.equal(customWrite.status, 20);
+  // Normal authorized writes are unaffected.
+  assert.equal(cli(["guard", "--target", dir, "--operation", "write", "--path", "src/app.mjs", "--json"], dir, home).status, 0);
+})));
+
+test("invalid or oversized protected-path input fails before any write", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  for (const bad of ["../outside/**", "D:/absolute/**", "/rooted/**"]) {
+    const r = cli([...CONNECT_ARGS, "--target", dir, "--protect-path", bad], dir, home);
+    assert.equal(r.status, 2, bad + " :: " + r.stdout + r.stderr);
+  }
+  const args = [...CONNECT_ARGS, "--target", dir];
+  for (let i = 0; i < 95; i++) args.push("--protect-path", "custom" + i + "/**");
+  const many = cli(args, dir, home);
+  assert.equal(many.status, 2, many.stdout + many.stderr);
+  assert.match(many.stderr, /protected paths/);
+  assert.equal(existsSync(join(dir, ".xander")), false, "rejected input never reaches a write");
 })));
 
 test("a corrupt guard config is never silently overwritten", () => withTemp(home => withTemp(dir => {
@@ -400,7 +452,71 @@ test("a corrupt guard config is never silently overwritten", () => withTemp(home
   assert.match(apply.stderr, /unreadable/);
   assert.equal(readFileSync(guardPath, "utf8"), "{ not json\n");
   const doctor = JSON.parse(cli(["doctor", dir, "--json"], dir, home).stdout).harness;
-  assert.equal(doctor.checks.find(c => c.id === "guard-config").status, "BLOCKED");
+  const guardCheck = doctor.checks.find(c => c.id === "guard-config");
+  assert.equal(guardCheck.status, "BLOCKED");
+  assert.match(guardCheck.evidence, /unreadable/);
+  assert.match(guardCheck.recommendation, /Restore/);
+})));
+
+test("a missing guard config with a recorded connect is refused before any write", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  assert.equal(cli([...CONNECT_ARGS, "--target", dir], dir, home).status, 0);
+  assert.equal(cli([...AUTHORIZE_ARGS, "--target", dir], dir, home).status, 0);
+  const guardPath = join(homeOf(dir), "guard-config.json");
+  const authPath = join(homeOf(dir), "authorization.json");
+  const settingsPath = join(dir, ".claude", "settings.json");
+  const authBefore = readFileSync(authPath, "utf8");
+  const settingsBefore = readFileSync(settingsPath, "utf8");
+  const backupsBefore = countFiles(join(homeOf(dir), "backups"));
+  rmSync(guardPath);
+
+  const refused = cli(["connect", "apply", "--target", dir, "--apply", "--json"], dir, home);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /guard-config\.json is missing/);
+  assert.equal(existsSync(guardPath), false, "no default config is silently rebuilt");
+  assert.equal(readFileSync(settingsPath, "utf8"), settingsBefore, "refusal happens before settings are written");
+  assert.equal(countFiles(join(homeOf(dir), "backups")), backupsBefore, "refusal creates no backup");
+  assert.equal(readFileSync(authPath, "utf8"), authBefore);
+
+  const plan = JSON.parse(cli(["connect", "plan", "--target", dir, "--json"], dir, home).stdout).report;
+  assert.equal(plan.status, "PARTIAL");
+  assert.ok(plan.reasons.some(r => r.code === "GUARD_CONFIG_MISSING"));
+  const doctor = JSON.parse(cli(["doctor", dir, "--json"], dir, home).stdout).harness;
+  const guardCheck = doctor.checks.find(c => c.id === "guard-config");
+  assert.equal(guardCheck.status, "BLOCKED");
+  assert.match(guardCheck.recommendation, /flagless refresh cannot reconstruct/);
+  assert.match(guardCheck.recommendation, /--recreate-config/);
+
+  // The explicit rebuild is allowed, reuses the Owner record's identities, and
+  // never rewrites the authorization. Route flags are re-supplied; identity
+  // fields come from the authorization record.
+  const recreateArgs = [
+    "connect", "apply", "--target", dir, "--host", "claude-code", "--type", "saas", "--task", "feature",
+    "--tier", "B", "--mode", "existing", "--workflow", "direct", "--scope", "small", "--risk", "low",
+    "--requirement", "approved", "--apply", "--recreate-config", "--json"
+  ];
+  const recreated = cli(recreateArgs, dir, home);
+  assert.equal(recreated.status, 0, recreated.stderr);
+  const out = JSON.parse(recreated.stdout);
+  assert.equal(out.guardConfig.recreated, true);
+  assert.deepEqual(out.guardConfig.restoredFromAuthorization.sort(), ["requirement.refs", "spec", "workItemId"]);
+  const rebuilt = readHomeJson(dir, "guard-config.json");
+  assert.equal(rebuilt.workItemId, "WBH-TEST");
+  assert.deepEqual(rebuilt.requirement.refs, ["REQ-1"]);
+  assert.equal(readFileSync(authPath, "utf8"), authBefore);
+  assert.equal(cli(["guard", "--target", dir, "--operation", "write", "--path", "src/app.mjs", "--json"], dir, home).status, 0);
+})));
+
+test("a PARTIAL diagnosis is echoed by apply and does not forbid the write", () => withTemp(home => withTemp(dir => {
+  initRepo(dir);
+  const r = cliWithFailingHost([...CONNECT_ARGS, "--target", dir], dir, home);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.diagnosis.status, "PARTIAL");
+  assert.ok(out.diagnosis.reasons.some(x => x.code === "HOST_NOT_READY"), JSON.stringify(out.diagnosis));
+  assert.equal(out.diagnosis.host.status, "BLOCKED");
+  assert.equal(existsSync(join(dir, ".claude", "settings.json")), true,
+    "PARTIAL is an ability boundary, not a blanket refusal");
 })));
 
 test("connect update uses the same preserving path as apply", () => withTemp(home => withTemp(dir => {

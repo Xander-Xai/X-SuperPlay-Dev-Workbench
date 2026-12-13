@@ -105,6 +105,23 @@ test("valid Owner authorization inside scope is allowed", () => {
   assert.equal(d.engineering.type, "CAN_EXECUTE");
 });
 
+test("a dirty worktree is reported without denying a scoped write", () => {
+  const dirtyTarget = { gitRoot: GUARD_ROOT, headSha: SHA, dirty: true, isGitRoot: true };
+  const d = evaluateGuard({ request: request(), context: context({ target: dirtyTarget }) });
+  assert.equal(d.decision, "ALLOW", "normal development on a dirty tree is not a violation");
+  assert.ok(d.reasonCodes.includes("WORKTREE_DIRTY"));
+  assert.equal(d.target.dirty, true);
+  assert.equal(d.target.headSha, SHA);
+
+  const clean = evaluateGuard({ request: request(), context: context() });
+  assert.ok(!clean.reasonCodes.includes("WORKTREE_DIRTY"));
+  assert.equal(clean.target.dirty, false);
+
+  const merge = evaluateGuard({ request: request({ operation: "merge" }), context: context({ target: dirtyTarget }) });
+  assert.equal(merge.decision, "REQUIRE_OWNER_DECISION");
+  assert.ok(merge.reasonCodes.includes("WORKTREE_DIRTY"), "delivery still records the uncommitted baseline");
+});
+
 test("a path outside the approved scope is denied", () => {
   const d = evaluateGuard({ request: request({ paths: ["README.md"] }), context: context() });
   assert.equal(d.decision, "DENY");

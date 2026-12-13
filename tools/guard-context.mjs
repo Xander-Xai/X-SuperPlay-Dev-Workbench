@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { buildPlanInputs } from "./agent-cli.mjs";
 import { targetRepoState } from "./native-progress.mjs";
 import {
-  DEFAULT_PROTECTED_PATHS, GUARD_CORE, projectDir, readJson, sha256File, sha256Text, specDigest
+  DEFAULT_PROTECTED_PATHS, GUARD_CORE, mergeProtectedPaths, projectDir, readJson, sha256File, sha256Text, specDigest
 } from "./harness-common.mjs";
 import { evaluateGuard } from "../src/harness-guard.mjs";
 
@@ -21,6 +21,12 @@ export function guardConfigErrors(config) {
   if (config.schemaVersion !== 1) errors.push("guard-config schemaVersion must be 1");
   if (!Array.isArray(config.protectedPaths) || config.protectedPaths.some(p => typeof p !== "string"))
     errors.push("guard-config protectedPaths must be strings");
+  else {
+    // The effective set always includes the defaults; a legacy custom-only
+    // list is upgraded here as well as rewritten on the next connect apply.
+    try { mergeProtectedPaths(config.protectedPaths); }
+    catch (e) { errors.push("guard-config protectedPaths invalid: " + e.message); }
+  }
   if (!config.route || typeof config.route !== "object") errors.push("guard-config route missing");
   if (!config.requirement || typeof config.requirement !== "object") errors.push("guard-config requirement missing");
   return errors;
@@ -127,6 +133,10 @@ export function evaluateForTarget({ target, request, overrides = {}, now }) {
     ? { expectedDigest: verifierExpected, actualDigest: sha256File(GUARD_CORE) }
     : null;
 
+  let protectedPaths = [...DEFAULT_PROTECTED_PATHS];
+  try { protectedPaths = mergeProtectedPaths(config?.protectedPaths ?? []); }
+  catch { /* guardConfigErrors already reports it; the default floor stays in force */ }
+
   // Bind the request to the configured work item when the host did not supply
   // one, so task/requirement authorization is actually checked.
   const boundRequest = {
@@ -147,9 +157,7 @@ export function evaluateForTarget({ target, request, overrides = {}, now }) {
       authorization,
       authorizationDigest,
       spec,
-      protectedPaths: (Array.isArray(config?.protectedPaths) && config.protectedPaths.length
-        ? config.protectedPaths
-        : [...DEFAULT_PROTECTED_PATHS]).slice(0, 100),
+      protectedPaths,
       verifier,
       requireVerifier: false,
       agentCanWriteVerifier: config?.agentCanWriteVerifier === true,

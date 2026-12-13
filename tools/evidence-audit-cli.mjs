@@ -7,7 +7,7 @@ import { normalizeEvidenceReport } from "../src/evidence.mjs";
 import {
   DEFAULT_PROTECTED_TEST_GLOBS, evaluateEvidenceIntegrity, isTestAsset, testAssetSignals, thresholdValues
 } from "../src/evidence-hardening.mjs";
-import { git, isInside, sha256File } from "./harness-common.mjs";
+import { git, gitBuffer, isInside, relPosix, sha256Buffer, sha256File } from "./harness-common.mjs";
 
 const VALUE_FLAGS = new Set(["--target", "--evidence", "--baseline", "--candidate", "--protect"]);
 const BOOL_FLAGS = new Set(["--json", "--help"]);
@@ -122,17 +122,35 @@ export function runEvidenceAudit(opts, io = {}) {
     };
   });
 
+  const toplevel = git(target, "rev-parse", "--show-toplevel");
+  const gitRoot = toplevel.status === 0 ? resolve(toplevel.stdout.trim()) : target;
   const artifactChecks = (report.identities ?? [])
     .filter(identity => ["built_artifact", "reviewed_candidate"].includes(identity.kind))
     .map(identity => {
       const abs = resolve(target, identity.locator);
-      const inside = isInside(target, abs);
-      const actual = inside ? sha256File(abs) : null;
+      if (!isInside(target, abs)) {
+        return {
+          kind: identity.kind, locator: identity.locator, expectedDigest: identity.digest,
+          actualDigest: null, source: "outside_target", candidateBound: false
+        };
+      }
+      // A Git-tracked artifact is read from the candidate commit itself. The
+      // worktree may be at a different commit or carry local edits, so it is
+      // never used to claim candidate identity.
+      const blob = gitBuffer(target, "show", candidateSha + ":" + relPosix(gitRoot, abs));
+      if (blob.status === 0) {
+        return {
+          kind: identity.kind, locator: identity.locator, expectedDigest: identity.digest,
+          actualDigest: sha256Buffer(blob.stdout), source: "candidate_git_object", candidateBound: true
+        };
+      }
+      const onDisk = existsSync(abs) && lstatSync(abs).isFile();
       return {
-        kind: identity.kind,
-        locator: identity.locator,
-        expectedDigest: identity.digest,
-        actualDigest: actual
+        kind: identity.kind, locator: identity.locator, expectedDigest: identity.digest,
+        actualDigest: null,
+        worktreeDigest: onDisk ? sha256File(abs) : null,
+        source: onDisk ? "worktree_unbound" : "missing",
+        candidateBound: false
       };
     });
 
@@ -163,7 +181,9 @@ export function evidenceUsage() {
     "",
     "Binds an imported LOCAL_EVIDENCE_REPORT to a real Git candidate and checks",
     "protected test assets for deletions, added skips, assertion/threshold drops",
-    "and artifact digests. Read-only.",
+    "and artifact digests. Artifact bytes are read from the candidate commit; an",
+    "untracked worktree file cannot bind to a candidate and fails the audit.",
+    "Read-only.",
     "",
     "  --protect <glob>   extra protected test/config glob (repeatable)",
     "Exit: 0 PASS · 1 FAIL · 2 INVALID_INPUT",

@@ -79,6 +79,30 @@ test("artifact digest mismatches are blocking", () => {
   assert.ok(d.findings.some(f => f.code === "ARTIFACT_DIGEST_MISMATCH"));
 });
 
+test("artifacts that cannot bind to the candidate never pass", () => {
+  const base = { report: report(), candidate: { sha: SHA, dirty: false }, baseline: { sha: OTHER } };
+  const unbound = evaluateEvidenceIntegrity({ ...base, artifactChecks: [{
+    locator: "dist/app.js", expectedDigest: "d".repeat(64), actualDigest: null,
+    worktreeDigest: "d".repeat(64), source: "worktree_unbound", candidateBound: false
+  }] });
+  assert.equal(unbound.verdict, "FAIL");
+  assert.ok(unbound.findings.some(f => f.code === "ARTIFACT_NOT_IN_CANDIDATE"));
+
+  const missing = evaluateEvidenceIntegrity({ ...base, artifactChecks: [{
+    locator: "dist/app.js", expectedDigest: "d".repeat(64), actualDigest: null,
+    source: "missing", candidateBound: false
+  }] });
+  assert.equal(missing.verdict, "FAIL");
+  assert.ok(missing.findings.some(f => f.code === "ARTIFACT_UNVERIFIABLE"));
+
+  const bound = evaluateEvidenceIntegrity({ ...base, artifactChecks: [{
+    locator: "dist/app.js", expectedDigest: "d".repeat(64), actualDigest: "d".repeat(64),
+    source: "candidate_git_object", candidateBound: true
+  }] });
+  assert.equal(bound.verdict, "PASS");
+  assert.ok(bound.findings.some(f => f.code === "ARTIFACT_DIGEST_OK"));
+});
+
 test("signal helpers count assertions, skips and thresholds", () => {
   assert.deepEqual(testAssetSignals("test('a', () => expect(1).toBe(1));\nit.skip('b', () => {});"),
     { assertions: 2, skipMarkers: 1 });
@@ -170,4 +194,59 @@ test("evidence audit fails when a protected test file is deleted", () => withTem
     "--baseline", base, "--candidate", candidate, "--json"], { cwd: dir, encoding: "utf8" });
   assert.equal(r.status, 1);
   assert.ok(JSON.parse(r.stdout).findings.some(f => f.code === "TEST_ASSET_DELETED"));
+})));
+
+function writeArtifactReport(home, name, { sourceCommit, digest, locator }) {
+  const path = join(home, name);
+  writeFileSync(path, JSON.stringify({
+    schemaVersion: 1, kind: "LOCAL_EVIDENCE_REPORT", status: "IMPORTED_NOT_TRUSTED",
+    items: [{
+      stage: "implementation", kind: "test", layer: "LOCAL_TESTED", state: "VERIFIED",
+      command: "npm test", result: "pass", artifact: "evidence.json"
+    }],
+    identities: [{ kind: "built_artifact", algorithm: "sha256", digest, sourceCommit, locator }]
+  }, null, 2));
+  return path;
+}
+
+function audit(dir, evidence, baseline, candidate) {
+  return spawnSync(process.execPath, [BIN, "evidence", "audit", "--target", dir, "--evidence", evidence,
+    "--baseline", baseline, "--candidate", candidate, "--json"], { cwd: dir, encoding: "utf8" });
+}
+
+test("artifact digests bind to the candidate commit, not the worktree", () => withTemp(home => withTemp(dir => {
+  const base = initRepo(dir);
+  writeFileSync(join(dir, "artifact.txt"), "candidate-a\n");
+  const candidateA = commit(dir, "candidate A");
+  writeFileSync(join(dir, "artifact.txt"), "candidate-b\n");
+  commit(dir, "candidate B");
+  // The worktree is at candidate B when candidate A is audited.
+  const digestA = sha256("candidate-a\n");
+  const digestB = sha256("candidate-b\n");
+
+  const pass = audit(dir, writeArtifactReport(home, "a-ok.json", { sourceCommit: candidateA, digest: digestA, locator: "artifact.txt" }), base, candidateA);
+  assert.equal(pass.status, 0, pass.stdout + pass.stderr);
+  const passOut = JSON.parse(pass.stdout);
+  assert.equal(passOut.verdict, "PASS");
+  assert.ok(passOut.findings.some(f => f.code === "ARTIFACT_DIGEST_OK"));
+
+  // A digest of the current worktree content must not verify an older candidate.
+  const wrong = audit(dir, writeArtifactReport(home, "a-wrong.json", { sourceCommit: candidateA, digest: digestB, locator: "artifact.txt" }), base, candidateA);
+  assert.equal(wrong.status, 1, wrong.stdout + wrong.stderr);
+  assert.ok(JSON.parse(wrong.stdout).findings.some(f => f.code === "ARTIFACT_DIGEST_MISMATCH"));
+
+  // An untracked build output matching its claimed digest is still unbound.
+  writeFileSync(join(dir, "build-only.txt"), "local build\n");
+  const untracked = audit(dir, writeArtifactReport(home, "a-untracked.json", {
+    sourceCommit: candidateA, digest: sha256("local build\n"), locator: "build-only.txt"
+  }), base, candidateA);
+  assert.equal(untracked.status, 1, untracked.stdout + untracked.stderr);
+  assert.ok(JSON.parse(untracked.stdout).findings.some(f => f.code === "ARTIFACT_NOT_IN_CANDIDATE"));
+
+  // A named artifact that exists nowhere is unverifiable, never silently accepted.
+  const missing = audit(dir, writeArtifactReport(home, "a-missing.json", {
+    sourceCommit: candidateA, digest: "d".repeat(64), locator: "missing.bin"
+  }), base, candidateA);
+  assert.equal(missing.status, 1, missing.stdout + missing.stderr);
+  assert.ok(JSON.parse(missing.stdout).findings.some(f => f.code === "ARTIFACT_UNVERIFIABLE"));
 })));

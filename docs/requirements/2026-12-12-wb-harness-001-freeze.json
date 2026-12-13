@@ -60,6 +60,11 @@
       "at": "2026-12-13",
       "sha256": "ee8a978c9f057269d76b217151fbdfdf6fb71ad09780d7d9cba66f5716c50399",
       "reason": "Follow-up inside the same round after an adversarial review: apply/update now run the authorization-conflict and unreadable-guard-config checks before any write, so a refused apply leaves .claude/settings.json and the backup set byte-identical; section 18.2/18.4 evidence updated. sha256 is the committed Git blob (LF). No change to goals, scope, task IDs or acceptance criteria."
+    },
+    {
+      "at": "2026-12-13",
+      "sha256": "df08c5779bb498e0cd9e0e7cf7e73d12faea3287079f160e031b9e76d73d4b64",
+      "reason": "Owner-directed fourth bounded round T01-T08: final-audit erratum and defect convergence. Section 9.2 N11/N13 evidence status corrected to PARTIAL; RTM R01/R02/R07 corrected; NF test counts split by environment (local 368/368/0/0, CI 362/356/6/0); section 16.9.7 Pages count corrected; new section 19 records the audit recount (N01-N16 = PASS 8 / PARTIAL 8), A1-A8 reproductions and classifications, the A1 protected-path union, A2 missing-config refusal and --recreate-config, A3 executable doctor refresh, A4 candidate-bound artifact digests, A5 dirty observation, A7 diagnosis echo and A8 conflicts output, the regression suite, and the unchanged FROZEN / REMOTE / BUSINESS states. sha256 is the committed Git blob (LF). No change to goals, scope, task IDs or acceptance criteria."
     }
   ],
   "revisionRule": "Every later edit to the SPEC must append a revision entry with sha256, date and reason. A revision may only backfill evidence or fix errors inside the approved scope; changing goals, scope, task IDs or acceptance criteria requires a new Owner decision."

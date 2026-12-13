@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { validateAuthorizationRecord } from "../src/harness-guard.mjs";
 import {
-  DEFAULT_PROTECTED_PATHS, GUARD_CORE, GUARD_SCRIPT, detectHost, projectDir,
+  DEFAULT_PROTECTED_PATHS, GUARD_CORE, GUARD_SCRIPT, detectHost, mergeProtectedPaths, projectDir,
   readJson, sha256File, specDigest, workbenchIdentity
 } from "./harness-common.mjs";
 import { targetRepoState } from "./native-progress.mjs";
@@ -16,11 +16,16 @@ const STATUS_WEIGHT = { NOT_RUN: 0, READY: 0, PARTIAL: 1, STALE: 1, BLOCKED: 2, 
 export function runHarnessDoctor(root) {
   const target = resolve(root);
   const refreshCommand = "xander connect apply --target \"" + target + "\"";
+  // The refresh entry is the command a user can run as printed; the base string
+  // above stays dry-run so recommendations can append --apply themselves.
+  const refreshRunnable = refreshCommand + " --apply";
   const git = targetRepoState(target);
   const workbench = workbenchIdentity();
   const pdir = git.gitRoot ? projectDir(git.gitRoot) : null;
   const manifest = pdir ? readJson(join(pdir, "connect-manifest.json")) : null;
-  const guardConfig = pdir ? readJson(join(pdir, "guard-config.json")) : null;
+  const guardConfigPath = pdir ? join(pdir, "guard-config.json") : null;
+  const guardConfigExists = guardConfigPath ? existsSync(guardConfigPath) : false;
+  const guardConfig = guardConfigExists ? readJson(guardConfigPath) : null;
   const authorizationPath = pdir ? join(pdir, "authorization.json") : null;
   const authorization = pdir ? readJson(join(pdir, "authorization.json")) : null;
   const pointer = readJson(join(target, ".xander", "harness", "connect.json"));
@@ -46,8 +51,10 @@ export function runHarnessDoctor(root) {
     check("connect", "NOT_RUN", "no connect manifest for this project", "Run `xander connect plan`, then `" + refreshCommand + " --apply` with the route inputs.");
   } else {
     check("connect", "READY", "connected at " + manifest.updatedAt + " · project " + manifest.projectId);
-    if (!guardConfig) check("guard-config", "BLOCKED", "guard-config.json is missing",
-      "Run `" + refreshCommand + " --apply` with the original route inputs; refresh preserves an existing config but cannot reconstruct a missing one.");
+    if (!guardConfigExists) check("guard-config", "BLOCKED", "guard-config.json is missing",
+      "Restore guard-config.json from a trusted copy; a flagless refresh cannot reconstruct it. If the connection is intentionally being rebuilt, rerun with --recreate-config and the original route inputs; defaults are never applied silently.");
+    else if (!guardConfig) check("guard-config", "BLOCKED", "guard-config.json is unreadable",
+      "Restore it from a trusted copy. connect refuses to overwrite an unreadable config, and a refresh would change nothing.");
     else check("guard-config", "READY", "guard " + guardConfig.guardVersion + " · task " + guardConfig.route.task);
     if (!pointer) check("pointer", "PARTIAL", "in-repo connect pointer is missing", "Run `" + refreshCommand + " --apply`.");
     else if (pointer.projectId !== manifest.projectId) check("pointer", "BLOCKED", "pointer project does not match the manifest", "Run `" + refreshCommand + " --apply`; it rewrites only the pointer.");
@@ -136,15 +143,19 @@ export function runHarnessDoctor(root) {
     : weight >= 2 ? "BLOCKED"
     : weight >= 1 ? "PARTIAL"
     : checks.some(c => c.status === "READY") ? "READY" : "NOT_RUN";
+  let protectedPaths = [...DEFAULT_PROTECTED_PATHS];
+  try { protectedPaths = mergeProtectedPaths(guardConfig?.protectedPaths ?? []); }
+  catch { /* the guard-config check already reports an invalid list */ }
   return {
     kind: "XANDER_HARNESS_DOCTOR",
     target,
     status,
     connected: !!manifest,
     checks,
-    protectedPaths: guardConfig?.protectedPaths ?? [...DEFAULT_PROTECTED_PATHS],
+    protectedPaths,
     refresh: manifest ? {
-      command: refreshCommand,
+      command: refreshRunnable,
+      argv: ["connect", "apply", "--target", target, "--apply"],
       preserves: ["workItemId", "route", "requirement", "spec", "protectedPaths", "authorization"],
       note: "Refresh without extra flags. apply/update merge with guard-config.json and never rewrite authorization.json."
     } : null,

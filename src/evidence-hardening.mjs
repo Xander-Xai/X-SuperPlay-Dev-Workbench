@@ -87,16 +87,27 @@ export function evaluateEvidenceIntegrity({
 
   if (Array.isArray(artifactChecks)) {
     for (const artifact of artifactChecks) {
+      const label = artifact.locator ?? "UNKNOWN";
+      if (artifact.source === "worktree_unbound") {
+        findings.push(blocking("ARTIFACT_NOT_IN_CANDIDATE",
+          "Artifact " + label + " is not present in the candidate commit; a current-worktree file cannot bind it to this candidate. Commit the artifact or supply candidate-bound evidence."));
+        continue;
+      }
+      if (artifact.source === "outside_target" || artifact.source === "missing") {
+        findings.push(blocking("ARTIFACT_UNVERIFIABLE",
+          "Artifact " + label + " is named by an identity record but cannot be read at the candidate or in the worktree; the claim is unverifiable."));
+        continue;
+      }
       if (!artifact.expectedDigest || !artifact.actualDigest) {
         findings.push(warning("ARTIFACT_UNVERIFIED",
-          "Artifact " + (artifact.locator ?? "UNKNOWN") + " could not be re-hashed; its identity is a record only."));
+          "Artifact " + label + " could not be re-hashed; its identity is a record only."));
         continue;
       }
       if (artifact.expectedDigest !== artifact.actualDigest) {
         findings.push(blocking("ARTIFACT_DIGEST_MISMATCH",
-          "Artifact " + artifact.locator + " digest differs from the recorded identity."));
+          "Artifact " + label + " digest differs from the recorded identity."));
       } else {
-        findings.push(info("ARTIFACT_DIGEST_OK", "Artifact " + artifact.locator + " matches its recorded sha256."));
+        findings.push(info("ARTIFACT_DIGEST_OK", "Artifact " + label + " matches its recorded sha256."));
       }
     }
   }

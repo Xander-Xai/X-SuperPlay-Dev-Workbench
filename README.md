@@ -125,6 +125,8 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 
 把短句交给 Agent 并附上 Workbench 本地路径；Agent 应：读 [AGENT_ENTRY.md](docs/AGENT_ENTRY.md) → 运行 `xander plan` → 按 `decision` 行动 → 用目标项目原生机制更新任务 → 结束前原地记录证据。
 
+> 这一手工入口适用于**尚未接入**的项目或非 Claude Code 宿主。已执行 `xander connect apply` 的 Claude Code 项目，`SessionStart` 会自动注入工作项、批准引用、范围与 Guard 状态，无需再粘贴路径和启动句；版本刷新只运行无额外 flags 的 `xander connect apply --target <项目> --apply`。
+
 ## 6. 从提示词到可验收交付（日常方法）
 
 不要把聊天记录当任务权威，也不要每轮重写整个计划。日常执行统一以 [docs/AGENT_ENTRY.md](docs/AGENT_ENTRY.md) + `xander plan` 为**外部 Agent 的推荐入口**：先取只读执行契约，再让本地 Agent 直接读批准的 Spec、任务状态与证据；风险决定是否需要独立 Reviewer。`xander recommend` 是**独立选型工具**，只在尚无既有工作流 footprint 时用于挑选主工作流；目标已有获批准的工作流时由 `xander plan` 恢复它（`recovered`），`recommend` 不应覆盖该恢复。
@@ -228,7 +230,7 @@ Web 与 CLI 共用同一份浏览器安全的领域数据（`src/catalog.mjs`、
 
 | Agent | 安装计划 | 文件安装 | 原生发现 | 原生工作流 | 说明 |
 |---|---|---|---|---|---|
-| Claude Code | 支持 | 支持（`.claude/skills/`） | `PASS`（9/9 Spec Kit，39/39 AI Hero） | `PARTIAL`（AI Hero `to-spec`/`to-tickets` 原生成功；`implement` 被宿主权限阻断；Spec Kit `specify` 被阻断） | `CLAUDE_CODE_SIMPLE=1` 会隐藏 `Skill` 工具与项目级 Skills |
+| Claude Code | 支持 | 支持（`.claude/skills/`） | `PASS`（9/9 Spec Kit，39/39 AI Hero） | `PARTIAL`（AI Hero `to-spec`/`to-tickets` 只有斜杠命令入口与文档加载路径；命名日志中 0 个 `Skill` tool_use，保持 `WIRED_NOT_VERIFIED`/`UNKNOWN`；`implement` 被宿主权限阻断；Spec Kit `specify` 被阻断） | `CLAUDE_CODE_SIMPLE=1` 会隐藏 `Skill` 工具与项目级 Skills |
 | Codex | 支持 | 支持（`.agents/skills/`） | `PARTIAL` | `BLOCKED`（Windows 沙箱） | 宿主环境问题，不是目录映射缺陷 |
 | OpenCode | 仅导航与交接 | 不支持 | `NOT_RUN` | `NOT_RUN` | 不宣称上游工作流已加载 |
 
@@ -243,7 +245,7 @@ X-SuperPlay-Dev-Workbench/
 ├── bin/xander.mjs          # npm bin 入口
 ├── src/                    # 浏览器安全领域模块 + Web UI + Agent 契约（纯函数）
 ├── tools/                  # CLI 实现、plan 组合、检查、构建与安全门禁
-├── test/                   # node:test 测试套件（本地 268 项；CI 跳过依赖本地上游夹具的用例）
+├── test/                   # node:test 测试套件（本地全量运行；CI 跳过依赖本地上游夹具的用例；计数规则见 §11）
 ├── docs/                   # 架构、CLI、方法、路线包、学习材料与历史回执
 ├── migration/              # 迁移清单与历史溯源
 └── .github/                # CI、Pages、Issue/PR 模板、Dependabot
@@ -263,8 +265,7 @@ X-SuperPlay-Dev-Workbench/
 
 ## 11. 验证边界
 
-- **本地**：2026-12-08 在 Windows 11 / Node 24 运行 `npm run verify`，268 passed / 0 failed / 0 skipped；`npm run build` 通过。
-- **CI**：`check → scan → security → test → build`，再启动静态站点并断言 `tools/check.mjs` 不被提供。CI 的 6 项 skip 为 5 项依赖本地 AI Hero / Spec Kit 夹具加 1 项仅 Windows 运行；**跳过不计为通过**。以 [CI 运行记录](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/actions/workflows/ci.yml) 为准，本文档不重复维护动态数字。
+- **本地**：2026-12-13 在 Windows 11 / Node 24 对候选运行 `npm run verify`：**362 total / 362 pass / 0 skip / 0 fail**（LOCAL）。CI 运行同一套件为 **362 total / 356 pass / 6 skip / 0 fail**；6 项 skip 为 5 项依赖本地 AI Hero / Spec Kit 夹具加 1 项仅 Windows 运行，**skip 不计为 pass**。以 [CI 运行记录](https://github.com/Xander-Xai/X-SuperPlay-Dev-Workbench/actions/workflows/ci.yml) 为准，本文档不重复维护动态数字；引用计数时必须同时给出日期、环境与候选 SHA。
 - **未完成（保持记录，不宣称完成）**：`AC05` 真实宿主原生完整工作流 = `NOT_RUN/BLOCKED`；`AC11` 端到端证据闭环 = `PASS_WITH_CAVEATS`；`D20/H09` 真实客户治理/效率实测 = `NOT_RUN`。
 - **不代表**：CI 绿灯与 Pages 部署只证明本仓的构建、测试与静态发布；**不代表生产就绪**，也不代表上游原生调用（`NATIVE_INVOCATION` / `WORKFLOW_VERIFIED`）、真实设备、真实 SaaS 租户隔离、微信小程序审核或客户验收已完成。
 

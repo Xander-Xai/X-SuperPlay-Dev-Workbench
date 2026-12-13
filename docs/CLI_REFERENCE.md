@@ -226,10 +226,12 @@ xander connect authorize --target <dir> --work-item WBH-01 --requirement-ref REQ
 **首次接入与刷新是两种操作：**
 
 1. 首次接入：`connect plan` → `connect apply` 给出 route 输入（`--type/--task/--tier/--mode/--workflow/--requirement/--requirement-ref/--spec/--work-item`）→ 业务需求确定后再执行 `connect authorize`。
-2. 刷新（Workbench 版本更新、hook 摘要变化）：只运行 `xander connect apply --target <dir> --apply`，**不要**重放原始 flags。`apply`/`update` 与现有 `guard-config.json` 合并：未显式给出的字段保留原值，不套用 CLI 默认值；`protectedPaths`、work item、route、requirement refs、Spec 绑定都会保留。重复执行字节幂等，输出 `guardConfig.changedFields` 与实际变更。
-3. `apply`/`update` 从不改写 `authorization.json`，不扩大权限、不延长有效期、不恢复失效授权、不自动批准变化的 Spec。显式 `--work-item/--requirement-ref/--spec` 与现有 Owner 授权冲突时直接拒绝；`--allow-path` 等授权参数在 `apply` 上会被拒绝，只能用于 `authorize`。
-4. 状态检查：`xander doctor <dir> [--json]`。`connect-freshness`/`guard-integrity`/`hook-integrity` 为 `STALE` 时，按其 `recommendation` 或 `harness.refresh.command` 执行无额外 flags 的 `connect apply`；配置损坏时 doctor 报 `guard-config BLOCKED`，且 `connect apply` 拒绝覆盖不可读文件；授权失效、过期或基线变化时只提示 `connect authorize`，刷新不会自动修复。
-5. 自动恢复：接入项目的 `SessionStart` hook 会注入工作项、批准引用、范围与 Guard 状态，新会话无需再次粘贴提示词。卸载：`xander connect uninstall --target <dir> --apply`；备份与授权记录保留在 `XANDER_HOME` 供审计。
+2. 刷新（Workbench 版本更新、hook 摘要变化）：只运行 `xander connect apply --target <dir> --apply`，**不要**重放原始 flags。`apply`/`update` 与现有 `guard-config.json` 合并：未显式给出的字段保留原值，不套用 CLI 默认值；work item、route、requirement refs、Spec 绑定都会保留。重复执行字节幂等，输出 `guardConfig.changedFields` 与实际变更。`doctor` 的 `harness.refresh.command` 自带 `--apply`，`harness.refresh.argv` 是可直接执行的参数数组。
+3. 保护路径：`--protect-path` 只在默认控制资产基线上**追加**，不会替换 `.github/workflows/**`、`tools/check.mjs`、`governance/**`、`package.json` 等默认项；重复项会去重，绝对路径、越出项目根目录的路径和超过 100 项会在写入前以 `INVALID_INPUT` 失败。
+4. `apply`/`update` 从不改写 `authorization.json`，不扩大权限、不延长有效期、不恢复失效授权、不自动批准变化的 Spec。显式 `--work-item/--requirement-ref/--spec` 与现有 Owner 授权冲突时直接拒绝；`--allow-path` 等授权参数在 `apply` 上会被拒绝，只能用于 `authorize`。
+5. 状态检查：`xander doctor <dir> [--json]`。`connect-freshness`/`guard-integrity`/`hook-integrity` 为 `STALE` 时，按其 `recommendation` 或 `harness.refresh.command` 执行无额外 flags 的 `connect apply`；授权失效、过期或基线变化时只提示 `connect authorize`，刷新不会自动修复。`guard-config.json` 缺失时 `BLOCKED`，无 flags 的刷新会拒绝重建默认值；确认要重建时显式使用 `--recreate-config` 并给出原始 route 输入，授权记录中的工作项、需求引用与 Spec 只会回填空字段。配置存在但不可读时同样 `BLOCKED`，`apply` 拒绝覆盖。`doctor` 的 `PARTIAL` 不是错误，退出码仍为 0；自动化应读取 `harness.status`，`BLOCKED`/`STALE`/`FAIL` 才产生退出码 1。
+6. `apply` 输出中的 `diagnosis.status/reasons/host` 如实回显 `PARTIAL` 的原因（例如宿主 CLI 未安装）；`PARTIAL` 表示能力边界，不等于拒绝写入。
+7. 自动恢复：接入项目的 `SessionStart` hook 会注入工作项、批准引用、范围与 Guard 状态，新会话无需再次粘贴提示词。卸载：`xander connect uninstall --target <dir> --apply`；备份与授权记录保留在 `XANDER_HOME` 供审计。
 
 ### Claude Code 项目级 Hook
 
@@ -250,6 +252,7 @@ xander evidence audit --target <dir> --evidence <report.json> --baseline <sha> [
 
 - 校验证据的 `sourceCommit` 必须等于候选 SHA；工作树脏、旧 SHA、未执行层冒充 `VERIFIED` 均 FAIL。
 - 受保护测试资产：删除、新增 `.skip/.only/todo`、断言数量下降、阈值下降均 FAIL；修改测试资产给出 WARNING（需独立审查）。
+- 产物 digest 校验绑定**候选 commit 的 Git 对象**（`git show <candidate>:<path>`），不读取当前工作树冒充历史候选产物。已纳入 Git 但不在该候选中的产物记为 `ARTIFACT_NOT_IN_CANDIDATE`；候选与工作树都不存在的产物记为 `ARTIFACT_UNVERIFIABLE`，二者均 FAIL。非 Git 构建产物必须另有能证明候选归属的证据，否则不能通过。
 - 产物 digest 与记录身份不一致 → FAIL。`PASS` 只表示“声明与候选内部一致”，不证明真实执行或验收。
 
 ### `xander governance`
