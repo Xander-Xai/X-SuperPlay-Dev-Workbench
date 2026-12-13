@@ -2,7 +2,8 @@
 // `xander connect`: diagnose, dry-run, apply, status, update, uninstall and
 // authorize a project-level harness connection. Claude Code only in Phase 1.
 // It never overwrites user configuration, never modifies global host settings,
-// and never writes without --apply.
+// and never writes without --apply. apply/update merge with the existing guard
+// config; only authorize writes the Owner authorization record.
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { TASK_IDS, TIERS, TYPES } from "../src/catalog.mjs";
@@ -265,7 +266,35 @@ export function diagnoseConnect(opts) {
   return report;
 }
 
-function guardConfigFor(opts, report) {
+function pick(explicit, existing, fallback) {
+  if (explicit !== null && explicit !== undefined) return explicit;
+  if (existing !== null && existing !== undefined) return existing;
+  return fallback;
+}
+
+// Flatten to leaf paths so a refresh can report exactly which fields changed.
+function flattenConfig(value, prefix = "", out = {}) {
+  for (const [key, child] of Object.entries(value ?? {})) {
+    const path = prefix ? prefix + "." + key : key;
+    if (child && typeof child === "object" && !Array.isArray(child)) flattenConfig(child, path, out);
+    else out[path] = JSON.stringify(child ?? null);
+  }
+  return out;
+}
+
+function configChanges(previous, next) {
+  if (!previous) return ["<initial>"];
+  const before = flattenConfig(previous);
+  const after = flattenConfig(next);
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])]
+    .filter(key => before[key] !== after[key]).sort();
+}
+
+// A refresh must merge, never rebuild. Fields the caller omitted keep their
+// existing value; defaults apply only on a first connect.
+function guardConfigFor(opts, report, existing = null) {
+  const prevRoute = existing?.route ?? {};
+  const prevRequirement = existing?.requirement ?? {};
   return {
     kind: GUARD_CONFIG_KIND,
     schemaVersion: 1,
@@ -274,24 +303,76 @@ function guardConfigFor(opts, report) {
     projectId: report.projectId,
     gitRoot: report.gitRoot,
     host: opts.host,
-    workItemId: opts.workItem ?? null,
+    workItemId: pick(opts.workItem, existing?.workItemId, null),
     route: {
-      type: opts.type, task: opts.task ?? "feature", tier: opts.tier ?? "B", mode: opts.mode,
-      scope: opts.scope, risk: opts.risk, impact: opts.impact ?? "unknown",
-      workflow: opts.workflow, addons: []
+      type: pick(opts.type, prevRoute.type, null),
+      task: pick(opts.task, prevRoute.task, "feature"),
+      tier: pick(opts.tier, prevRoute.tier, "B"),
+      mode: pick(opts.mode, prevRoute.mode, null),
+      scope: pick(opts.scope, prevRoute.scope, null),
+      risk: pick(opts.risk, prevRoute.risk, null),
+      impact: pick(opts.impact, prevRoute.impact, "unknown"),
+      workflow: pick(opts.workflow, prevRoute.workflow, null),
+      addons: Array.isArray(prevRoute.addons) ? prevRoute.addons : []
     },
     requirement: {
-      status: opts.requirement ?? "unknown",
-      refs: opts.requirementRefs,
-      ledgerPath: opts.ledger
+      status: pick(opts.requirement, prevRequirement.status, "unknown"),
+      refs: opts.requirementRefs.length
+        ? opts.requirementRefs
+        : (Array.isArray(prevRequirement.refs) ? prevRequirement.refs : []),
+      ledgerPath: pick(opts.ledger, prevRequirement.ledgerPath, null)
     },
-    spec: opts.spec ? { path: opts.spec } : null,
-    protectedPaths: (opts.protectPaths.length ? opts.protectPaths : [...DEFAULT_PROTECTED_PATHS]).slice(0, 100),
+    spec: opts.spec ? { path: opts.spec } : (existing?.spec ?? null),
+    protectedPaths: (opts.protectPaths.length
+      ? opts.protectPaths
+      : (Array.isArray(existing?.protectedPaths) && existing.protectedPaths.length
+        ? existing.protectedPaths
+        : [...DEFAULT_PROTECTED_PATHS])).slice(0, 100),
     // Honest flag: this agent can write the guard source in the shared
     // Workbench checkout, so local enforcement is opportunistic.
     agentCanWriteVerifier: true,
-    createdAt: new Date().toISOString()
+    createdAt: existing?.createdAt ?? new Date().toISOString()
   };
+}
+
+// Repair identities that an earlier flagless refresh erased. The Owner
+// authorization is the authoritative record; only null/empty fields are filled,
+// and nothing about the authorization itself changes.
+function restoreFromAuthorization(config, authorization) {
+  if (!authorization || validateAuthorizationRecord(authorization).length) return [];
+  const restored = [];
+  if (!config.workItemId) {
+    config.workItemId = authorization.task.id;
+    restored.push("workItemId");
+  }
+  if (!config.requirement.refs.length) {
+    config.requirement.refs = [authorization.task.requirementRef];
+    restored.push("requirement.refs");
+  }
+  if (!config.spec) {
+    config.spec = { path: authorization.spec.path };
+    restored.push("spec");
+  }
+  return restored;
+}
+
+// Authorization-identity flags are Owner actions. Refuse to apply them here
+// rather than silently ignoring a request that looks like a permission change.
+function authorizationFlagsUsed(opts) {
+  return opts.expires !== null || opts.approvalRef !== null || opts.note !== null ||
+    opts.allowPaths.length > 0 || opts.allowCommands.length > 0 || opts.allowOperations.length > 0;
+}
+
+function authorizationConflicts(opts, authorization) {
+  if (!authorization || validateAuthorizationRecord(authorization).length) return [];
+  const conflicts = [];
+  if (opts.workItem !== null && opts.workItem !== authorization.task.id)
+    conflicts.push("work item " + opts.workItem + " does not match authorized task " + authorization.task.id);
+  if (opts.requirementRefs.length && opts.requirementRefs[0] !== authorization.task.requirementRef)
+    conflicts.push("requirement ref " + opts.requirementRefs[0] + " does not match authorized ref " + authorization.task.requirementRef);
+  if (opts.spec !== null && opts.spec !== authorization.spec.path)
+    conflicts.push("Spec " + opts.spec + " does not match authorized Spec " + authorization.spec.path);
+  return conflicts;
 }
 
 function backupSettings(target, report) {
@@ -307,8 +388,33 @@ function backupSettings(target, report) {
 export function applyConnect(opts, report) {
   if (!opts.apply) throw new Error("Refusing to write without --apply");
   if (report.status === "BLOCKED") throw new Error("Connect is blocked: " + report.reasons.map(r => r.code).join(", "));
+  if (authorizationFlagsUsed(opts))
+    throw new Error("Authorization flags (--allow-path/--allow-command/--allow-operation/--expires/--approval-ref/--note) are only valid with `connect authorize`; apply/update never changes the Owner record.");
   const settings = readSettings(report.target);
   if (settings.error) throw new Error("Refusing to overwrite unparseable settings: " + settings.error);
+
+  // Every refusal must happen before the first write: a rejected apply leaves
+  // settings.json and the backup set byte-identical.
+  const home = projectDir(report.gitRoot);
+  const authorizationPath = join(home, "authorization.json");
+  const authorizationRecord = existsSync(authorizationPath) ? readJson(authorizationPath) : null;
+  const conflicts = authorizationConflicts(opts, authorizationRecord);
+  if (conflicts.length)
+    throw new Error("Refusing to change authorization-bound configuration without a matching Owner authorization: " +
+      conflicts.join("; ") + ". Run `xander connect authorize` first, then repeat this apply.");
+
+  const guardConfigPath = join(home, "guard-config.json");
+  const guardConfigExisted = existsSync(guardConfigPath);
+  const existingGuardConfig = guardConfigExisted ? readJson(guardConfigPath) : null;
+  if (guardConfigExisted && !existingGuardConfig)
+    throw new Error("guard-config.json exists but is unreadable; refusing to overwrite it. Inspect " + guardConfigPath + " and back it up before reconnecting.");
+  const guardConfig = guardConfigFor(opts, report, existingGuardConfig);
+  const restoredFromAuthorization = existingGuardConfig
+    ? restoreFromAuthorization(guardConfig, authorizationRecord) : [];
+  const guardConfigChanges = configChanges(existingGuardConfig, guardConfig);
+  const guardConfigChanged = guardConfigChanges.length > 0;
+
+  ensureDir(home);
   const backup = backupSettings(report.target, report);
   const value = settings.value ?? {};
   const merged = mergeHooks(value.hooks, report.target);
@@ -319,9 +425,7 @@ export function applyConnect(opts, report) {
   if (settingsChanged) ensureDir(dirname(settings.path));
   if (settingsChanged) writeJsonAtomic(settings.path, next);
 
-  const home = ensureDir(projectDir(report.gitRoot));
-  const guardConfig = guardConfigFor(opts, report);
-  const guardConfigPath = writeJsonAtomic(join(home, "guard-config.json"), guardConfig);
+  if (guardConfigChanged) writeJsonAtomic(guardConfigPath, guardConfig);
   const pointerPath = resolve(report.target, POINTER_REL);
   const existingPointer = readJson(pointerPath);
   const pointer = {
@@ -341,7 +445,6 @@ export function applyConnect(opts, report) {
   if (pointerChanged) writeJsonAtomic(pointerPath, pointer);
 
   const existingManifest = readJson(join(home, "connect-manifest.json"));
-  const authorizationPath = join(home, "authorization.json");
   const authorization = existsSync(authorizationPath)
     ? { path: authorizationPath, sha256: sha256File(authorizationPath) }
     : null;
@@ -357,7 +460,7 @@ export function applyConnect(opts, report) {
     host: report.host,
     settings: {
       path: resolve(report.target, SETTINGS_REL),
-      created: !settings.exists,
+      created: existingManifest?.settings?.created === true || !settings.exists,
       sha256: sha256File(resolve(report.target, SETTINGS_REL)),
       marker: HOOK_PATH_MARKER
     },
@@ -366,10 +469,13 @@ export function applyConnect(opts, report) {
     authorization,
     backups: [...(existingManifest?.backups ?? []), ...(backup ? [backup] : [])].filter(
       (b, index, all) => all.findIndex(x => x.path === b.path) === index),
-    changed: settingsChanged
+    changed: settingsChanged || guardConfigChanged || pointerChanged
   };
   writeJsonAtomic(join(home, "connect-manifest.json"), manifest);
-  return { manifest, settingsChanged, backup };
+  return {
+    manifest, settingsChanged, backup, guardConfigChanged, guardConfigChanges,
+    restoredFromAuthorization, authorizationPreserved: !!authorization
+  };
 }
 
 export function uninstallConnect(opts) {
@@ -529,6 +635,12 @@ export function runConnectCli(argv, io = {}) {
         manifest: join(projectDir(report.gitRoot), "connect-manifest.json"),
         guardConfig: result.manifest.guardConfig.path
       },
+      guardConfig: {
+        changed: result.guardConfigChanged,
+        changedFields: result.guardConfigChanges,
+        restoredFromAuthorization: result.restoredFromAuthorization
+      },
+      authorization: { preserved: result.authorizationPreserved, path: result.manifest.authorization?.path ?? null },
       backup: result.backup,
       next: "Run `xander connect authorize` to record the Owner authorization for the approved task."
     }, null, 2));
@@ -545,6 +657,10 @@ export function connectUsage() {
     "",
     "plan (default) and status never write. apply/update/uninstall/authorize need --apply.",
     "Claude Code only in Phase 1. Never overwrites user settings, never touches global config.",
+    "apply/update merge with the existing guard config: omitted flags keep their recorded",
+    "values, authorization.json is never rewritten, and an existing Owner authorization that",
+    "conflicts with explicit --work-item/--requirement-ref/--spec changes refuses the apply.",
+    "Only authorize writes authorization.json; its flags are rejected by apply/update.",
     "",
     "  --target <dir> --host claude-code",
     "  --type --task --tier --mode --scope --risk --impact --workflow   route inputs stored for the guard",

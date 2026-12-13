@@ -71,7 +71,7 @@ npm link
 xander plan --target ../your-project --type saas --task feature --requirement approved --requirement-ref SPEC-001 --json
 ```
 
-Harness（Phase 1，最新 `main`）：`xander connect plan/apply` 写入项目级 Claude Code hooks；`xander guard` 给出 `ALLOW/DENY/REQUIRE_OWNER_DECISION`；`xander evidence audit` 与 `xander governance` 做证据与受保护资产校验。本地 Hook 不是安全边界，远端强制门禁与真实试点是独立状态；详见 [CLI_REFERENCE.md](docs/CLI_REFERENCE.md) §3.2。
+Harness（Phase 1，最新 `main`）：`xander connect plan/apply` 写入项目级 Claude Code hooks；首次接入用 route 输入，版本更新时直接 `xander connect apply --target <dir> --apply`（无额外 flags）即可保留工作项、Spec、需求引用与工作流，授权记录不变。`xander guard` 给出 `ALLOW/DENY/REQUIRE_OWNER_DECISION`；`xander doctor` 报告接入状态并给出安全刷新入口；`xander evidence audit` 与 `xander governance` 做证据与受保护资产校验。本地 Hook 不是安全边界，远端强制门禁与真实试点是独立状态；详见 [CLI_REFERENCE.md](docs/CLI_REFERENCE.md) §3.2。
 
 ### D. 开发 Workbench 本身
 

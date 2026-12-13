@@ -209,18 +209,27 @@ xander guard --target <dir> --request <file|->   # 严格 HARNESS_GUARD_REQUEST 
 
 ```bash
 xander connect plan   --target <dir> [--json]          # 默认只读诊断
-xander connect apply  --target <dir> ... --apply       # 写入项目级 Claude Code hooks
+xander connect apply  --target <dir> ... --apply       # 首次接入或刷新项目级 Claude Code hooks
+xander connect update --target <dir> --apply           # 与 apply 相同；刷新时不需要重复全部 flags
 xander connect status --target <dir> [--json]
 xander connect uninstall --target <dir> [--apply]
 xander connect authorize --target <dir> --work-item WBH-01 --requirement-ref REQ-1 \
   --spec SPEC.md --allow-path "src/**" --expires 2026-12-31 --approval-ref ISSUE-65 --apply
 ```
 
-- `plan`/`status` 不写文件；`apply`/`uninstall`/`authorize` 需要 `--apply`。
+- `plan`/`status` 不写文件；`apply`/`update`/`uninstall`/`authorize` 需要 `--apply`。
 - 只修改 `<target>/.claude/settings.json` 中自己的 hook 条目，保留用户其它配置；不覆盖 `AGENTS.md`/`CLAUDE.md`，不修改全局或 managed 配置。
-- 接入记录放在 `XANDER_HOME`（可配置）：`projects/<id>/guard-config.json`、`connect-manifest.json`、`authorization.json`；项目内只留 `.xander/harness/connect.json` 指针。重复 `apply` 不改变项目文件。
+- 接入记录放在 `XANDER_HOME`（可配置）：`projects/<id>/guard-config.json`、`connect-manifest.json`、`authorization.json`；项目内只留 `.xander/harness/connect.json` 指针。
 - 检测 `.specify`/`specs`/`.scratch`/`skills-lock.json`/既有 AGENTS 的 footprint；两种主工作流同时存在时 `BLOCKED`，不静默切换。
 - Phase 1 只适配 Claude Code；`--host` 其它值直接拒绝。
+
+**首次接入与刷新是两种操作：**
+
+1. 首次接入：`connect plan` → `connect apply` 给出 route 输入（`--type/--task/--tier/--mode/--workflow/--requirement/--requirement-ref/--spec/--work-item`）→ 业务需求确定后再执行 `connect authorize`。
+2. 刷新（Workbench 版本更新、hook 摘要变化）：只运行 `xander connect apply --target <dir> --apply`，**不要**重放原始 flags。`apply`/`update` 与现有 `guard-config.json` 合并：未显式给出的字段保留原值，不套用 CLI 默认值；`protectedPaths`、work item、route、requirement refs、Spec 绑定都会保留。重复执行字节幂等，输出 `guardConfig.changedFields` 与实际变更。
+3. `apply`/`update` 从不改写 `authorization.json`，不扩大权限、不延长有效期、不恢复失效授权、不自动批准变化的 Spec。显式 `--work-item/--requirement-ref/--spec` 与现有 Owner 授权冲突时直接拒绝；`--allow-path` 等授权参数在 `apply` 上会被拒绝，只能用于 `authorize`。
+4. 状态检查：`xander doctor <dir> [--json]`。`connect-freshness`/`guard-integrity`/`hook-integrity` 为 `STALE` 时，按其 `recommendation` 或 `harness.refresh.command` 执行无额外 flags 的 `connect apply`；配置损坏时 doctor 报 `guard-config BLOCKED`，且 `connect apply` 拒绝覆盖不可读文件；授权失效、过期或基线变化时只提示 `connect authorize`，刷新不会自动修复。
+5. 自动恢复：接入项目的 `SessionStart` hook 会注入工作项、批准引用、范围与 Guard 状态，新会话无需再次粘贴提示词。卸载：`xander connect uninstall --target <dir> --apply`；备份与授权记录保留在 `XANDER_HOME` 供审计。
 
 ### Claude Code 项目级 Hook
 

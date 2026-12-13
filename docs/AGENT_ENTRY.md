@@ -25,6 +25,8 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 
 `plan` 只读目标目录，不安装、不执行工作流、不写文件。退出码 `0` 表示契约已生成（即使决策是阻断，也是有效输出）；`2` 表示输入非法。
 
+如果目标项目已执行 `xander connect apply`，其 `SessionStart` hook 会自动注入同一份最小上下文（工作项、批准引用、范围、Guard 状态），新会话不必再次粘贴提示词；接入与刷新状态用 `xander doctor <目标项目>` 检查。
+
 常用参数：
 
 | 参数 | 作用 |
