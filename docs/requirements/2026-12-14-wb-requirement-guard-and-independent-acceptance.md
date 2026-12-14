@@ -14,7 +14,7 @@
 | `requirement_source` | Owner 于 2026-12-14 提交的 SPEC 全文（本仓外输入，未复制敏感内容） |
 | `requirement_ids` | `WB-01` … `WB-12`（见 §2） |
 | `base_sha` | `d1576dbfdfc5fc66704f578a32ee8ab39fb7a093`（`main`，2026-12-14；本分支起点） |
-| `candidate_sha` | 本地候选提交（未推送）；文件不自引用自身 SHA，提交后以 `git log -1 --format=%H` 读取（见 §8） |
+| `candidate_sha` | `3cc17aaa594eaccbf3a45eafd9dbcbc8d2339f82`（被验收的 docs-only 候选；本地，未推送）。本文件的后续证据提交只记录该 SHA，不改变候选内容 |
 | `allowed_paths` | `docs/`、`README.md`、`AGENTS.md`（仅一行入口链接） |
 | `forbidden_actions` | 修改 `src/`、`tools/`、`test/`、`.github/`、`governance/`、`package.json`；push / merge / deploy / release；安装依赖；联网安装或外部写入 |
 | `non_goals` | 新建多 Agent 编排平台、数据库/服务、管理界面、向量记忆、验收平台；批量新建 Skill；同时改造所有接入仓库；重构 Workbench |
@@ -193,7 +193,7 @@ GitHub Protected Branches 的行为也未在本仓验证；本仓的分支保护
 | `AGENTS.md` | 一行入口 | 证据驱动交付一节加入新方法链接 |
 | `docs/COLLABORATION.md` | 一句更正 | `validateDelegation()` 明确为纯校验函数，不是运行时门禁（§9.1） |
 
-`candidate_sha`：本地候选提交（未推送）。文件不自引用自身 SHA；提交后以 `git log -1 --format=%H` 读取，并记入当次交接回执。
+`candidate_sha`：`3cc17aaa594eaccbf3a45eafd9dbcbc8d2339f82`（被验收的 docs-only 提交，本地未推送）。记录该 SHA 的提交是**证据提交**：它只改本记录，不改变被验收内容；按方法 §6，`reviewed_sha` 仍指向 `3cc17aa`。
 
 风险与边界：
 
