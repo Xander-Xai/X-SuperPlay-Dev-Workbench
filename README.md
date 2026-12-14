@@ -253,7 +253,7 @@ X-SuperPlay-Dev-Workbench/
 |---|---|
 | 外部项目 Agent 入口与执行契约 | [AGENT_ENTRY.md](docs/AGENT_ENTRY.md) |
 | 架构、依赖方向与安全边界 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) · [CLI_REFERENCE.md](docs/CLI_REFERENCE.md) · [DEPLOYMENT.md](docs/DEPLOYMENT.md) |
-| 方法体系与存量工程 | [METHOD.md](docs/METHOD.md) · [BROWNFIELD-ENGINEERING.md](docs/methods/BROWNFIELD-ENGINEERING.md) · [AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) |
+| 方法体系与存量工程 | [METHOD.md](docs/METHOD.md) · [BROWNFIELD-ENGINEERING.md](docs/methods/BROWNFIELD-ENGINEERING.md) · [AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [需求守护与独立验收](docs/methods/REQUIREMENT-GUARD-AND-INDEPENDENT-ACCEPTANCE.md) |
 | 上游来源与试点模板 | [UPSTREAM-SOURCES.md](docs/methods/UPSTREAM-SOURCES.md) · [PROJECT-PILOT.md](docs/methods/PROJECT-PILOT.md) · [SKILL-ENGINEERING-FACTORY.md](docs/methods/SKILL-ENGINEERING-FACTORY.md) |
 | 路线包与产品开发指南 | [saas.md](docs/routes/saas.md) · [enterprise.md](docs/routes/enterprise.md) · [mini-program.md](docs/routes/mini-program.md) · [app.md](docs/routes/app.md) · [PRODUCT-GUIDES.md](docs/learning/PRODUCT-GUIDES.md) |
 | 学习体系与协作规则 | [START-HERE.md](docs/learning/START-HERE.md) · [GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md) · [COLLABORATION.md](docs/COLLABORATION.md) · [MATURITY.md](docs/MATURITY.md) |

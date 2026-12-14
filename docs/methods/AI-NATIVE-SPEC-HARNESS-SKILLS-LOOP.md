@@ -132,7 +132,7 @@ end -> STOP/BLOCKED; never auto-promote UNKNOWN to PASS
 
 ## 4. Agent/使用者快速入口
 
-**学习原理**：[上游固定版本与许可证边界](UPSTREAM-SOURCES.md)；**产品/Agent 设计**：[AI 原生产品与 Agent 架构设计模板](AI-NATIVE-PRODUCT-AGENT-DESIGN.md)；**技能工厂**：[Skill Engineering Factory 与 Code Expert Skill 示例](SKILL-ENGINEERING-FACTORY.md)；**动手实践**：[真实项目试点指南、模板与验收表](PROJECT-PILOT.md)。其他工程手册 [真项目 SOP](../PLAYBOOK.md)、[RAG/Agent Playbook](../PLAYBOOKS.md)、[Git 工作流](../GIT_WORKFLOW.md)、[治理对齐及未实现项](../CONTRACT_ALIGNMENT.md)。
+**学习原理**：[上游固定版本与许可证边界](UPSTREAM-SOURCES.md)；**产品/Agent 设计**：[AI 原生产品与 Agent 架构设计模板](AI-NATIVE-PRODUCT-AGENT-DESIGN.md)；**技能工厂**：[Skill Engineering Factory 与 Code Expert Skill 示例](SKILL-ENGINEERING-FACTORY.md)；**动手实践**：[真实项目试点指南、模板与验收表](PROJECT-PILOT.md)；**角色与验收**：[需求守护与独立验收（角色协议、合同/回执模板、停止纪律）](REQUIREMENT-GUARD-AND-INDEPENDENT-ACCEPTANCE.md)。其他工程手册 [真项目 SOP](../PLAYBOOK.md)、[RAG/Agent Playbook](../PLAYBOOKS.md)、[Git 工作流](../GIT_WORKFLOW.md)、[治理对齐及未实现项](../CONTRACT_ALIGNMENT.md)。
 
 ```bash
 xander recommend --task feature
