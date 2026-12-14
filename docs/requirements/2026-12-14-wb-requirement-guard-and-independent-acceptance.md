@@ -109,6 +109,21 @@ Agent 是可替换的执行者；Context 是临时工作内存；Repository 是�
 
 **未做**：没有新增 Skill、Runner、编排器、数据库、管理界面或第二生命周期；没有为统一命名创建新目录体系。
 
+### 4.1 横切基础设施核对（SPEC §3）
+
+| 领域 | 判定 | 关键机制 | 限制 |
+|---|---|---|---|
+| 规则与 Agent 入口 | `EXISTING` | `AGENTS.md`、`CLAUDE.md`、`docs/AGENT_ENTRY.md`；`xander plan` 为真实入口 | 规则本身不由仓库强制；GitHub 设置不可从 checkout 验证 |
+| Skill 注册与加载 | `PARTIAL` | `SKILLS` 为只读能力映射；`oss-first`/`oss-install` 只安装一个 pinned 上游 | 无内置 loader/runtime；宿主原生调用 `PARTIAL`/`BLOCKED`（E-18） |
+| Harness | `PARTIAL` | `harness-guard`、PreToolUse/SessionStart Hook、`connect`、`doctor`、受保护清单、治理工作流 | 本地 Hook 可被特权 Agent 修改；远端治理 `disabled_manually`；`verify` 不校验清单摘要 |
+| Spec / 任务 / 进度 | `EXISTING` | `xander plan`、`xander status`、`native-progress`、总账只读索引 | 只读观测；任意 Markdown 总账不解析；`plan` 在 BLOCKED 决策时仍退出 0 |
+| Worktree 与多 Agent 协作 | `PARTIAL` | 5 种协作模式、11 个委派字段、7 个人工 Gate、`validateDelegation()` | 纯校验、无 CLI/CI 调用方；不自动创建 worktree |
+| 审查 / 验收 / 回归 | `PARTIAL` | 证据状态机、身份链、`evidence-hardening`、独立审查门禁 | 无持久回执/矩阵；能检测既有测试退化，不能检测“没有新增回归” |
+| Owner 审批与停止门禁 | `PARTIAL` | Guard 三态决策、`STOP`、冻结记录与 scope lock | 冻结记录不是运行时门禁；预算/无进展由调用者声明 |
+| CI 与测试 | `EXISTING` | `ci.yml`：check → scan → security → test → build → dev-server smoke；`362` 项测试 | `npm run verify` 不含 build/smoke；治理工作流不是必需检查 |
+| 历史计划与冻结范围 | `EXISTING` | `docs/requirements/`、`docs/history/`、`migration/`、freeze JSON `revisions[]` | 运行时只做存在性检查，不读取冻结语义 |
+| 角色/模板资产 | `PARTIAL`（本次提升） | `collaborationPlan()`、`DELEGATION_FIELDS`、`TICKET_CONTRACT_FIELDS`；本次新增角色/合同/回执模板 | 新资产是文档；机器校验与自动回执未实现 |
+
 ## 5. D. 资产位置
 
 | 资产 | 位置 |
@@ -206,6 +221,8 @@ GitHub Protected Branches 的行为也未在本仓验证；本仓的分支保护
 | 事项 | 状态 | 说明 |
 |---|---|---|
 | 真实双 Agent 试点 | `NOT_RUN` | 需要 Owner 在目标仓授权写入与两个隔离会话 |
+| 新会话接管实测 | `NOT_RUN` | 恢复协议与入口已写入；未用独立会话验证“只靠仓库即可恢复断点” |
+| 开发/验收职责实跑 | `NOT_RUN` | 角色、回执与合同已定义；未真实分工执行 |
 | 验收矩阵机器校验 | `DEFERRED` | 现在用 Markdown 矩阵已足够；强行加校验器会违反“不新增复杂数据协议” |
 | 需求守护的强制门禁 | `DEFERRED` | 需要改核心执行引擎/新增门禁，须另提最小方案并经 Owner 批准 |
 | Reviewer 独立性证明 | `BLOCKED` | 只能证明声明分离；真实独立性依赖宿主权限与人工复核 |
