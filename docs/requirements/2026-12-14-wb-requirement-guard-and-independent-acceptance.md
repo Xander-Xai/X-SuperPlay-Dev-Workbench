@@ -55,7 +55,7 @@
 3 个独立复核代理各复核 4 项，逐条打开 `path:line`、检查导出/CLI 分发/测试，并主动搜索漏项。结果：
 
 - **10 项 `CONFIRMED`**：WB-01、WB-02、WB-05、WB-06、WB-07、WB-08、WB-09、WB-10、WB-11、WB-12 的判定（全部 `PARTIAL`）与主要机制成立。
-- **2 项 `CORRECTION_REQUIRED`**：WB-03 的补齐类型应为“需 Owner 决定的代码改动”，仅靠模板不能把写者绑定到 `allowed_files/allowed_commands`；WB-04 的支撑材料中一处提交 SHA 引用有误（`docs/methods/PROJECT-PILOT.md:207` 记录的是 `2bece4e`），判定与补齐类型不变。
+- **2 项 `CORRECTION_REQUIRED`**：WB-03 的**完整闭环**需要代码（把 `validateDelegation` 接入 CLI/CI），仅靠模板不能把写者绑定到 `allowed_files/allowed_commands`，本次仍只提交角色文档；WB-04 的支撑材料中一处提交 SHA 引用有误（`docs/methods/PROJECT-PILOT.md:207` 记录的是 `2bece4e`），判定与补齐类型不变。
 - **措辞更正**：闭合 STOP 是自动的（`closureStop()`，WB-10）；层间“不可替代”是声明 + 单测、`canAdvanceDelivery()` 无运行时调用方（WB-12）。上表已按复核结果改写。
 - **复核补充的漏项机制**已并入上表：`REQUIREMENT_REF_NOT_TASK_INPUT`、`EXISTING_APPROVED_RESUME`、`guard-context` 的 task/requirement 绑定、`xander governance` 可本地只读运行、`validateCollaboration()` 随 `npm run check` 执行、`collaborationPlan()` 已存在、`closureStop()`、`AUTHORIZATION_SPEC_CHANGED`、`canAdvanceDelivery()` 无运行时调用方等。
 - **重复建设复核**：12 项的新增建议若落地为“新矩阵 / 新角色系统 / 新停止门禁 / 新验收引擎”，均被判为 HIGH 重复；本次只采用文档/模板形式，因此不构成重复建设。
