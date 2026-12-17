@@ -34,17 +34,20 @@
 | 项目自动加载 | `./CLAUDE.md`、`./.claude/CLAUDE.md` 及父目录 `CLAUDE.md`；子目录 `CLAUDE.md` 只在处理该目录时按需加载。 |
 | `AGENTS.md` | v2.1.277+ 可直接读取，但默认在 cwd/祖先存在 `CLAUDE.md` / `CLAUDE.local.md` 时**不直接读取**项目 `AGENTS.md`。全局 `~/.claude/CLAUDE.md` 不抑制它；项目设置可同时选择两者。最稳妥做法是从 `CLAUDE.md` 写 `@AGENTS.md` 导入。`VERSION_DEPENDENT` |
 | Skill | `.claude/skills/<name>/SKILL.md` 从会话起点目录向仓库根发现；描述用于相关性匹配，可用 `/<name>` 或匹配的自然语言触发。长时间、程序化规则适合 Skill；短规则放在自动加载文件即可，不必新增 Skill。`VERIFIED_DOC`：https://code.claude.com/docs/en/skills.md |
-| 本仓现状 | 本仓存在 `CLAUDE.md`，因此**不能仅凭 `AGENTS.md` 假定已自动加载**。协议入口已加到本仓 `CLAUDE.md` 的导航中；要更强保证可由 Owner 加 `@AGENTS.md` 导入，本轮不改该入口。 |
+| 本仓现状 | 本仓 `CLAUDE.md` 已加入协议短入口并 `@AGENTS.md` 导入；`AGENTS.md` 直接被 Codex 与 Antigravity 自动加载。Claude Code 是否额外直接读 `AGENTS.md` 仍取决于版本与设置，因此以 `CLAUDE.md` 的入口为准。 |
 
-最小接入（目标项目，需用户自行应用）：
+最小接入（目标项目，需用户自行应用）：外部目标项目统一经 [AGENT_ENTRY.md](../AGENT_ENTRY.md) 与只读 `xander plan` 进入，**不要**直接把协议正文路径写进目标项目规则文件。
 
 ```markdown
 <!-- 放在目标项目已有的 CLAUDE.md 顶部；不要覆盖原有内容 -->
-使用 Dev-Workbench 有界治理协议：<workbench 路径>/docs/methods/BOUNDED-GOVERNANCE-PROTOCOL.md。
-只加载当前规则、进度与任务切片；按自然语言意图选治理强度；用原项目 Spec/任务记录保存状态；达到合同停止条件即停。
+本项目按 Dev-Workbench 的有界治理执行：先读 <workbench>/docs/AGENT_ENTRY.md，
+再运行只读的 xander plan --target <目标项目> --json，按返回的 AGENT_EXECUTION_CONTRACT
+与本项目自有规则执行；本项目规则优先。协议细则见
+<workbench>/docs/methods/BOUNDED-GOVERNANCE-PROTOCOL.md。
+接入完成后，日常只需输入任务意图（例如「帮我复验上轮修复」）。
 ```
 
-如果目标仓没有 `CLAUDE.md` 且宿主版本支持，可依靠 `AGENTS.md`；有 `CLAUDE.md` 时优先在其中加入短入口或 `@AGENTS.md`。Claude Code 原生 Hook/connect/guard 的既有真实验证记录见 [AGENT_SKILL_LOAD.md](../AGENT_SKILL_LOAD.md) 与 [WB-HARNESS-001](requirements/2026-12-11-wb-harness-001.md)；本轮未重跑宿主验证。
+如果目标仓没有 `CLAUDE.md` 且宿主版本支持，可依靠 `AGENTS.md`；有 `CLAUDE.md` 时优先在其中加入上面的短入口。Claude Code 原生 Hook/connect/guard 的既有真实验证记录见 [AGENT_SKILL_LOAD.md](../AGENT_SKILL_LOAD.md) 与 [WB-HARNESS-001](../requirements/2026-12-11-wb-harness-001.md)；本轮未重跑宿主验证。
 
 ## 3. Codex CLI
 
@@ -55,7 +58,7 @@
 | Skill | 项目 `.agents/skills/<name>/SKILL.md` 与用户 `~/.agents/skills/<name>/SKILL.md`；发现不等于原生调用。`VERIFIED_DOC`（页面重定向/访问不稳定，置信度中等）：https://developers.openai.com/codex/skills |
 | 本机状态 | 既有实测记录为：干净 `CODEX_HOME` 能发现项目 `.agents/skills`，但 Windows 沙箱 `orchestrator_helper_exit_nonzero` 使工作流执行 `BLOCKED`；全局 Skill 目录数量多导致上下文膨胀。见 [AGENT_SKILL_LOAD.md](../AGENT_SKILL_LOAD.md) §4。本轮未重跑 Codex。 |
 
-最小接入：在目标项目已有 `AGENTS.md` 顶部加两行短入口，指向 Workbench 协议；不修改 `~/.codex/config.toml`，不批量改动 `~/.agents/skills`。需要 Skill 时再由用户在目标项目 `.agents/skills/` 下自行安装详细程序。
+最小接入：与 Claude Code 相同——在目标项目已有 `AGENTS.md` 顶部加入同一段短入口（先读 `AGENT_ENTRY.md`，再跑只读 `xander plan --target <目标项目>`），不把协议正文路径直接写成入口；不修改 `~/.codex/config.toml`，不批量改动 `~/.agents/skills`。需要 Skill 时再由用户在目标项目 `.agents/skills/` 下自行安装详细程序。
 
 ## 4. Antigravity
 
@@ -69,7 +72,7 @@
 | Skill | `<workspace>/.agents/skills/<name>/SKILL.md`、`~/.gemini/config/skills/<name>/`、共享 `~/.agents/skills/`；CLI 和 IDE 还有各自附加路径。渐进加载 name/description，完整正文按需读取。`VERIFIED_DOC` |
 | 本轮状态 | `DOCUMENTED_NOT_HOST_VERIFIED`；未运行 Antigravity 会话验证自动加载或原生调用。 |
 
-最小接入：优先在目标项目根 `AGENTS.md` 增加短入口；需要更长程序时再建 `.agents/skills/<name>/SKILL.md`。全局 `~/.gemini/...` 只在用户明确同意后改动。
+最小接入：与 Claude Code / Codex 相同——在目标项目根 `AGENTS.md`（或 `GEMINI.md`）加入同一段短入口（先读 `AGENT_ENTRY.md`，再跑只读 `xander plan --target <目标项目>`），不把协议正文路径直接写成入口；需要更长程序时再建 `.agents/skills/<name>/SKILL.md`。全局 `~/.gemini/...` 只在用户明确同意后改动。
 
 ## 5. 各宿主验证台账（不可互相替代）
 

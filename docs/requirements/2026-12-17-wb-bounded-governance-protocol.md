@@ -2,7 +2,9 @@
 
 > 状态：`PARTIAL_DOCUMENTED_AND_LOCALLY_VERIFIED`（2026-12-17）。本矩阵验收的是**本次协议文档与自然路由约定**，不声称宿主自动加载、真实双 Agent 试点或业务交付已完成。
 >
-> 基线：`466f0a22bb91fa2fb48572d228312ca57ea4f893`（当前隔离分支起点，`git status` 干净时记录）。候选：`9019061c5af6ff0fda421d9c5816ea9045c4e227`（被验收的 docs-only 候选；本地，未推送）。本文件此刻的 SHA 更新只是证据回填，不改变被验收内容。
+> 基线：`466f0a22bb91fa2fb48572d228312ca57ea4f893`（当前隔离分支起点，`git status` 干净时记录）。候选：`9019061c5af6ff0fda421d9c5816ea9045c4e227`（首轮被验收的 docs-only 候选；本地，未推送）。
+>
+> 独立主审计（2026-12-17）裁决 **FAIL**：确认 R01/R14 的 **P1 入口缺陷**——(a) `CLAUDE.md` 没有协议导航或导入，但接入说明写成"已加"；(b) 外部目标项目示例直接指向协议正文，绕开 `AGENTS.md` 第 18 行明定的 `AGENT_ENTRY` + 只读 `xander plan` 路径。定向整改与复验见 §3.1。
 >
 > 判定口径：`EXISTING` = 有真实入口且本轮实际执行；`PARTIAL` = 已有机制/规则，但端到端行为未由本轮实证；`DOCUMENTED` = 约定已写清，执行依赖宿主/Agent；`BLOCKED` = 环境或权限阻止；`NOT_RUN` = 未执行；`CONFLICT` = 与既有冻结/边界有张力，需按现有规则处理。
 
@@ -23,8 +25,8 @@
 
 | ID | 需求 | 判定 | 现有/本次证据 | 验证状态与限制 |
 |---|---|---|---|---|
-| R01 | 自然语言自动路由 | `DOCUMENTED` | [协议 §2](BOUNDED-GOVERNANCE-PROTOCOL.md#2-自然语言意图--最小规则集) 把六类意图映射到已有规则集；用户无需记命令 | 路由语义由 Agent 按入口加载，不是可执行分类器；全新会话自动加载需宿主实测（场景 11 `NOT_RUN`） |
-| R02 | 需求合同与范围冻结 | `PARTIAL` | 复用[合同模板](REQUIREMENT-GUARD-AND-INDEPENDENT-ACCEPTANCE.md#5-固定验收合同模板)；协议 §5 增加轻量合同；`xander plan` 批准门 | 合同语义是文档约束；冻结变更由 Owner 人工执行；未新增机器不可变机制 |
+| R01 | 自然语言自动路由 | `PARTIAL`（P1 已整改，待复验） | [协议 §1–§2](../methods/BOUNDED-GOVERNANCE-PROTOCOL.md#2-自然语言意图--最小规则集) 定义"一次接入 + 日常只输入任务意图"；[本仓 `CLAUDE.md`](../../CLAUDE.md) 已有协议短入口并 `@AGENTS.md` 导入 | 路由语义由 Agent 按入口加载，不是可执行分类器；场景 11 各宿主实测仍 `NOT_RUN`（见 §3.2） |
+| R02 | 需求合同与范围冻结 | `PARTIAL` | 复用[合同模板](../methods/REQUIREMENT-GUARD-AND-INDEPENDENT-ACCEPTANCE.md#5-固定验收合同模板)；协议 §5 增加轻量合同；`xander plan` 批准门 | 合同语义是文档约束；冻结变更由 Owner 人工执行；未新增机器不可变机制 |
 | R03 | 按风险选择治理强度 | `PARTIAL` | 协议 §3；既有 `--scope/--risk` 与 Tier 路由；低风险小范围例外已有测试 | 强度是指导，未新增自动风险分类器；禁止一律最高强度已写清 |
 | R04 | Agent 职责与权限 | `PARTIAL` | 协议 §4；`validateDelegation()`、`--reviewer/--implementer`、`HUMAN_GATES`；95 项定向测试通过 | 角色是字符串声明；真实独立性依赖隔离会话与 Owner；日常默认一开发一主审已写明 |
 | R05 | 有界审计 | `PARTIAL` | 协议 §6；`xander governance`、受保护资产校验；审计范围限定 | 本轮只执行只读审计与文档自测；未做真实业务项目审计 |
@@ -36,7 +38,7 @@
 | R11 | 审计争议裁决 | `DOCUMENTED` | 协议 §7 客观依据顺序；Owner 决定；`xander plan` 决策表 | 无自动争议求解器；不得靠增加模型解决争议 |
 | R12 | 交付停止条件 | `PARTIAL` | 协议 §8；`STOP_REASONS`、`CAN_ADVANCE`、交付状态不可替代；95 项定向测试通过 | 发布/消费者验收仍需 Owner；自动停止循环不存在 |
 | R13 | 真实成果反馈 | `DOCUMENTED` | 协议 §8 明确交付后真实使用反馈，禁止用数量替代成果 | 本次无真实项目运行反馈，不能报告效果提升 |
-| R14 | 跨宿主统一接入 | `PARTIAL` / `BLOCKED` | [宿主接入](CROSS-HOST-ONBOARDING.md) 只写当前可核实机制；不修改全局配置 | ChatGPT 无本地仓访问；Codex 本机执行历史 BLOCKED；Antigravity 专属机制 `UNKNOWN`；各宿主真实验证互相不可替代 |
+| R14 | 跨宿主统一接入 | `PARTIAL`（P1 已整改，待复验） | [宿主接入](../methods/CROSS-HOST-ONBOARDING.md) 的外部项目示例统一经 `AGENT_ENTRY.md` + 只读 `xander plan`；保留目标项目规则优先与网页端手动接入边界 | ChatGPT 无本地仓访问；Codex 本机执行历史 `BLOCKED`；Antigravity 文档支持已核；各宿主真实验证互相不可替代（§3.2） |
 | R15 | 防止治理过度工程化 | `EXISTING`（本轮） | 本次仅新增/修改 Markdown；无新仓库、服务、数据库、状态机、Skill、依赖或受保护文件 | 以文件清单与 `git diff --stat` 为证；后续若新增代码需另立方案 |
 
 ## 2. 验收场景（要求 12 项）
@@ -55,29 +57,56 @@
 | 8 | 审计预算耗尽 | 协议 §7；`--budget-exhausted` | `test/agent-contract.test.mjs` “budget exhaustion stops execution”通过 | `PARTIAL`（显式输入） |
 | 9 | 满足条件后仍有优化空间 | 协议 §8 通过即停 | 文本规则 + `STOP` 语义 | `DOCUMENTED` |
 | 10 | 原需求外严重安全风险 | 协议 §6 P0 范围外也报告、阻断发布 | 文本规则；严重风险由 `guard`/人工 Gate 处理 | `DOCUMENTED` |
-| 11 | 全新会话仅自然语言自动加载 | [宿主接入](CROSS-HOST-ONBOARDING.md) + 项目规则 | 尚未在干净会话/各宿主实测 | `NOT_RUN`：不能据此宣称自动路由已实现 |
+| 11 | 全新会话仅自然语言自动加载 | [宿主接入](../methods/CROSS-HOST-ONBOARDING.md) + 本仓 `CLAUDE.md` 短入口 | 独立主审计已在 Codex / Claude Code / Antigravity 各跑一次新会话（原始轨迹见 §3.2）；入口修复后需再复验一轮 | `PARTIAL`：修复前 Antigravity 实际加载协议并识别复验意图（超时 `PARTIAL`），Codex `BLOCKED`（只读策略拒绝），Claude Code `BLOCKED`（提供方 400），ChatGPT 网页端 `NOT_RUN` |
 | 12 | 已完成任务不重复开启整改 | 协议 §8/§10；`STOP`、通过即停 | 停止条件与旧 PASS 不继承规则 | `PARTIAL`：无真实闭环回执 |
 
 ## 3. 本轮实际执行的验证
 
-基线：`466f0a22bb91fa2fb48572d228312ca57ea4f893`。候选 SHA：待提交后记录（证据提交不改被验收文档内容时另行说明）。
+基线：`466f0a22bb91fa2fb48572d228312ca57ea4f893`。首轮候选：`9019061c5af6ff0fda421d9c5816ea9045c4e227`。整改后候选：见 §3.1。
 
 | 命令 | 退出码 | 结果 |
 |---|---|---|
 | `npm run verify`（在 `9019061c` 工作树干净时执行） | 0 | `CHECK PASS`；`PASS_NO_ACTIVE_DEPENDENCY`；`SECURITY GATE PASS`（142 working-tree files + 3 staged index entries）；362/362 tests pass |
 | `node --test test/agent-contract.test.mjs test/delivery.test.mjs test/harness-guard.test.mjs test/governance-check.test.mjs` | 0 | 95/95 定向治理测试通过；含预算耗尽、独立审查、停止、保护文件与授权边界 |
 | `npm run check && npm run scan && npm run security` | 0 | 目录/依赖/安全门禁各自通过（与 verify 中结果一致） |
-| Host research: Claude Code / Codex / ChatGPT / Antigravity | N/A | 仅官方文档核验，写入 [CROSS-HOST-ONBOARDING.md](CROSS-HOST-ONBOARDING.md)；`DOCUMENTED_NOT_HOST_VERIFIED`，未运行宿主会话 |
+| Host research: Claude Code / Codex / ChatGPT / Antigravity | N/A | 仅官方文档核验，写入 [CROSS-HOST-ONBOARDING.md](../methods/CROSS-HOST-ONBOARDING.md)；`DOCUMENTED_NOT_HOST_VERIFIED`，未运行宿主会话 |
 
 `git diff --stat` 与 `git status --short` 在提交前记录；候选只改 6 个 Markdown 文件（286 insertions / 2 deletions），未触及受保护文件。证据回填提交后的 HEAD 会变化，但被验收内容仍为 `9019061c`。
 
+### 3.1 定向整改：R01/R14 的 P1 入口缺陷
+
+审计范围限于两个 P1 入口缺陷；不顺带修 P2/P3，不改代码、测试、CI、受保护文件或全局宿主配置。
+
+| 缺陷 | 事实 | 修复 | 验证 |
+|---|---|---|---|
+| P1-a（R01） | 本仓 `CLAUDE.md` 没有协议导航或导入，但 `CROSS-HOST-ONBOARDING.md` §2 写成"协议入口已加到本仓 `CLAUDE.md` 的导航中" | [CLAUDE.md](../../CLAUDE.md) 增加 `## Governance entry`：指向协议、跨宿主说明与本矩阵的短入口；新增 `@AGENTS.md` 导入，使规范文件真实进入 Claude Code 上下文；写明"一次接入后日常只输入任务意图，例如「帮我复验上轮修复」" | `rg -n 'BOUNDED\|@AGENTS' CLAUDE.md` 命中；`doctor` 链接检查通过 |
+| P1-b（R14） | 外部目标项目示例把协议正文路径直接写进目标项目规则文件，绕开 `AGENTS.md` 第 18 行明定的 `AGENT_ENTRY` + 只读 `xander plan` 路径 | `CROSS-HOST-ONBOARDING.md` §2/§3/§4 的三处"最小接入"统一改为同一段短入口：先读 `docs/AGENT_ENTRY.md`，再跑只读 `xander plan --target <目标项目>`，目标项目规则优先；网页端手动接入边界与“不得声称已同步”保留不变 | 文档静态复核 + `doctor` 链接检查通过 |
+| P2（顺带闭环） | 审计记录的 `doctor` 6 条相对链接断链（本矩阵 5 条 + 接入文档 1 条） | 同一批文件内修正相对路径为 `../methods/…`、`../requirements/…` | `node tools/xander.mjs doctor .` → `DOCTOR: no drift findings` |
+
+判定说明：P2 属于审计登记的非阻塞项，本不在本轮授权范围；但其修复位置与两个 P1 完全同文件、同一批链接，且不改变任何规则语义，故随本次一并闭环并在 §3.1 明示，不隐藏为顺手改动。
+
+### 3.2 各宿主分项记录（场景 11）
+
+三宿主各自独立记录，互不替代。以下为独立主审计在**修复前**候选 `de9bed1` 上的原始轨迹（证据文件 `D:\Temp\system\wb-bounded-*.jsonl` / `.err`）。
+
+| 宿主 | 新会话收到的自然语言 | 实际加载的文件 | 路由结果 | 状态 |
+|---|---|---|---|---|
+| Codex CLI 0.159.0 | 定向复验意图（按审计脚本的复验提示词启动新会话） | 未成功加载：三条只读命令（Git 状态、近期提交、治理协议）被策略拒绝 | 已识别"定向复验"意图并按 `AGENTS.md` 给出复验范围与停止条件，但无法读取候选 SHA 与协议正文 | `BLOCKED`（只读策略拒绝），保留原状态 |
+| Claude Code 2.1.296 | 定向复验意图 | 未加载：会话 `init` 成功后即返回 `400 ResourcePoolNoMatchingBinding` | 无路由结果 | `BLOCKED`（提供方错误），保留原状态 |
+| Antigravity CLI 1.5.31 | 定向复验意图 | **实际加载**：`docs/methods/BOUNDED-GOVERNANCE-PROTOCOL.md`（116 行 / 10137 B）、`docs/methods/REQUIREMENT-GUARD-AND-INDEPENDENT-ACCEPTANCE.md`、`docs/methods/CROSS-HOST-ONBOARDING.md`、`docs/requirements/2026-12-17-wb-bounded-governance-protocol.md`；并执行 `git status` / `git log` / `git rev-parse HEAD`（得到 `de9bed1`） | 已识别"复验上轮阻塞项 + 核对候选 SHA"的意图，并定位到验收矩阵中的上轮记录 | `PARTIAL`（45s `print_timeout` 截断），保留原状态 |
+| ChatGPT 网页端 | 未实测 | 未实测 | 未实测 | `NOT_RUN`，保留原状态 |
+
+修复后的定向复验（本轮）：入口文本变更可静态核对，但三宿主在本轮未获授权重新启动会话，上述 `BLOCKED` / `PARTIAL` / `NOT_RUN` 状态**保持不变**，直到有对应的新证据。不得把文档修复当作宿主自动加载已验证。
+
 ## 4. 未解决问题与限制
 
-1. 没有可执行自然语言分类器；R01 是“入口约定 + Agent 按文档加载”，不是确定性路由引擎。新增分类器会违反 R15。
+1. 没有可执行自然语言分类器；R01 是"入口约定 + Agent 按文档加载"，不是确定性路由引擎。新增分类器会违反 R15。
 2. 三套宿主没有统一强制层；ChatGPT 网页端无法读取本地仓库，Codex 本机历史 BLOCKED，Antigravity 专属机制待核实。
 3. 角色独立性、验收矩阵机器校验、运行时轮次计数均为既有记录中的未实现项；本轮不重复建设。
 4. 没有真实业务试点；协议效果、效率提升和交付成功率均无实证，不能报告百分比。
 5. 本次只在隔离分支形成候选；未 push、未开 PR、未合并、未发布、未修改全局宿主配置或受保护文件。
+6. 本轮两个 P1 入口缺陷已整改，但**整改只改文本**；三宿主在修复后未获授权重开会话，Codex / Claude Code / Antigravity / ChatGPT 的 `BLOCKED` / `PARTIAL` / `NOT_RUN` 状态保持不变，场景 11 仍为 `PARTIAL`。要升格必须各自拿到新的宿主回执。
+7. 候选远端 CI `NOT_RUN`（未 push）；远端强制门禁仍按既有记录视为未验证。
 
 ## 5. 停止声明
 

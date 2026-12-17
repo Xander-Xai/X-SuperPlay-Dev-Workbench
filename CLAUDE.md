@@ -2,7 +2,19 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+@AGENTS.md
+
 The normative project instructions are in [AGENTS.md](AGENTS.md); this file adds navigation and the build/test mechanics. When they conflict, AGENTS.md wins.
+
+## Governance entry
+
+- [docs/methods/BOUNDED-GOVERNANCE-PROTOCOL.md](docs/methods/BOUNDED-GOVERNANCE-PROTOCOL.md) — the bounded development, audit and delivery protocol: natural-language intent → governance tier → contract → evidence → targeted re-verification → stop.
+- [docs/methods/CROSS-HOST-ONBOARDING.md](docs/methods/CROSS-HOST-ONBOARDING.md) — how each host loads rules, and what each host can and cannot reach.
+- [docs/requirements/2026-12-17-wb-bounded-governance-protocol.md](docs/requirements/2026-12-17-wb-bounded-governance-protocol.md) — the R01–R15 acceptance matrix with current evidence status.
+
+One-time setup is this file plus the imported `AGENTS.md`; both load automatically. After that, daily use is a single task intent, for example `帮我复验上轮修复` ("re-verify the previous round's fixes"). Resolve the intent, load only the rule slice it needs, and apply the protocol's stop conditions; do not ask the user for skill names, paths or commands.
+
+For an external target project the same protocol applies through one constrained path: read `docs/AGENT_ENTRY.md`, then run the read-only `xander plan --target <dir>`. The target project's own rules always win.
 
 ## What this repository is
 

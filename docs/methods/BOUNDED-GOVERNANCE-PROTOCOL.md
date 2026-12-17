@@ -8,11 +8,13 @@
 
 ## 1. 日常最短用法
 
-新会话只输入一句自然语言，并让目标项目里的 Agent 能读到该项目的规则文件：
+**一次接入**（每个项目只做一次）：目标项目的规则文件里放一段短入口，指向 Workbench 的 [AGENT_ENTRY.md](../AGENT_ENTRY.md)；Agent 读该文件后运行只读 `xander plan --target <目标项目>`，拿到 `AGENT_EXECUTION_CONTRACT`，再按契约与本协议执行。目标项目自有规则始终优先。
 
-> 使用本项目的有界治理：先识别本次自然语言意图，读取当前规则、需求合同、验收矩阵与进度；只做当前获授权的最小变更；运行真实测试并保留证据；满足条件后停止，不扩大审计，不自行合并、推送、部署或发布。
+**之后日常只输入任务意图**，例如：
 
-Agent 应按“意图 → 治理强度 → 合同 → 实现 → 证据 → 定向复验 → 停止”执行。若无法读取真实代码、测试或运行证据，必须报告 `NOT_RUN` / `BLOCKED`，不得凭报告宣布通过。
+> 帮我复验上轮修复
+
+Agent 应自行识别意图、选择治理强度、加载所需规则切片，按“意图 → 治理强度 → 合同 → 实现 → 证据 → 定向复验 → 停止”执行。用户不需要记 Skill 名称、路径或命令。接入完成后若无法读取真实代码、测试或运行证据，必须报告 `NOT_RUN` / `BLOCKED`，不得凭报告宣布通过。
 
 Workbench 的只读机器入口（按需）：
 
@@ -24,7 +26,7 @@ xander status --target <目标项目>
 xander doctor <目标项目>
 ```
 
-`plan` 输出指导性契约，不授权、不执行、不写目标；`guard` 是本地 Hook 门禁，不是安全边界；`doctor` 检查接入状态。完整参数与阻断语义见 [AGENT_ENTRY.md](../AGENT_ENTRY.md) 与 [CLI_REFERENCE.md](../CLI_REFERENCE.md)。
+`plan` 输出指导性契约，不授权、不执行、不写目标；`guard` 是本地 Hook 门禁，不是安全边界；`doctor` 检查接入状态。完整参数与阻断语义见 [AGENT_ENTRY.md](../AGENT_ENTRY.md) 与 [CLI_REFERENCE.md](../CLI_REFERENCE.md)。各宿主的接入路径与能力边界见 [跨宿主接入说明](CROSS-HOST-ONBOARDING.md)。
 
 ## 2. 自然语言意图 → 最小规则集
 
