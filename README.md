@@ -134,7 +134,7 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 3. Agent 每次读取当前任务及基线 SHA，执行有界实现/测试/审查，原地更新原生任务状态或 Owner 指定的原治理总账。`xander status --target .` 只读支持的原生格式，不解析任意 Markdown 总账；后者直接读取指定原文件。阶段证据就绪不等于最终验收。
 4. 按产品风险验证真实端到端、安全、性能、部署、回滚及用户验收；检查最小充分实现，交付时同步现行规范并按保留策略收口临时产物。达到批准交付目标即停止。
 
-执行手册：[防漂移与证据闭环](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [独立协作](docs/COLLABORATION.md) · [18维治理与代码减法](docs/methods/BROWNFIELD-ENGINEERING.md) · [真实交付试点](docs/methods/PROJECT-PILOT.md) · [调研覆盖对账](docs/research/2026-12-07-evidence-driven-vibe-coding.md)。
+执行手册：[防漂移与证据闭环](docs/methods/AI-NATIVE-SPEC-HARNESS-SKILLS-LOOP.md) · [有界治理协议（自然语言入口）](docs/methods/BOUNDED-GOVERNANCE-PROTOCOL.md) · [跨宿主接入](docs/methods/CROSS-HOST-ONBOARDING.md) · [独立协作](docs/COLLABORATION.md) · [18维治理与代码减法](docs/methods/BROWNFIELD-ENGINEERING.md) · [真实交付试点](docs/methods/PROJECT-PILOT.md) · [调研覆盖对账](docs/research/2026-12-07-evidence-driven-vibe-coding.md)。
 
 ## 7. 核心命令
 
