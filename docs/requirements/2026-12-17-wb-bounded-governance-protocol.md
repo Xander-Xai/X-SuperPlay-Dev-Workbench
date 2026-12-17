@@ -2,7 +2,7 @@
 
 > 状态：`PARTIAL_DOCUMENTED_AND_LOCALLY_VERIFIED`（2026-12-17）。本矩阵验收的是**本次协议文档与自然路由约定**，不声称宿主自动加载、真实双 Agent 试点或业务交付已完成。
 >
-> 基线：`466f0a22bb91fa2fb48572d228312ca57ea4f893`（当前隔离分支起点，`git status` 干净时记录）。候选：工作树改动尚未提交，待自测后记录候选 SHA。
+> 基线：`466f0a22bb91fa2fb48572d228312ca57ea4f893`（当前隔离分支起点，`git status` 干净时记录）。候选：`9019061c5af6ff0fda421d9c5816ea9045c4e227`（被验收的 docs-only 候选；本地，未推送）。本文件此刻的 SHA 更新只是证据回填，不改变被验收内容。
 >
 > 判定口径：`EXISTING` = 有真实入口且本轮实际执行；`PARTIAL` = 已有机制/规则，但端到端行为未由本轮实证；`DOCUMENTED` = 约定已写清，执行依赖宿主/Agent；`BLOCKED` = 环境或权限阻止；`NOT_RUN` = 未执行；`CONFLICT` = 与既有冻结/边界有张力，需按现有规则处理。
 
@@ -64,12 +64,12 @@
 
 | 命令 | 退出码 | 结果 |
 |---|---|---|
-| `npm run verify` | 0 | `CHECK PASS`；`PASS_NO_ACTIVE_DEPENDENCY`；`SECURITY GATE PASS`（142 working-tree files + 3 staged index entries）；362/362 tests pass |
+| `npm run verify`（在 `9019061c` 工作树干净时执行） | 0 | `CHECK PASS`；`PASS_NO_ACTIVE_DEPENDENCY`；`SECURITY GATE PASS`（142 working-tree files + 3 staged index entries）；362/362 tests pass |
 | `node --test test/agent-contract.test.mjs test/delivery.test.mjs test/harness-guard.test.mjs test/governance-check.test.mjs` | 0 | 95/95 定向治理测试通过；含预算耗尽、独立审查、停止、保护文件与授权边界 |
 | `npm run check && npm run scan && npm run security` | 0 | 目录/依赖/安全门禁各自通过（与 verify 中结果一致） |
 | Host research: Claude Code / Codex / ChatGPT / Antigravity | N/A | 仅官方文档核验，写入 [CROSS-HOST-ONBOARDING.md](CROSS-HOST-ONBOARDING.md)；`DOCUMENTED_NOT_HOST_VERIFIED`，未运行宿主会话 |
 
-`git diff --stat` 与 `git status --short` 在提交前记录；只允许 Markdown 和入口链接变化，不触及受保护文件。
+`git diff --stat` 与 `git status --short` 在提交前记录；候选只改 6 个 Markdown 文件（286 insertions / 2 deletions），未触及受保护文件。证据回填提交后的 HEAD 会变化，但被验收内容仍为 `9019061c`。
 
 ## 4. 未解决问题与限制
 
