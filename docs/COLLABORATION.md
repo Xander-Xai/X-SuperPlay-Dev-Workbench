@@ -79,7 +79,7 @@ node --test test/collaboration.test.mjs
 npm run check
 ```
 
-以下情况会被拒绝：
+`validateDelegation()` 是纯校验函数，目前由测试调用，**不是** CLI、Hook 或合并时的运行时强制门禁。以下委派形状会被该函数判为无效：
 
 - 写者 = 审者；
 - 并行写者没有独立 worktree；
