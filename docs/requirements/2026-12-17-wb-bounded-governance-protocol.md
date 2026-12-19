@@ -1,6 +1,6 @@
-# R01–R15 需求验收矩阵 · 有界治理协议
+# R01–R16 需求验收矩阵 · 有界治理协议
 
-> 状态：`PARTIAL_DOCUMENTED_AND_LOCALLY_VERIFIED`（2026-12-17）。本矩阵验收的是**本次协议文档与自然路由约定**，不声称宿主自动加载、真实双 Agent 试点或业务交付已完成。
+> 状态：`PARTIAL_DOCUMENTED_AND_LOCALLY_VERIFIED`（2026-12-17）。本矩阵验收的是**本次协议文档与自然路由约定**，并纳入补充强制需求 R16（跨项目透明接入）；不声称宿主自动加载、真实双 Agent 试点或业务交付已完成。R16 的全局自动发现与 Daily-OS 双宿主全新会话验证保持 `NOT_RUN`，未验证宿主不得宣称接入成功。
 >
 > 基线：`466f0a22bb91fa2fb48572d228312ca57ea4f893`（当前隔离分支起点，`git status` 干净时记录）。首轮候选：`9019061c5af6ff0fda421d9c5816ea9045c4e227`（本地，未推送）。P1 整改后候选：`4590c517fac2e210cfca43a9a66a1ebfcece514a`（本地，未推送）。
 >
@@ -18,10 +18,11 @@
 | 审计/整改/冻结/交付 | 已有有界整改、停止条件、人工 Gate、受保护清单 | `AGENTS.md`、`src/delivery.mjs`、`governance/protected-files.json` | 复用；不解除冻结、不改门禁 |
 | 宿主接入 | Claude Code Hook/connect 已落地；Codex 安装计划存在但本机执行 BLOCKED；Antigravity 无 Workbench 专属接入；网页端无本地仓库访问 | `docs/AGENT_SKILL_LOAD.md` §2、§4；`docs/requirements/2026-12-11-wb-harness-001.md` | 只提供最小接入说明；不修改全局配置、不声称同步 |
 | 历史决策/冻结 | WB-HARNESS-001 `FROZEN`，全局配置与远程治理未授权 | `docs/requirements/2026-12-12-wb-harness-001-freeze.json` | 不改动冻结文件、不解除限制 |
+| 跨项目透明接入（R16） | 本仓已有项目级入口与只读外部入口；全局指令未见 Workbench 治理入口；Daily-OS 仅有自有项目规则 | [本仓 `CLAUDE.md`](../../CLAUDE.md)、[`AGENT_ENTRY.md`](../AGENT_ENTRY.md)、只读 `xander plan --target`、[宿主接入](../methods/CROSS-HOST-ONBOARDING.md)；只读观察：`~/.claude/CLAUDE.md` 无治理入口，`~/.codex/AGENTS.md` 仅为 Agent Filesystem Policy，Daily-OS 的 `CLAUDE.md`/`AGENTS.md` 未观察到 Workbench 入口 | 写入 R16 矩阵与子项；不修改全局配置、目标仓或 Skill，Daily-OS 双宿主验证保持 `NOT_RUN` |
 
-**冲突项**：用户希望“自动加载、跨宿主一致”，既有冻结明确 `globalHostConfig: NOT_AUTHORIZED`，且 ChatGPT 网页端无本地仓库访问。处理方式是提供可复制的最小接入指令并如实标记限制，不擅自写全局配置或宣称自动同步。
+**冲突项**：用户希望“自动加载、跨宿主一致”，既有冻结明确 `globalHostConfig: NOT_AUTHORIZED`，且 ChatGPT 网页端无本地仓库访问。R16 要求跨项目透明接入（全局指令 + Skill 按需加载 + Daily-OS 验证）；本轮只将其纳入矩阵并如实标记限制，不擅自写全局配置、不修改 Daily-OS、不宣称自动同步或接入成功，待 Owner 明确授权与双宿主验证后再推进。
 
-## 1. R01–R15 矩阵
+## 1. R01–R16 矩阵
 
 | ID | 需求 | 判定 | 现有/本次证据 | 验证状态与限制 |
 |---|---|---|---|---|
@@ -40,8 +41,24 @@
 | R13 | 真实成果反馈 | `DOCUMENTED` | 协议 §8 明确交付后真实使用反馈，禁止用数量替代成果 | 本次无真实项目运行反馈，不能报告效果提升 |
 | R14 | 跨宿主统一接入 | `PARTIAL`（P1 已整改并复验） | [宿主接入](../methods/CROSS-HOST-ONBOARDING.md) 的外部项目示例统一经 `AGENT_ENTRY.md` + 只读 `xander plan`；保留目标项目规则优先与网页端手动接入边界 | Claude Code 新会话路由已实证；Codex 本机执行 `BLOCKED`；Antigravity 文档支持已核；ChatGPT 无本地仓访问；各宿主真实验证互相不可替代（§3.2） |
 | R15 | 防止治理过度工程化 | `EXISTING`（本轮） | 本次仅新增/修改 Markdown；无新仓库、服务、数据库、状态机、Skill、依赖或受保护文件 | 以文件清单与 `git diff --stat` 为证；后续若新增代码需另立方案 |
+| R16 | 跨项目透明接入（公共规则自动发现与按需加载） | `PARTIAL` | 可复用 `AGENT_ENTRY.md`、只读 `xander plan --target`、`xander connect` 与宿主接入路径；本轮仅增加矩阵/入口文档说明，未改全局配置、Daily-OS、Skill 或服务；子项见 §1.1 | 全局指令/Skill 自动发现未实证；Daily-OS 的 Claude Code 与 Codex 全新会话仅自然语言验证保持 `NOT_RUN`（§3.4）；未验证宿主不得宣称接入成功；验证前不推广、不批量改其他仓库 |
 
-## 2. 验收场景（要求 12 项）
+### 1.1 R16 子项矩阵（跨项目透明接入）
+
+目标：用户在任意业务仓库或新项目目录，仅用自然语言即可使用同一开发、审计与交付协议；Workbench 只维护公共规则，目标项目规则与证据留在目标项目。复用现有 `AGENT_ENTRY.md`、只读 `xander plan`、`xander connect` 与宿主原生指令/Skill 发现能力；不新增中间服务、调度系统、依赖或第二生命周期。全局配置变更与 Daily-OS 验证在本轮均未执行。
+
+| ID | 要求 | 判定 | 现有/复用与本次证据 | 验证状态与限制 |
+|---|---|---|---|---|
+| R16.1 | 通过各 Coding Agent 的全局指令及 Skill 机制自动发现并按需加载公共治理规则 | `PARTIAL` | 宿主全局指令/Skill 路径与条件已记录于[宿主接入](../methods/CROSS-HOST-ONBOARDING.md) §1–§4；协议采用短入口 + 按需加载 | 只读观察：`~/.claude/CLAUDE.md` 未见 Workbench 治理入口，`~/.codex/AGENTS.md` 仅为 Agent Filesystem Policy；未安装跨项目全局入口，未实证自动发现；本次不改全局配置 |
+| R16.2 | 任意业务仓库或新项目目录仅凭自然语言即可使用统一协议 | `PARTIAL` | [AGENT_ENTRY.md](../AGENT_ENTRY.md) 与[协议 §1–§2](../methods/BOUNDED-GOVERNANCE-PROTOCOL.md#2-自然语言意图--最小规则集) 提供短启动与意图路由；只读 `xander plan --target` 不写目标 | 目标项目仍需一次短入口/接入；任意未接入仓库无自动发现实证；Daily-OS 验证 `NOT_RUN` |
+| R16.3 | 不切换 Workbench、不手动加载 Skill、不记特殊命令 | `PARTIAL` | 协议 §1 约定日常只输入任务意图；本仓 Claude Code 新会话仅凭意图已加载入口并路由（§3.2） | 仅本仓 Claude Code 有实证（180s 截断）；跨项目与其他宿主未验证，Codex/Antigravity/ChatGPT 保持 §3.2 原状态 |
+| R16.4 | 公共规则由 Workbench 统一维护，业务规则和任务证据留在目标项目 | `PARTIAL` | [AGENT_ENTRY.md](../AGENT_ENTRY.md) 与 [AGENTS.md](../../AGENTS.md) 规定目标项目规则优先；`xander plan` 只读、不写目标、不安装；导入证据默认不可信 | 边界为文档与只读契约，无跨项目运行时强制；未在 Daily-OS 实证 |
+| R16.5 | 公共规则更新采用轻量、可追溯版本同步，不覆盖现有项目规则 | `PARTIAL` | `xander plan` 输出 Workbench 版本与源码 SHA；既有 `xander connect` 记录配置哈希并支持更新/卸载（WB-HARNESS-001）；目标规则优先 | 尚无面向全局指令/Skill 的跨项目版本同步方案或回执；“不覆盖现有项目规则”仅由本轮未修改保证，未做同步演练 |
+| R16.6 | 优先宿主原生能力，不新增中间服务、复杂调度或不必要依赖 | `EXISTING` | 仅复用宿主原生全局指令/Skill 发现与现有零依赖 CLI；本轮只改 Markdown，无新服务、调度器、Skill、依赖或生命周期 | 以本次文件清单与 `git diff --stat` 为证 |
+| R16.7 | 选择 Daily-OS 为首个真实验证项目，Claude Code 与 Codex 各开全新会话，仅输入自然语言需求与验收指令，验证规则实际生效 | `NOT_RUN` | 只读观察 Daily-OS 自有 `CLAUDE.md`/`AGENTS.md`；本轮未改该仓、未改全局配置、未启动全新会话 | 各宿主须独立记录实际加载文件、路由与验收回执；Codex 本机历史为 `BLOCKED`（§3.2），不得以其他宿主代替；任一宿主未验证即不得宣称接入成功 |
+| R16.8 | 验证完成后再推广至其他项目，不批量修改所有仓库 | `NOT_RUN` | 本轮仅改 Dev-Workbench 文档；未修改 Daily-OS 以外的任何业务仓库；未批量安装全局/项目配置 | 验证未完成，推广保持未开始；后续仅在 R16.7 有实证且 Owner 授权后按项目逐个接入 |
+
+## 2. 验收场景（要求 12 项 + R16 场景 13）
 
 以下为**协议覆盖检查**，不是宿主端到端行为证明。每项写明“规则所在 → 本轮能验证什么 → 未验证什么”。
 
@@ -59,6 +76,7 @@
 | 10 | 原需求外严重安全风险 | 协议 §6 P0 范围外也报告、阻断发布 | 文本规则；严重风险由 `guard`/人工 Gate 处理 | `DOCUMENTED` |
 | 11 | 全新会话仅自然语言自动加载 | [宿主接入](../methods/CROSS-HOST-ONBOARDING.md) + 本仓 `CLAUDE.md` 短入口 | 修复后一轮定向复验：三宿主均只输入「帮我复验上轮修复」（原始轨迹见 §3.2） | `PARTIAL`：Claude Code 已加载入口并路由（180s 截断）；Antigravity 加载协议并识别意图（45s 超时）；Codex `BLOCKED`（只读策略拒绝）；ChatGPT 网页端 `NOT_RUN` |
 | 12 | 已完成任务不重复开启整改 | 协议 §8/§10；`STOP`、通过即停 | 停止条件与旧 PASS 不继承规则 | `PARTIAL`：无真实闭环回执 |
+| 13 | 跨项目透明接入（Daily-OS，Claude Code 与 Codex 全新会话） | R16 §1.1；[宿主接入](../methods/CROSS-HOST-ONBOARDING.md)；只读 `xander plan` | 已完成 R16 子项矩阵与只读现状观察；未改全局配置/Daily-OS、未启动验证会话 | `NOT_RUN`：全局自动发现与双宿主新会话验证均未执行；未验证宿主不得宣称接入成功 |
 
 ## 3. 本轮实际执行的验证
 
@@ -114,6 +132,19 @@
 
 本轮为**一轮**定向复验；额度用尽，未再开第二轮，不再扩大范围。
 
+### 3.4 R16 增量：跨项目透明接入（文档与只读现状核对）
+
+本轮未修改代码、测试、CI、受保护文件、全局宿主配置或 Daily-OS；仅对验收矩阵与相关入口文档做 R16 增量更新。
+
+| 检查 | 结果 | 证据 |
+|---|---|---|
+| 全局指令现状只读核对 | 未发现 Workbench 治理入口 | `~/.claude/CLAUDE.md` 不含治理入口；`~/.codex/AGENTS.md` 为 Agent Filesystem Policy 生成内容；本轮未修改 |
+| Daily-OS 现状只读核对 | 仅有目标项目自有规则 | `D:\Projects\X-SuperPlay-Daily-OS\CLAUDE.md`、`AGENTS.md` 可读，未观察到 Workbench 协议入口；本轮未修改 |
+| Daily-OS 双宿主全新会话验证 | `NOT_RUN` | 未修改全局配置、未启动 Claude Code / Codex 全新会话；需独立记录实际加载文件、路由与验收回执 |
+| R16 文档增量验证 | 见下方命令记录 | 仅 Markdown 改动；全局配置与 Daily-OS 均未改动，R16 子项保持 §1.1 状态 |
+
+本轮命令记录（R16 文档修改后的工作树，提交前）：`node tools/xander.mjs doctor .` → 退出 0，`DOCTOR: no drift findings`；`npm run verify` → 退出 0，`CHECK PASS: 11 stages, 13 tasks, 17 profiles, capability map, expected UI`，`PASS_NO_ACTIVE_DEPENDENCY`，`SECURITY GATE PASS`（142 working-tree files + 4 staged index entries，无 secret-shaped findings），362/362 tests pass。`git diff --stat` 仅 4 个 Markdown 文件变更，未触及受保护文件；本轮未 push、未改全局配置、未改 Daily-OS。
+
 ## 4. 未解决问题与限制
 
 1. 没有可执行自然语言分类器；R01 是"入口约定 + Agent 按文档加载"，不是确定性路由引擎。新增分类器会违反 R15。
@@ -123,7 +154,8 @@
 5. 本次只在隔离分支形成候选；未 push、未开 PR、未合并、未发布、未修改全局宿主配置或受保护文件。
 6. 本轮两个 P1 入口缺陷已整改并完成一轮定向复验：Claude Code 仅凭意图的新会话已加载入口并路由（180s 截断，`PARTIAL`）；Codex 仍因只读策略拒绝保持 `BLOCKED`；Antigravity 仍因 45s 超时保持 `PARTIAL`；ChatGPT 网页端仍 `NOT_RUN`。场景 11 仍为 `PARTIAL`，各宿主独立，不得互相替代。
 7. 候选远端 CI `NOT_RUN`（未 push）；远端强制门禁仍按既有记录视为未验证。
+8. R16 跨项目透明接入尚未验证：全局 `~/.claude/CLAUDE.md` 未发现 Workbench 治理入口，`~/.codex/AGENTS.md` 仅为 Agent Filesystem Policy；Daily-OS 仅见自有项目规则。Claude Code / Codex 全新会话仅自然语言验证为 `NOT_RUN`，未验证宿主不得宣称接入成功；本轮也未修改全局配置、Daily-OS 或其他业务仓库。
 
 ## 5. 停止声明
 
-协议与矩阵写完、自测完成、候选 SHA 记录后即停止。P2/P3 与宿主未验证项进入独立待办或限制清单，不开启新一轮无边界整改。
+协议与矩阵写完、自测完成、候选 SHA 记录后即停止。P2/P3 与宿主未验证项进入独立待办或限制清单，不开启新一轮无边界整改；R16 未验证的全局自动发现与 Daily-OS 双宿主会话保持 `NOT_RUN`，待 Owner 授权与独立验证后再推进，不批量修改其他仓库。

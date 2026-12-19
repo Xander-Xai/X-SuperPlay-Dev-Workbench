@@ -1,6 +1,6 @@
 # 跨宿主接入与能力边界
 
-> 状态：`DOCUMENTED_NOT_HOST_VERIFIED`（2026-12-17）。本文件记录**当前文档化**的自动加载路径与最小接入动作；不修改任何全局配置，不声称跨宿主自动同步，也不用文件存在替代真实宿主验证。
+> 状态：`DOCUMENTED_NOT_HOST_VERIFIED`（2026-12-17）。本文件记录**当前文档化**的自动加载路径与最小接入动作；不修改任何全局配置，不声称跨宿主自动同步，也不用文件存在替代真实宿主验证。R16 跨项目透明接入见 §6，全局入口与 Daily-OS 双宿主全新会话验证保持 `NOT_RUN`。
 >
 > 唯一规则源：Dev-Workbench 的[有界治理协议](BOUNDED-GOVERNANCE-PROTOCOL.md)。各宿主只保留短入口；详细规则按需加载。本仓既有验证记录见 [AGENT_SKILL_LOAD.md](../AGENT_SKILL_LOAD.md)，其中的原生验证状态优先于本文件的“文档支持”结论。
 
@@ -84,3 +84,9 @@
 | Antigravity | AGENTS.md/GEMINI.md/rules/skills 路径 | `NOT_RUN` | 无 Workbench 专属验证 | `DOCUMENTED_NOT_HOST_VERIFIED` |
 
 “全新会话仅输入自然语言自动加载”场景因此保持 `NOT_RUN`：已有文档路径和本仓入口不足以替代宿主实测。后续验证必须由用户在各自宿主中打开新会话，记录实际加载内容与调用回执；不得把一次宿主通过写成四宿主通用。
+
+## 6. R16 跨项目透明接入（文档约定；宿主验证 `NOT_RUN`）
+
+R16 目标是让用户在任意业务仓库或新项目目录只输入自然语言即可使用同一开发、审计与交付协议，无需切换到 Workbench、手动加载 Skill 或记忆特殊命令：复用宿主原生全局指令与 Skill 的自动发现/按需加载能力，全局只保留指向 [AGENT_ENTRY.md](../AGENT_ENTRY.md) 与只读 `xander plan --target <目标项目>` 的短入口；详细公共规则由 Workbench 维护并按需读取，业务规则与任务证据留在目标项目且目标规则优先。公共规则版本身份继续使用 `xander plan` 输出的 Workbench 版本/源码 SHA 与既有 `xander connect` 配置哈希，不覆盖现有项目规则；不新增中间服务、调度系统或不必要依赖。
+
+验证顺序固定为：先选择 Daily-OS 作为首个真实接入验证项目，分别使用 Claude Code 与 Codex 各开全新会话，仅输入自然语言需求和验收指令，独立记录实际加载文件、路由与验收回执，验证规则是否实际生效；验证完成前不向其他项目推广，也不批量修改全局或项目配置。本轮未配置全局入口、未修改 Daily-OS，也未启动全新验证会话，因此 R16 各子项保持[验收矩阵](../requirements/2026-12-17-wb-bounded-governance-protocol.md) §1.1 的状态（R16.7 `NOT_RUN`）；未验证宿主不得宣称接入成功。

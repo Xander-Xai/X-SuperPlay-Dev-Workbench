@@ -1,6 +1,6 @@
 # 有界开发、审计与交付治理协议
 
-> 状态：`CONTRACT_DOCUMENTED`（2026-12-17）。本文件是 Workbench 中 R01–R15 的**唯一协议入口**：日常只需要自然语言；详细规则按需加载。当前为隔离分支候选，未合并、未发布、未修改全局宿主配置。
+> 状态：`CONTRACT_DOCUMENTED`（2026-12-17）。本文件是 Workbench 中 R01–R16 的**唯一协议入口**：日常只需要自然语言；详细规则按需加载。当前为隔离分支候选，未合并、未发布、未修改全局宿主配置。
 >
 > 权威边界：本协议复用 [AGENTS.md](../../AGENTS.md)、[AGENT_ENTRY.md](../AGENT_ENTRY.md)、`xander plan`、`xander guard`、证据模型与 [需求守护与独立验收](REQUIREMENT-GUARD-AND-INDEPENDENT-ACCEPTANCE.md)。它不新增生命周期、任务数据库、Agent Runtime、数据库、服务或复杂状态机；目标项目自身规则始终优先。
 >
@@ -112,6 +112,8 @@ xander doctor <目标项目>
 启动时只加载：项目规则、当前进度、当前合同切片。按需再读需求、相关代码、证据和本报告；不要把全部历史塞进入口文件。
 
 宿主接入与真实验证边界见[跨宿主接入说明](CROSS-HOST-ONBOARDING.md)：Claude Code 自动加载 `CLAUDE.md`；有 `CLAUDE.md` 时默认不直接读项目 `AGENTS.md`，可从 `CLAUDE.md` 导入。Codex 自动加载 `AGENTS.md`。ChatGPT 网页端无法直接读取本地仓库，只能粘贴最小指令；Antigravity 的项目规则路径已有官方文档，但本轮未实机验证。任何“已配置”都不能替代“已验证自动加载”。
+
+R16 跨项目透明接入要求把同一短入口放到宿主原生全局指令，并以 Skill 机制按需承载详细规则，使用户在任意目标项目无需切换 Workbench、手动加载 Skill 或记忆特殊命令；公共规则仍由 Workbench 维护，目标项目规则与任务证据留在目标项目。`xander plan` 的 Workbench 版本/源码 SHA 与既有 `connect` 哈希用于可追溯身份；不新增中间服务、调度系统或依赖。本轮未写全局配置、未改 Daily-OS；全局自动发现与 Claude Code / Codex 全新会话验证保持 `NOT_RUN`（见[验收矩阵](../requirements/2026-12-17-wb-bounded-governance-protocol.md) §1.1），未验证宿主不得宣称接入成功。
 
 ## 10. 防止治理自身过度工程化
 
