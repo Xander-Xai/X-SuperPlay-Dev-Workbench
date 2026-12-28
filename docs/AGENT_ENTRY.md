@@ -58,6 +58,8 @@ node <workbench>/tools/xander.mjs plan --target <目标项目> ... --json
 
 Agent 收到后应：读本文件 → 运行 `xander plan` → 按 `decision` 行动 → 用目标项目原生机制更新任务 → 结束前原地记录证据。
 
+如果意图是开发收尾、项目交付、最终审计或版本冻结，读取 [自适应交付设计机制](METHOD.md#自适应交付设计机制adaptive-delivery-review)：按批准交付目标、真实项目类型、变更影响、风险、现有 Profile/Tier/Gate 和已有证据推导适用验证与最小整改任务。18 个质量维度仅为候选库，不按固定数量开工；未知或缺少环境不等于不适用，已有强制门禁不得放宽，目标项目原生记录为唯一任务状态。Agent 先产出范围和可验证的任务，再按获授权的有界执行与复验推进；通过即停止，生产发布/真实用户验收另取授权和证据。该步骤是文档指导，`xander plan` 不会自动生成或执行这些收尾 tasks。
+
 ## 契约字段（`AGENT_EXECUTION_CONTRACT` v1）
 
 | 字段 | 含义 |
